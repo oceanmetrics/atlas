@@ -1,0 +1,14 @@
+diff --git a/src/lib/catalog/profile.ts b/src/lib/catalog/profile.ts
+index a4cda68b..3d92b52c 100644
+--- a/src/lib/catalog/profile.ts
++++ b/src/lib/catalog/profile.ts
+@@ -66,6 +66,9 @@ function parseOne(raw: unknown): ProfileSpec | null {
+   if (!dimension) return null;
+   const asked = str(o.layout);
+   const known = (PROFILE_LAYOUTS as readonly string[]).includes(asked ?? "");
++  // SEEDED FAULT (tests/faults/profile-unknown-layout-dropped.patch): a hint with a layout this build does not
++  // know is dropped instead of degrading to bars.
++  if (asked && !known) return null;
+   const src = o.source as Record<string, unknown> | undefined;
+   const asset = src && typeof src === "object" ? str(src.asset) : undefined;
+   const composite = str(o.composite);

@@ -1,0 +1,14 @@
+diff --git a/src/lib/sdm/spatialKey.ts b/src/lib/sdm/spatialKey.ts
+index d32a6abf..87c9d476 100644
+--- a/src/lib/sdm/spatialKey.ts
++++ b/src/lib/sdm/spatialKey.ts
+@@ -45,7 +45,8 @@ export function keyColumnOf(
+   fallback: string,
+   log?: (message: string) => void,
+ ): string {
+-  const key = spatialKeyOf(asset);
++  // SEEDED FAULT (tests/faults/key-column-prefers-old-name.patch): the old field wins over sdm:spatial_key.
++  const key = asset?.["atlas:key_column"] ? null : spatialKeyOf(asset);
+   if (key) return key.column;
+   const old = str(asset?.["atlas:key_column"]);
+   if (old) {

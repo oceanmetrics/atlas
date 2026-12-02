@@ -1,0 +1,14 @@
+diff --git a/src/lib/sdm/uncertainty.ts b/src/lib/sdm/uncertainty.ts
+index a94f9b52..4d230c33 100644
+--- a/src/lib/sdm/uncertainty.ts
++++ b/src/lib/sdm/uncertainty.ts
+@@ -150,6 +150,9 @@ export function uncertaintyViewItem(item: StacItem, option: UncertaintyOption):
+   const properties = { ...item.properties };
+   delete properties["atlas:value_range"];
+   delete properties["sdm:value_range"];
++  // SEEDED FAULT (tests/faults/uncertainty-range-as-value-range.patch): the band statistics become the Item's
++  // value range, which the point reader takes as "outside this is no data".
++  if (range) properties["atlas:value_range"] = range;
+   properties["sdm:response_type"] = "uncertainty";
+   if (option.type === "cv") properties["sdm:value_unit"] = "unitless";
+   const title = typeof properties.title === "string" ? properties.title.trim() : "";

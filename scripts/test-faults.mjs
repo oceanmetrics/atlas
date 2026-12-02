@@ -1307,6 +1307,98 @@ export const FAULTS = [
       "label follows the layer",
     ],
   },
+  // --- 0.8.0: the stac-sdm 1.1 views (atlas:profile, the diagnostics panel, the uncertainty switch) ------
+  {
+    id: "profile-null-as-zero",
+    patch: "tests/faults/profile-null-as-zero.patch",
+    describe:
+      "a profile point without data becomes 0 -- a masked month is drawn as a point on the axis and a zero-height bar, and counts in the flower's mean (absent is not zero)",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/catalog/profile.test.ts",
+      "-t",
+      "no data is null, never zero",
+    ],
+  },
+  {
+    id: "profile-unknown-layout-dropped",
+    patch: "tests/faults/profile-unknown-layout-dropped.patch",
+    describe:
+      "an atlas:profile entry whose layout this build does not know is dropped -- a catalog written for a newer atlas loses its profile instead of getting bars (a hint must degrade)",
+    gate: ["npx", "vitest", "run", "tests/catalog/profile.test.ts", "-t", "HINT FALLBACK"],
+  },
+  {
+    id: "bundle-unequal-arrays-drawn",
+    patch: "tests/faults/bundle-unequal-arrays-drawn.patch",
+    describe:
+      "the bundle reader stops comparing array lengths -- a response curve whose y, interval or density has another length than its x is drawn against the wrong x values",
+    gate: ["npx", "vitest", "run", "tests/catalog/sdm/bundle.test.ts", "-t", "MISMATCH"],
+  },
+  {
+    id: "curve-marker-extrapolates",
+    patch: "tests/faults/curve-marker-extrapolates.patch",
+    describe:
+      "a pixel value beyond a response curve's range is marked off the plot with the end point's response -- the panel states a response where the model only extrapolates",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/catalog/sdm/predictorRead.test.ts",
+      "-t",
+      "OUTSIDE THE CURVE",
+    ],
+  },
+  {
+    id: "uncertainty-of-ignored",
+    patch: "tests/faults/uncertainty-of-ignored.patch",
+    describe:
+      "pairedDataKey() ignores sdm:of -- an uncertainty asset that names its prediction is paired by the fallbacks instead (unpaired, or with the wrong surface)",
+    gate: ["npx", "vitest", "run", "tests/catalog/sdm/uncertainty.test.ts", "-t", "sdm:of"],
+  },
+  {
+    id: "uncertainty-range-as-value-range",
+    patch: "tests/faults/uncertainty-range-as-value-range.patch",
+    describe:
+      "the uncertainty surface's band statistics are written to the Item's atlas:value_range -- the pixel holding the band's extreme, rounded differently in the statistics, reads as no data (regression 0.8.0)",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/catalog/sdm/uncertainty.test.ts",
+      "-t",
+      "never the Item's atlas:value_range",
+    ],
+  },
+  {
+    id: "dev-fixture-door-in-build",
+    patch: "tests/faults/dev-fixture-door-in-build.patch",
+    describe:
+      "devFixtureCollectionUrl() stops checking that the page is served by the dev server -- a build would accept a plain-http loopback ?collection= link",
+    gate: ["npx", "vitest", "run", "tests/catalog/devFixtures.test.ts", "-t", "NEVER IN A BUILD"],
+  },
+  {
+    id: "key-column-prefers-old-name",
+    patch: "tests/faults/key-column-prefers-old-name.patch",
+    describe:
+      "keyColumnOf() prefers the deprecated atlas:key_column over sdm:spatial_key.column -- a catalog that writes both joins on the old column and logs a deprecation note it does not deserve",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/catalog/sdm/spatialKey.test.ts",
+      "-t",
+      "sdm:spatial_key.column wins",
+    ],
+  },
+  {
+    id: "diagnostics-panel-static-import",
+    patch: "tests/faults/diagnostics-panel-static-import.patch",
+    describe:
+      "the lens imports the diagnostics panel statically -- every collection, with or without diagnostics, pays for the response-curve charts and the bundle reader on first load",
+    gate: ["npx", "vitest", "run", "tests/lens/collection/diagnosticsLazy.wiring.test.ts"],
+  },
 ];
 
 /** usability B1: a fault whose gate boots a real DuckDB-WASM needs the gitignored extension mirror

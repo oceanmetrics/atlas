@@ -1,0 +1,14 @@
+diff --git a/src/lib/sdm/bundle.ts b/src/lib/sdm/bundle.ts
+index bbe0e79e..604f3d02 100644
+--- a/src/lib/sdm/bundle.ts
++++ b/src/lib/sdm/bundle.ts
+@@ -59,7 +59,8 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
+ /** an array of numbers and nulls of length `n`, or undefined (absent, not an array, another length, or holding
+  * anything else). */
+ function nullable(v: unknown, n: number): (number | null)[] | undefined {
+-  if (!Array.isArray(v) || v.length !== n) return undefined;
++  // SEEDED FAULT (tests/faults/bundle-unequal-arrays-drawn.patch): the length is not checked.
++  if (!Array.isArray(v) || n < 0) return undefined;
+   if (!v.every((x) => x === null || finite(x))) return undefined;
+   return v as (number | null)[];
+ }

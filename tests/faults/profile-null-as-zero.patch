@@ -1,0 +1,14 @@
+diff --git a/src/lib/catalog/profile.ts b/src/lib/catalog/profile.ts
+index a4cda68b..bea14b04 100644
+--- a/src/lib/catalog/profile.ts
++++ b/src/lib/catalog/profile.ts
+@@ -212,7 +212,8 @@ export function profileViewOf(args: {
+       loading = true;
+       return null;
+     }
+-    return typeof v === "number" && Number.isFinite(v) ? v : null;
++    // SEEDED FAULT (tests/faults/profile-null-as-zero.patch): no data is drawn as a zero.
++    return typeof v === "number" && Number.isFinite(v) ? v : 0;
+   };
+   const siblings = profileSiblings(dim, items, selected);
+   const points: ProfilePoint[] = siblings

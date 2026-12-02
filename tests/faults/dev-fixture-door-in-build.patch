@@ -1,0 +1,14 @@
+diff --git a/src/lib/catalog/devFixtures.ts b/src/lib/catalog/devFixtures.ts
+index 06242426..0b5e11cd 100644
+--- a/src/lib/catalog/devFixtures.ts
++++ b/src/lib/catalog/devFixtures.ts
+@@ -18,7 +18,8 @@ export function devFixtureCollectionUrl(
+     origin: typeof location === "undefined" ? null : location.origin,
+   },
+ ): string | null {
+-  if (env.mode !== "development" || !env.origin || typeof value !== "string") return null;
++  // SEEDED FAULT (tests/faults/dev-fixture-door-in-build.patch): the mode is not checked.
++  if (!env.origin || typeof value !== "string") return null;
+   let url: URL;
+   try {
+     url = new URL(value.trim());

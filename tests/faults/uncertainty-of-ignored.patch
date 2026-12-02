@@ -1,0 +1,14 @@
+diff --git a/src/lib/sdm/uncertainty.ts b/src/lib/sdm/uncertainty.ts
+index a94f9b52..ab65acce 100644
+--- a/src/lib/sdm/uncertainty.ts
++++ b/src/lib/sdm/uncertainty.ts
+@@ -43,7 +43,8 @@ export function dataAssetKeys(item: StacItem | null): string[] {
+ export function pairedDataKey(item: StacItem, asset: StacAsset): string | null {
+   const assets = item.assets ?? {};
+   const of = asset["sdm:of"];
+-  if (typeof of === "string" && of) {
++  // SEEDED FAULT (tests/faults/uncertainty-of-ignored.patch): `sdm:of` is not read.
++  if (typeof of === "string" && !of) {
+     return assets[of] && hasRole(assets[of], "data") ? of : null;
+   }
+   const data = dataAssetKeys(item);

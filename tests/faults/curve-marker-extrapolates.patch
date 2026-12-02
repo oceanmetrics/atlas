@@ -1,0 +1,16 @@
+diff --git a/src/lib/sdm/predictorRead.ts b/src/lib/sdm/predictorRead.ts
+index eb89b9bc..e0201f97 100644
+--- a/src/lib/sdm/predictorRead.ts
++++ b/src/lib/sdm/predictorRead.ts
+@@ -154,8 +154,9 @@ export function markerOnCurve(curve: ResponseCurve, value: number | null): Curve
+   const xs = curve.x as number[];
+   const first = xs[0];
+   const last = xs[xs.length - 1];
+-  if (value < first) return { x: first, y: null, position: "below" };
+-  if (value > last) return { x: last, y: null, position: "above" };
++  // SEEDED FAULT (tests/faults/curve-marker-extrapolates.patch): a value beyond the curve reads the end's response.
++  if (value < first) return { x: value, y: curve.y[0] ?? null, position: "inside" };
++  if (value > last) return { x: value, y: curve.y[xs.length - 1] ?? null, position: "inside" };
+   for (let i = 0; i < xs.length; i++) {
+     if (xs[i] === value) return { x: value, y: curve.y[i] ?? null, position: "inside" };
+     if (xs[i] > value) {
