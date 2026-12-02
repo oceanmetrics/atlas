@@ -75,6 +75,65 @@ function instancePlugin(id: string, env: Record<string, string | undefined>): Pl
   };
 }
 
+// --- the fixtures, under `npm run dev` only -------------------------------------------------------
+// `tests/fixtures/` served at `/__fixtures/` by the DEV server (never part of a build: `apply: "serve"`), so a
+// fixture collection opens with `?collection=http://localhost:5173/__fixtures/<name>/collection.json`
+// (`src/lib/catalog/devFixtures.ts` is the matching, dev-only door in the URL codec). Answers HEAD and byte
+// ranges as the storage host does: hyparquet asks for the length and then ranges, geotiff.js for ranges.
+const FIXTURE_TYPES: Record<string, string> = {
+  ".json": "application/json",
+  ".geojson": "application/geo+json",
+  ".parquet": "application/vnd.apache.parquet",
+  ".pmtiles": "application/vnd.pmtiles",
+  ".tif": "image/tiff",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".md": "text/markdown",
+};
+
+function fixturesPlugin(): Plugin {
+  const MOUNT = "/__fixtures/";
+  const dir = join(ROOT, "tests/fixtures");
+  return {
+    name: "atlas-dev-fixtures",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = decodeURIComponent((req.url ?? "").split("?")[0]);
+        if (!path.startsWith(MOUNT) || path.includes("..")) return next();
+        const file = join(dir, path.slice(MOUNT.length));
+        if (!existsSync(file) || !statSync(file).isFile()) {
+          res.statusCode = 404;
+          return res.end();
+        }
+        const size = statSync(file).size;
+        res.setHeader("Content-Type", FIXTURE_TYPES[extname(file)] ?? "application/octet-stream");
+        res.setHeader("Accept-Ranges", "bytes");
+        res.setHeader("Access-Control-Allow-Origin", "*");
+        res.setHeader("Cache-Control", "no-store");
+        const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
+        let start = 0;
+        let end = size - 1;
+        if (m && (m[1] || m[2])) {
+          // `a-b`, `a-` (to the end) or `-n` (the last n bytes)
+          start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+          end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+          if (start > end || start >= size) {
+            res.statusCode = 416;
+            res.setHeader("Content-Range", `bytes */${size}`);
+            return res.end();
+          }
+          res.statusCode = 206;
+          res.setHeader("Content-Range", `bytes ${start}-${end}/${size}`);
+        }
+        res.setHeader("Content-Length", String(end - start + 1));
+        if (req.method === "HEAD") return res.end();
+        createReadStream(file, { start, end }).pipe(res);
+      });
+    },
+  };
+}
+
 // atlas-8 Deliverable 4 (beta feedback): the "Report a problem" issue body cites the exact build,
 // not just package.json's version -- two builds of the same 0.10.16 can differ by commit. Resolved
 // ONCE, at build time (never at runtime: this repo ships no server to ask); a CI fixture build (the
@@ -143,7 +202,7 @@ export default defineConfig(({ mode }) => {
     appType: "mpa",
     // `virtual:instance-modules` (scripts/instance-modules.mjs): the lens, tool and capability modules
     // this instance builds, and `null` for every other one, so the bundler never emits those
-    plugins: [svelte(), instancePlugin(id, env), instanceModulesPlugin(id, ROOT)],
+    plugins: [svelte(), instancePlugin(id, env), instanceModulesPlugin(id, ROOT), fixturesPlugin()],
     optimizeDeps: {
       // @duckdb/duckdb-wasm ships its own worker + wasm and the optimizer breaks it (same story that made
       // CalCOFI Explorer exclude it, atlas-refs/"calcofi explore review.md" §1). Pinned at exactly 1.32.0

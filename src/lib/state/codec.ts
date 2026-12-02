@@ -8,6 +8,7 @@
 // (`../map/layerStack.ts`), not duplicated here — this module just calls them, exactly like every
 // other field's parser.
 import { validateCatalogBase, validateCollectionUrl } from "../catalog/base";
+import { devFixtureCollectionUrl } from "../catalog/devFixtures";
 import {
   formatCff,
   formatCov,
@@ -72,6 +73,13 @@ function cleanString(v: string | null): string | undefined {
   if (v === null) return undefined;
   const t = v.trim();
   return t.length > 0 ? t : undefined;
+}
+
+/** `unc=<asset key>`: a STAC asset key as a URL token (letters, digits, `_`, `.`, `-`; at most 64); anything else
+ * is absent. */
+const UNC_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+function parseUnc(v: string | null): string | undefined {
+  return v !== null && UNC_RE.test(v) ? v : undefined;
 }
 
 function parseEnum<T extends string>(v: string | null, allowed: readonly T[], fallback: T): T {
@@ -242,11 +250,17 @@ function parseSelUnsafe(loc: UrlLike, alias: AliasLookup): Sel {
     cell: parseCell(params.get("cell")),
     dom: params.get("dom") === "view" ? "view" : undefined,
     catalog: validateCatalogBase(params.get("catalog")) ?? undefined,
-    collection: validateCollectionUrl(params.get("collection")) ?? undefined,
+    // an https link, or (under `npm run dev` alone) a fixture the dev server itself serves
+    // (`import.meta.env.DEV` is a build-time constant: a production bundle does not even carry the dev door)
+    collection:
+      validateCollectionUrl(params.get("collection")) ??
+      (import.meta.env.DEV ? devFixtureCollectionUrl(params.get("collection")) : null) ??
+      undefined,
     ov: parseOv(params.get("ov")),
     cov: parseCov(coll("cov")),
     covf: coll("covf") === "1" ? true : undefined,
     cff: parseCff(coll("cff")),
+    unc: parseUnc(coll("unc")),
     filter: parseFilter(params.get("filter")),
     pl: cleanString(hashParams.get("pl")),
     t: cleanString(hashParams.get("t")),
@@ -336,6 +350,7 @@ export function formatSel(input: Sel): { search: string; hash: string } {
   if (COLLECTION_KEYS && sel.covf === true) params.set("covf", "1");
   const cffToken = COLLECTION_KEYS ? formatCff(sel.cff) : null;
   if (cffToken !== null) params.set("cff", cffToken);
+  if (COLLECTION_KEYS && parseUnc(sel.unc ?? null) !== undefined) params.set("unc", sel.unc!);
   if (sel.filter !== undefined && parseFilter(sel.filter) === sel.filter)
     params.set("filter", sel.filter);
 

@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.8.0 (unreleased)
+
+The views for stac-sdm 1.1. Everything is additive: a collection that declares stac-sdm 1.0.0 and none of the new
+fields is drawn exactly as before. `docs/atlas-hints.md` lists which `atlas:` fields are presentation hints and
+which now have an `sdm:` equivalent.
+
+- **A profile of the clicked place** (`atlas:profile`, one entry or a list): the value across one dimension of
+  the collection for the cell or point you clicked, as a line (a seasonal cycle over the months), bars (one per
+  scenario) or the flower. Each has its values as a table and a one-sentence reading; no data is a gap or a
+  missing bar, never a zero. The values come from the sibling Items (one range read per file) or from one long
+  table the hint names. A layout this version does not know is drawn as bars and says so. The flower of
+  `atlas:flower` is the same view and is unchanged.
+- **Model diagnostics** in the Details pane, for a layer or collection that carries any: the evaluation metrics
+  (`sdm:evaluation`), the predictors (`sdm:predictors`), and from a diagnostics bundle the response curve of each
+  predictor (its interval as a band, the training data as a strip under the axis), the variable importance and
+  the ROC curve; the authors' own figures (assets with role `diagnostic`) follow, grouped by kind. Loaded only
+  for a collection that has them.
+- **Where the clicked place stands on each response curve**: with a click on the map, every predictor whose
+  surface is a cloud-optimized GeoTIFF (static, or a monthly or seasonal climatology) is read at that pixel and
+  marked on its curve, with the response the curve gives there. A value beyond the curve is marked at its end
+  and the panel says the model extrapolates. A predictor that cannot be read keeps its curve and says why.
+- **Prediction or uncertainty**: a layer with a paired uncertainty surface (an asset with role `uncertainty`)
+  gets a "Surface" switch in the Layers pane (Prediction, SD, SE, CV, ...). The choice is in the link (`unc=`),
+  the legend spans the uncertainty band's own range, and the clicked place is read again from it.
+- The key column of a values table is read from `sdm:spatial_key.column`; `atlas:key_column` is still read until
+  0.10 and logs one console note.
+- For developers: `npm run dev` serves `tests/fixtures/` at `/__fixtures/`, so
+  `?collection=http://localhost:5173/__fixtures/sdm_demo/collection.json` opens the synthetic demo collection
+  (a development server only; a build accepts https links alone, as before).
+
 ## 0.7.0 (2026-11-13)
 
 - **A collection's own vector layers** (`atlas:overlays`, for vetting NOAA SEFSC's Gulf surveys with the

@@ -1,7 +1,7 @@
 // The hook registry (vision doc 2026-10-21, "The atlas, one codebase with skins"): everything a
 // collection needs to render beyond the generic lens is declared in its STAC as an `atlas:*` hook,
 // and this file is the ONE place that maps a hook name to the module that reads it. Each module keeps
-// its own code and exports its own name (`FLOWER_HOOK`, `CELL_SPECIES_HOOK`, `TAXA_REGISTRY_HOOK`, `OVERLAYS_HOOK`, and `H3_HOOK`,
+// its own code and exports its own name (`FLOWER_HOOK`, `PROFILE_HOOK`, `CELL_SPECIES_HOOK`, `TAXA_REGISTRY_HOOK`, `OVERLAYS_HOOK`, and `H3_HOOK`,
 // the one hook named by a platform profile rather than an `atlas:*` field: `h3` -> `catalog/h3.ts`);
 // the registry only names hook -> parser. Never a collection id: the hook is the field.
 //
@@ -9,8 +9,9 @@
 //   hooksOf        the registry's hooks a collection declares usably, in registry order
 //   hookSpec       one hook's parsed spec, typed by its name
 //   unknownHooks   the collection's `atlas:*` keys that are neither a registered hook nor a generic
-//                  data field (DATA_FIELDS): a renderer hook this build lacks (`atlas:uncertainty`
-//                  arrives with the MarineSensitivity instance, build week 4, 2026-11-20 to 11-26)
+//                  data field (DATA_FIELDS): a renderer hook this build lacks. It is reported, never an
+//                  error: the generic lens still draws the collection (`atlas:uncertainty`, planned for
+//                  0.5, was superseded by the `sdm:` uncertainty pairing, `lib/sdm/uncertainty.ts`)
 //
 // Static imports only of the parsers: none of them pulls hyparquet or duckdb (cellSpecies.ts
 // reads its tiles behind its own dynamic import), so the size budget's static graph is unchanged.
@@ -20,6 +21,7 @@ import { FLOWER_HOOK, flowerSpecOf } from "./flower";
 import { H3_HOOK, parseH3 } from "./h3";
 import { OVERLAY_FILTERS_HOOK, parseOverlayFilters } from "./featureFilters";
 import { OVERLAYS_HOOK, parseOverlays } from "./overlays";
+import { PROFILE_HOOK, parseProfileHint } from "./profile";
 import { TAXA_REGISTRY_HOOK, registryRefOf } from "./registry/ref";
 import type { StacCollection } from "./types";
 
@@ -35,6 +37,9 @@ export const HOOKS = {
   [OVERLAYS_HOOK]: { parse: parseOverlays },
   // filters of those overlays' features by a property (species, month, year), `atlas:overlays`' companion
   [OVERLAY_FILTERS_HOOK]: { parse: parseOverlayFilters },
+  // a value profiled across one dimension at the clicked place, as a flower, a line or bars; `atlas:flower` is
+  // the same view with `layout: "flower"` and stays its own registered name (`profile.ts#profilesOf` reads both)
+  [PROFILE_HOOK]: { parse: parseProfileHint },
 } as const satisfies Record<string, { parse(collection: Collection): unknown }>;
 
 export type HookName = keyof typeof HOOKS;

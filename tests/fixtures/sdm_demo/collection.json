@@ -1,0 +1,882 @@
+{
+ "type": "Collection",
+ "stac_version": "1.1.0",
+ "stac_extensions": [
+  "https://stac-extensions.github.io/datacube/v2.2.0/schema.json",
+  "https://stac-extensions.github.io/raster/v1.1.0/schema.json",
+  "https://stac-extensions.github.io/projection/v2.0.0/schema.json",
+  "https://stac-extensions.github.io/table/v1.2.0/schema.json",
+  "https://oceanmetrics.io/stac-sdm/v1.1.0/schema.json",
+  "https://oceanmetrics.io/schemas/atlas-collection/v1.1.0/schema.json"
+ ],
+ "id": "sdm_demo",
+ "title": "SDM views demo (synthetic)",
+ "description": "A synthetic model of a cold-water fish in the Gulf of Maine, by month and climate scenario, written to exercise the atlas's views for stac-sdm 1.1: the profile across a dimension, the paired uncertainty, the diagnostics and the predictors. Every number comes from a formula.",
+ "license": "CC0-1.0",
+ "providers": [
+  {
+   "name": "OceanMetrics",
+   "roles": [
+    "producer",
+    "host"
+   ],
+   "url": "https://oceanmetrics.io"
+  }
+ ],
+ "extent": {
+  "spatial": {
+   "bbox": [
+    [
+     -71.0,
+     40.0,
+     -65.0,
+     44.0
+    ]
+   ]
+  },
+  "temporal": {
+   "interval": [
+    [
+     "2000-01-01T00:00:00Z",
+     "2020-12-31T23:59:59Z"
+    ]
+   ]
+  }
+ },
+ "sdm:response_type": "probability",
+ "sdm:value_unit": "unitless",
+ "sdm:value_range": [
+  0,
+  1
+ ],
+ "sdm:method": "gam",
+ "sdm:method_detail": "A formula standing in for a fitted model (see build.py).",
+ "sdm:source_authority": "OceanMetrics (synthetic demo)",
+ "sdm:temporal_interval": "monthly",
+ "sdm:climatological": true,
+ "sdm:taxon": {
+  "scientific_name": "Gadus exemplaris",
+  "common_name": "Demo cod (synthetic)",
+  "group": "fish"
+ },
+ "sdm:predictors": [
+  {
+   "name": "depth",
+   "title": "Seafloor depth",
+   "unit": "m",
+   "temporal": "static",
+   "importance": {
+    "value": 0.46,
+    "metric": "permutation"
+   },
+   "asset": "predictor_depth"
+  },
+  {
+   "name": "sst",
+   "title": "Sea surface temperature",
+   "unit": "degC",
+   "temporal": "climatology",
+   "depth": "surface",
+   "description": "Monthly mean of the present-day period, one layer per month.",
+   "importance": {
+    "value": 0.38,
+    "metric": "permutation"
+   },
+   "asset": "predictor_sst"
+  },
+  {
+   "name": "salinity",
+   "title": "Salinity at 50 m",
+   "unit": "psu",
+   "temporal": "dynamic",
+   "depth": 50,
+   "importance": {
+    "value": 0.1,
+    "metric": "permutation"
+   },
+   "href": "https://example.org/stac/ocean-reanalysis/collection.json",
+   "variable": "so"
+  },
+  {
+   "name": "substrate",
+   "title": "Seabed substrate",
+   "temporal": "static",
+   "importance": {
+    "value": 0.06,
+    "metric": "permutation"
+   }
+  }
+ ],
+ "sdm:evaluation": {
+  "metrics": [
+   {
+    "name": "auc",
+    "value": 0.93,
+    "partition": "train"
+   },
+   {
+    "name": "auc",
+    "value": 0.88,
+    "partition": "cv"
+   },
+   {
+    "name": "tss",
+    "value": 0.61,
+    "partition": "cv",
+    "threshold": 0.35
+   }
+  ],
+  "notes": "Synthetic numbers. Cross-validation folds would be 50 km spatial blocks."
+ },
+ "cube:dimensions": {
+  "x": {
+   "type": "spatial",
+   "axis": "x",
+   "extent": [
+    -71.0,
+    -65.0
+   ]
+  },
+  "y": {
+   "type": "spatial",
+   "axis": "y",
+   "extent": [
+    40.0,
+    44.0
+   ]
+  },
+  "scenario": {
+   "type": "other",
+   "title": "Scenario",
+   "description": "Climate scenario of the prediction",
+   "values": [
+    "present",
+    "ssp245",
+    "ssp585"
+   ],
+   "atlas:labels": {
+    "present": "Present (2000-2020)",
+    "ssp245": "SSP2-4.5 (2050)",
+    "ssp585": "SSP5-8.5 (2050)"
+   }
+  },
+  "month": {
+   "type": "other",
+   "title": "Month",
+   "description": "Month of the year (a climatological month)",
+   "values": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12"
+   ],
+   "atlas:labels": {
+    "1": "Jan",
+    "2": "Feb",
+    "3": "Mar",
+    "4": "Apr",
+    "5": "May",
+    "6": "Jun",
+    "7": "Jul",
+    "8": "Aug",
+    "9": "Sep",
+    "10": "Oct",
+    "11": "Nov",
+    "12": "Dec"
+   }
+  }
+ },
+ "atlas:profile": [
+  {
+   "dimension": "month",
+   "layout": "line",
+   "title": "Seasonal cycle",
+   "source": {
+    "asset": "seasonal"
+   }
+  },
+  {
+   "dimension": "scenario",
+   "layout": "bars",
+   "title": "Scenarios"
+  },
+  {
+   "dimension": "month",
+   "layout": "flower",
+   "title": "Seasonal rose"
+  }
+ ],
+ "links": [
+  {
+   "rel": "items",
+   "href": "./items.json",
+   "type": "application/geo+json"
+  },
+  {
+   "rel": "item",
+   "href": "./items/present_m01.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Jan, Present (2000-2020)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/present_m02.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Feb, Present (2000-2020)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/present_m03.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Mar, Present (2000-2020)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/present_m04.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Apr, Present (2000-2020)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/present_m05.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, May, Present (2000-2020)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/present_m06.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Jun, Present (2000-2020)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/present_m07.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Jul, Present (2000-2020)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/present_m08.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Aug, Present (2000-2020)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/present_m09.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Sep, Present (2000-2020)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/present_m10.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Oct, Present (2000-2020)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/present_m11.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Nov, Present (2000-2020)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/present_m12.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Dec, Present (2000-2020)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp245_m01.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Jan, SSP2-4.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp245_m02.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Feb, SSP2-4.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp245_m03.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Mar, SSP2-4.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp245_m04.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Apr, SSP2-4.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp245_m05.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, May, SSP2-4.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp245_m06.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Jun, SSP2-4.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp245_m07.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Jul, SSP2-4.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp245_m08.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Aug, SSP2-4.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp245_m09.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Sep, SSP2-4.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp245_m10.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Oct, SSP2-4.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp245_m11.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Nov, SSP2-4.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp245_m12.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Dec, SSP2-4.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp585_m01.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Jan, SSP5-8.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp585_m02.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Feb, SSP5-8.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp585_m03.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Mar, SSP5-8.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp585_m04.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Apr, SSP5-8.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp585_m05.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, May, SSP5-8.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp585_m06.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Jun, SSP5-8.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp585_m07.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Jul, SSP5-8.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp585_m08.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Aug, SSP5-8.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp585_m09.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Sep, SSP5-8.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp585_m10.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Oct, SSP5-8.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp585_m11.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Nov, SSP5-8.5 (2050)"
+  },
+  {
+   "rel": "item",
+   "href": "./items/ssp585_m12.json",
+   "type": "application/geo+json",
+   "title": "Probability of occurrence, Dec, SSP5-8.5 (2050)"
+  }
+ ],
+ "assets": {
+  "seasonal": {
+   "href": "./seasonal.parquet",
+   "type": "application/vnd.apache.parquet",
+   "roles": [
+    "data"
+   ],
+   "title": "Probability of occurrence per grid cell, scenario and month (long table)",
+   "sdm:spatial_key": {
+    "column": "cell",
+    "scheme": "grid",
+    "href": "./cogs/suitability_present.tif"
+   },
+   "atlas:value_column": "value",
+   "table:row_count": 13104,
+   "table:columns": [
+    {
+     "name": "cell",
+     "type": "int32",
+     "description": "cell of the reference raster: row-major from the north-west corner, 1-based"
+    },
+    {
+     "name": "scenario",
+     "type": "string",
+     "description": "value of the scenario dimension"
+    },
+    {
+     "name": "month",
+     "type": "int32",
+     "description": "value of the month dimension"
+    },
+    {
+     "name": "value",
+     "type": "float",
+     "description": "probability of occurrence"
+    }
+   ]
+  },
+  "predictor_depth": {
+   "href": "./cogs/depth.tif",
+   "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+   "roles": [
+    "predictor"
+   ],
+   "proj:code": "EPSG:4326",
+   "title": "Seafloor depth on the prediction grid",
+   "sdm:predictor": "depth",
+   "raster:bands": [
+    {
+     "data_type": "float32",
+     "nodata": "nan",
+     "unit": "m",
+     "statistics": {
+      "minimum": 47.1875,
+      "maximum": 310.0,
+      "mean": 171.623,
+      "stddev": 62.9555,
+      "valid_percent": 94.79
+     },
+     "histogram": {
+      "count": 8,
+      "min": 47.1875,
+      "max": 310.0,
+      "buckets": [
+       27,
+       54,
+       57,
+       58,
+       58,
+       55,
+       38,
+       17
+      ]
+     }
+    }
+   ]
+  },
+  "predictor_sst": {
+   "href": "./cogs/sst_clim.tif",
+   "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+   "roles": [
+    "predictor"
+   ],
+   "proj:code": "EPSG:4326",
+   "title": "Sea surface temperature, monthly climatology (band = month)",
+   "sdm:predictor": "sst",
+   "raster:bands": [
+    {
+     "data_type": "float32",
+     "nodata": "nan",
+     "unit": "degC",
+     "statistics": {
+      "minimum": 2.04583,
+      "maximum": 6.29584,
+      "mean": 4.19316,
+      "stddev": 0.985839,
+      "valid_percent": 94.79
+     },
+     "histogram": {
+      "count": 8,
+      "min": 2.04583,
+      "max": 6.29584,
+      "buckets": [
+       18,
+       45,
+       54,
+       53,
+       70,
+       61,
+       45,
+       18
+      ]
+     }
+    },
+    {
+     "data_type": "float32",
+     "nodata": "nan",
+     "unit": "degC",
+     "statistics": {
+      "minimum": 1.175,
+      "maximum": 5.425,
+      "mean": 3.32232,
+      "stddev": 0.985839,
+      "valid_percent": 94.79
+     },
+     "histogram": {
+      "count": 8,
+      "min": 1.175,
+      "max": 5.425,
+      "buckets": [
+       18,
+       45,
+       54,
+       60,
+       63,
+       61,
+       45,
+       18
+      ]
+     }
+    },
+    {
+     "data_type": "float32",
+     "nodata": "nan",
+     "unit": "degC",
+     "statistics": {
+      "minimum": 2.04583,
+      "maximum": 6.29584,
+      "mean": 4.19316,
+      "stddev": 0.985839,
+      "valid_percent": 94.79
+     },
+     "histogram": {
+      "count": 8,
+      "min": 2.04583,
+      "max": 6.29584,
+      "buckets": [
+       18,
+       45,
+       54,
+       53,
+       70,
+       61,
+       45,
+       18
+      ]
+     }
+    },
+    {
+     "data_type": "float32",
+     "nodata": "nan",
+     "unit": "degC",
+     "statistics": {
+      "minimum": 4.425,
+      "maximum": 8.675,
+      "mean": 6.57232,
+      "stddev": 0.985839,
+      "valid_percent": 94.79
+     },
+     "histogram": {
+      "count": 8,
+      "min": 4.425,
+      "max": 8.675,
+      "buckets": [
+       18,
+       39,
+       60,
+       53,
+       70,
+       61,
+       45,
+       18
+      ]
+     }
+    },
+    {
+     "data_type": "float32",
+     "nodata": "nan",
+     "unit": "degC",
+     "statistics": {
+      "minimum": 7.675,
+      "maximum": 11.925,
+      "mean": 9.82232,
+      "stddev": 0.985839,
+      "valid_percent": 94.79
+     },
+     "histogram": {
+      "count": 8,
+      "min": 7.675,
+      "max": 11.925,
+      "buckets": [
+       18,
+       39,
+       60,
+       53,
+       70,
+       61,
+       45,
+       18
+      ]
+     }
+    },
+    {
+     "data_type": "float32",
+     "nodata": "nan",
+     "unit": "degC",
+     "statistics": {
+      "minimum": 10.925,
+      "maximum": 15.175,
+      "mean": 13.0723,
+      "stddev": 0.985839,
+      "valid_percent": 94.79
+     },
+     "histogram": {
+      "count": 8,
+      "min": 10.925,
+      "max": 15.175,
+      "buckets": [
+       18,
+       39,
+       60,
+       53,
+       70,
+       61,
+       45,
+       18
+      ]
+     }
+    },
+    {
+     "data_type": "float32",
+     "nodata": "nan",
+     "unit": "degC",
+     "statistics": {
+      "minimum": 13.3042,
+      "maximum": 17.5542,
+      "mean": 15.4515,
+      "stddev": 0.985839,
+      "valid_percent": 94.79
+     },
+     "histogram": {
+      "count": 8,
+      "min": 13.3042,
+      "max": 17.5542,
+      "buckets": [
+       18,
+       39,
+       60,
+       53,
+       70,
+       61,
+       45,
+       18
+      ]
+     }
+    },
+    {
+     "data_type": "float32",
+     "nodata": "nan",
+     "unit": "degC",
+     "statistics": {
+      "minimum": 14.175,
+      "maximum": 18.425,
+      "mean": 16.3223,
+      "stddev": 0.985839,
+      "valid_percent": 94.79
+     },
+     "histogram": {
+      "count": 8,
+      "min": 14.175,
+      "max": 18.425,
+      "buckets": [
+       18,
+       39,
+       60,
+       60,
+       63,
+       67,
+       39,
+       18
+      ]
+     }
+    },
+    {
+     "data_type": "float32",
+     "nodata": "nan",
+     "unit": "degC",
+     "statistics": {
+      "minimum": 13.3042,
+      "maximum": 17.5542,
+      "mean": 15.4515,
+      "stddev": 0.985839,
+      "valid_percent": 94.79
+     },
+     "histogram": {
+      "count": 8,
+      "min": 13.3042,
+      "max": 17.5542,
+      "buckets": [
+       18,
+       39,
+       60,
+       53,
+       70,
+       61,
+       45,
+       18
+      ]
+     }
+    },
+    {
+     "data_type": "float32",
+     "nodata": "nan",
+     "unit": "degC",
+     "statistics": {
+      "minimum": 10.925,
+      "maximum": 15.175,
+      "mean": 13.0723,
+      "stddev": 0.985839,
+      "valid_percent": 94.79
+     },
+     "histogram": {
+      "count": 8,
+      "min": 10.925,
+      "max": 15.175,
+      "buckets": [
+       18,
+       39,
+       60,
+       53,
+       70,
+       61,
+       45,
+       18
+      ]
+     }
+    },
+    {
+     "data_type": "float32",
+     "nodata": "nan",
+     "unit": "degC",
+     "statistics": {
+      "minimum": 7.675,
+      "maximum": 11.925,
+      "mean": 9.82232,
+      "stddev": 0.985839,
+      "valid_percent": 94.79
+     },
+     "histogram": {
+      "count": 8,
+      "min": 7.675,
+      "max": 11.925,
+      "buckets": [
+       18,
+       39,
+       60,
+       53,
+       70,
+       61,
+       45,
+       18
+      ]
+     }
+    },
+    {
+     "data_type": "float32",
+     "nodata": "nan",
+     "unit": "degC",
+     "statistics": {
+      "minimum": 4.425,
+      "maximum": 8.675,
+      "mean": 6.57232,
+      "stddev": 0.985839,
+      "valid_percent": 94.79
+     },
+     "histogram": {
+      "count": 8,
+      "min": 4.425,
+      "max": 8.675,
+      "buckets": [
+       18,
+       39,
+       60,
+       53,
+       70,
+       61,
+       45,
+       18
+      ]
+     }
+    }
+   ]
+  },
+  "diagnostics": {
+   "href": "./diagnostics.json",
+   "type": "application/json",
+   "roles": [
+    "diagnostic"
+   ],
+   "title": "Diagnostics bundle: response curves, variable importance and ROC as data",
+   "sdm:diagnostic": "bundle"
+  },
+  "response_depth": {
+   "href": "./figures/response_depth.png",
+   "type": "image/png",
+   "roles": [
+    "diagnostic"
+   ],
+   "title": "Response curve: depth",
+   "sdm:diagnostic": "response_curve",
+   "sdm:predictor": "depth"
+  },
+  "roc": {
+   "href": "./figures/roc.png",
+   "type": "image/png",
+   "roles": [
+    "diagnostic"
+   ],
+   "title": "ROC curve, cross-validated",
+   "sdm:diagnostic": "roc"
+  }
+ }
+}

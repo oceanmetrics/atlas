@@ -1,0 +1,112 @@
+# `atlas:` hints and stac-sdm 1.1
+
+A catalog the atlas reads carries three layers of metadata, and the atlas keeps them apart:
+
+| Layer              | Where                                                                                         | What it answers                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Semantics          | `sdm:` (the [stac-sdm](https://github.com/oceanmetrics/stac-sdm) extension)                   | what a surface means: response, method, predictors, evaluation, uncertainty, spatial key |
+| Structure          | existing STAC extensions (`cube:`, `raster:`, `proj:`, `table:`), asset roles and media types | where the values are and how they are laid out                                           |
+| Presentation hints | `atlas:`                                                                                      | how this viewer draws it                                                                 |
+
+Rules the code holds to:
+
+- A hint never carries meaning another client needs. Remove every `atlas:` field and the data still say what they are.
+- Every hint has a generic fallback. A hint that is absent, malformed or from a newer catalog is never an error:
+  the collection is drawn without it (`src/lib/catalog/hooks.ts`, `unknownHooks`).
+- A view is chosen by the shape of the data (a field, a role, an asset type), never by a collection id.
+- The hints are declared in the platform profile `atlas-collection`
+  (`platform/packages/catalog/schemas/atlas-collection.schema.json`, profile 1.1 for `atlas:profile`), which the
+  pipeline validates what it writes against (`pipeline/atlas_pipeline/profiles.py`: `$OM_SCHEMAS_DIR`, else the
+  installed `@oceanmetrics/catalog`, else a sibling platform checkout).
+- Everything here is additive. A collection that declares stac-sdm 1.0.0 and none of the fields below is drawn
+  exactly as before.
+
+## Which `atlas:` fields are hints
+
+| Field                                                             | On               | Says                                                               | Without it                                                         |
+| ----------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `atlas:profile`                                                   | Collection       | the profile views of a clicked place (below)                       | no profile view                                                    |
+| `atlas:flower`                                                    | Collection       | the same view with `layout: "flower"`; kept as an alias            | no profile view                                                    |
+| `atlas:colormap`, `atlas:rescale`                                 | asset            | the ramp and its display range                                     | the default ramp over the declared range                           |
+| `atlas:value_range`                                               | Item             | the display range; a value outside it is drawn and read as no data | `sdm:value_range` of the Item, then of the Collection, then 0 to 1 |
+| `atlas:labels`                                                    | cube dimension   | the label of each value                                            | the value itself                                                   |
+| `atlas:overlays`, `atlas:overlay_filters`, `atlas:overlay_filter` | Collection, Item | the collection's own vector layers and their filters               | the Item alone                                                     |
+| `atlas:note`, `atlas:funders`, `atlas:acknowledgement`            | Collection       | credit lines                                                       | the STAC `providers` and `license`                                 |
+| `atlas:absent`, `atlas:absent_note`                               | Item             | an Item that is empty by construction, and why                     | a read that finds no data                                          |
+
+These are not semantics either, but the viewer's own wiring to a file (structure the STAC extensions do not name
+yet): `atlas:dims` (an Item's place in the cube), `atlas:bidx` (its band), `atlas:value_column` (its column, see
+the gaps below), `atlas:id_field`, `atlas:cell_species`, `atlas:taxa_registry`, `atlas:item_template`,
+`atlas:taxon_dim`.
+
+## `atlas:` fields that were semantics and now have an `sdm:` equivalent
+
+Both are read; `sdm:` wins. An old name stays readable for two releases and logs one console note per page
+(`src/lib/catalog/deprecated.ts`).
+
+| Old                                                 | stac-sdm 1.1                                                                           | The atlas                                                                                                                             |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `atlas:key_column` (asset)                          | `sdm:spatial_key.column`                                                               | prefers `sdm:spatial_key`; reads `atlas:key_column` until 0.10 with a deprecation note; neither = `FID` (`src/lib/sdm/spatialKey.ts`) |
+| `atlas:uncertainty` (Collection)                    | an asset with role `uncertainty`, `sdm:uncertainty_type` and `sdm:of` on the same Item | never read `atlas:uncertainty` (it was planned, not built); reads the `sdm:` pairing (`src/lib/sdm/uncertainty.ts`)                   |
+| `atlas:value_range` as the declared range           | `sdm:value_range`                                                                      | reads both; `atlas:value_range` stays the display hint, `sdm:value_range` is the fallback                                             |
+| `sdm:h3_resolution` (asset, deprecated in the spec) | `sdm:spatial_key.resolution`                                                           | reads neither: the H3 layer takes its resolutions from the `h3` profile                                                               |
+
+## What the atlas reads from stac-sdm 1.1
+
+| Field                                                            | View                                                                                                                                                                                                                          |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| assets with role `uncertainty`, `sdm:uncertainty_type`, `sdm:of` | a "Surface" toggle (Prediction, SD, ...) in the Layers pane; the choice is `unc=<asset key>` in the URL. Pairing rule of the spec: same Item; `sdm:of`; else the sole `data` asset; else the same `sdm:month` or `sdm:season` |
+| `sdm:predictors`                                                 | the predictor list of the diagnostics panel; with a clicked point, each predictor whose `asset` or `href` is a cloud-optimized GeoTIFF is read at that pixel and marked on its response curve                                 |
+| `sdm:evaluation`                                                 | the metrics table of the diagnostics panel                                                                                                                                                                                    |
+| assets with role `diagnostic`, `sdm:diagnostic`, `sdm:predictor` | figures grouped by kind; `sdm:diagnostic: "bundle"` is the JSON the panel draws response curves, variable importance and the ROC curve from                                                                                   |
+| `sdm:spatial_key`                                                | the key column of a values table, and (`scheme: "grid"`) the table of an `atlas:profile` source                                                                                                                               |
+
+Predictor inspection reads a `static` predictor (band 1) and a `climatology` at the Item's `sdm:month` (12
+bands) or `sdm:season` (4 bands: winter, spring, summer, fall). A `dynamic` predictor, a data-cube `variable`, a
+surface that is not a GeoTIFF and an `href` to a STAC document are not read: the curve is shown without a marker
+and the panel says why. A value beyond the curve's range is marked at the end of the curve with no response (the
+model extrapolates there; the viewer does not).
+
+## `atlas:profile`
+
+One entry, or a list drawn in order, on the Collection:
+
+```json
+"atlas:profile": [
+  { "dimension": "month", "layout": "line", "title": "Seasonal cycle", "source": { "asset": "seasonal" } },
+  { "dimension": "scenario", "layout": "bars" },
+  { "dimension": "eov", "layout": "flower", "composite": "all" }
+]
+```
+
+| Key         | Meaning                                                                                                                          |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `dimension` | the `cube:dimensions` key the profile runs across (required)                                                                     |
+| `layout`    | `flower`, `line` or `bars`. Absent, or a layout this build does not know: bars, with a line saying what was asked                |
+| `composite` | the value of the dimension that is the whole: a flower's centre, a reference line; never a point                                 |
+| `title`     | the heading; absent = the dimension's label                                                                                      |
+| `source`    | `{asset, dimension_column?, value_column?}`: one long Parquet table (key, dimension, value) that answers the profile in one read |
+
+The values come from structure, not from the hint: the sibling Items across the dimension for the current
+values of every other dimension, each read at the clicked place (its band of a COG, one range read per file; or
+its column of a values table for a hex cell). With `source`, the table answers instead when it can be read and the
+place has a key in it; otherwise the siblings do. A flower over a declared range other than 0 to 100 is drawn as
+percent of the range's top. `atlas:flower {dimension, composite}` is read as `{dimension, composite, layout:
+"flower"}` and draws exactly what it drew.
+
+## Gaps this leaves in the spec
+
+- **No value-column field for a keyed table.** `sdm:spatial_key` names the key; nothing names the value column,
+  so the atlas keeps reading `atlas:value_column` (and `source.value_column` of a profile).
+- **No cell numbering for `sdm:spatial_key.scheme: "grid"`.** The atlas reads a point's key as the 1-based,
+  row-major cell of the Item's data asset (`proj:shape`, `proj:transform`), north-west first, the numbering of
+  `atlas:cell_species.grid`. The reference raster the key's `href` names is not opened.
+
+## Try it
+
+`npm run dev`, then open
+`http://localhost:5173/?collection=http://localhost:5173/__fixtures/sdm_demo/collection.json` (the dev server
+alone serves `tests/fixtures/` there; a build has no such door). The collection is synthetic
+(`tests/fixtures/sdm_demo/build.py` rebuilds it with GDAL). Click the map for the three profiles and the
+predictor markers; the Details pane holds the diagnostics; "Surface" in the Layers pane switches to the
+standard deviation.

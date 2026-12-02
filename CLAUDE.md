@@ -82,6 +82,15 @@ uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only 
   (`FLOWER_COLORS`, else `--cat-other`) and labelled from `cube:dimensions[dimension]["atlas:labels"]`; nodata (a
   masked pixel, the band's `raster:bands` nodata, or a value outside `atlas:value_range`) is an empty slot. Never name
   a collection id in `src/`; the hook is the field.
+- `atlas:profile` on a Collection (`src/lib/catalog/profile.ts`, one entry or a list of `{dimension, layout,
+composite?, title?, source?}`) is the generic profile hook: the clicked cell's or point's value across `dimension`
+  as `flower`, `line` or `bars` (an unknown layout degrades to bars). `atlas:flower` is its alias for `layout:
+"flower"` and draws what it always drew. Values come from the sibling Items, or from the one long table `source`
+  names. `atlas:` fields are presentation hints only: semantics are `sdm:` (stac-sdm 1.1: `src/lib/sdm/` reads
+  the uncertainty pairing, `sdm:predictors`, `sdm:evaluation`, the `diagnostic` assets and `sdm:spatial_key`),
+  every hint has a generic fallback, and an old field name is read for two releases with a console note
+  (`src/lib/catalog/deprecated.ts`). See `docs/atlas-hints.md`; the hints are declared in the platform
+  `atlas-collection` profile.
 - `atlas:absent: true` (Item property) marks an Item that has no data by construction (AquaMaps models no seabirds or
   seagrasses): the flower draws its slot empty and the table says `atlas:absent_note`, default "(not in AquaMaps)" --
   absent, never zero. An Item with no `title` is titled by its dimension labels joined with " · ".

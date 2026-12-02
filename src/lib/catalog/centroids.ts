@@ -4,6 +4,7 @@
 // from this table, in the browser, by `lib/geo/pip.ts`. hyparquet is a DYNAMIC import (the size
 // budget forbids it in the static graph), so this module is safe to import for its types and the
 // pure parts.
+import { keyColumnOf } from "../sdm/spatialKey";
 import { assetUrl, type Loaded } from "./load";
 import type { StacCollection } from "./types";
 
@@ -23,7 +24,7 @@ export function centroidsAssetOf(collection: StacCollection | null): CentroidsAs
   const asset = collection?.assets?.hex_centroids;
   if (!collection || !asset) return null;
   const url = assetUrl(collection, asset);
-  return url ? { url, keyColumn: asset["atlas:key_column"] ?? "FID" } : null;
+  return url ? { url, keyColumn: keyColumnOf(asset, "FID") } : null;
 }
 
 function num(v: unknown): number {

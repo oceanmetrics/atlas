@@ -577,3 +577,22 @@ describe("hasViewState — 'is this a deep link' (a deep link must never be inte
     expect(hasViewState({ search: "?bogus=xyz&also=nope", hash: "" })).toBe(false);
   });
 });
+
+// `unc=<asset key>`: the paired uncertainty surface of the Item on the map (stac-sdm 1.1 roles,
+// `lib/sdm/uncertainty.ts`). The key is a STAC asset key, so the URL carries a short safe token or nothing.
+describe("unc: the uncertainty surface on the map", () => {
+  it("round-trips an asset key; the default (the prediction) writes nothing", () => {
+    const sel = parseSel({ search: "?c=x&unc=uncertainty_sd.2", hash: "" });
+    expect(sel.unc).toBe("uncertainty_sd.2");
+    expect(formatSel(sel).search).toContain("unc=uncertainty_sd.2");
+    expect(parseSel(EMPTY).unc).toBeUndefined();
+    expect(formatSel(DEFAULT_SEL).search).not.toContain("unc");
+  });
+
+  it("anything that is not a plain asset key is dropped, on the way in and on the way out", () => {
+    for (const bad of ["", " ", "a b", "../x", "a/b", "<script>", "-lead", "x".repeat(65), "é"]) {
+      expect(parseSel({ search: `?unc=${encodeURIComponent(bad)}`, hash: "" }).unc).toBeUndefined();
+      expect(formatSel({ ...DEFAULT_SEL, unc: bad }).search).not.toContain("unc=");
+    }
+  });
+});

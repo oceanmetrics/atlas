@@ -101,8 +101,17 @@ export default defineConfig({
           environment: "node",
           include: ["tests/**/*.svelte.test.ts"],
           exclude,
-          // svelte goes through vite too, so the alias above applies to it as well
-          server: { deps: { inline: [/node_modules\/svelte\//] } },
+          // svelte goes through vite too, so the alias above applies to it as well; so do @oceanmetrics/map and
+          // the cog:// protocol it loads when the lens draws a browser-drawn COG item (as in the logic projects)
+          server: {
+            deps: {
+              inline: [
+                /node_modules\/svelte\//,
+                "@oceanmetrics/map",
+                "@geomatico/maplibre-cog-protocol",
+              ],
+            },
+          },
         },
       },
     ],

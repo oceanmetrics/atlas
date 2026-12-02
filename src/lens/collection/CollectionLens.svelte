@@ -18,9 +18,10 @@
   import type { SelStore } from "../../lib/state/sel.svelte";
   import type { MapHandle } from "../../lib/map/map";
   import type { LayerGroupId } from "../../lib/map/layerStack";
-  import Flower from "../../lib/ui/Flower.svelte";
   import { formatLatLon } from "../../lib/format";
   import { hookSpec } from "../../lib/catalog/hooks";
+  import { hasDiagnostics } from "../../lib/sdm/diagnostics";
+  import ProfileView from "./ProfileView.svelte";
   import CellSpeciesPanel from "./CellSpeciesPanel.svelte";
   import RasterCellSpeciesPanel from "./RasterCellSpeciesPanel.svelte";
   import CreditsStrip from "./CreditsStrip.svelte";
@@ -119,10 +120,33 @@
   const cellSpeciesGroups = $derived(
     lens.dims.find((d) => d.key === cellSpecies?.groupDimension)?.values ?? [],
   );
-  // the flower's reference ring: the top of the item's own value range (a 0-100 score reads "max 100")
+  // the flower's reference ring: the top of the item's own value range (a 0-100 score reads "max 100"); an
+  // `atlas:profile` flower without one takes the declared range instead (`ProfileView.svelte`)
   const flowerMax = $derived.by(() => {
     const r = lens.item?.properties?.["atlas:value_range"];
     return Array.isArray(r) && typeof r[1] === "number" ? r[1] : null;
+  });
+  const valueUnit = $derived.by(() => {
+    const u =
+      lens.item?.properties?.["sdm:value_unit"] ?? lens.entry?.collection?.["sdm:value_unit"];
+    return typeof u === "string" ? u : "";
+  });
+  // the paired uncertainty surfaces of the Item (`sdm:` roles): the prediction, then one segment each
+  const PREDICTION = "";
+  const surfaceOptions = $derived([
+    { value: PREDICTION, label: "Prediction", title: "The predicted value" },
+    ...lens.uncertainty.options.map((o) => ({ value: o.key, label: o.label, title: o.title })),
+  ]);
+  // the model's diagnostics and predictors (stac-sdm 1.1): a lazy chunk, loaded only for an Item or collection
+  // that carries any (`hasDiagnostics`: a data shape, never a hint or an id)
+  const showDiagnostics = $derived(hasDiagnostics(lens.item, lens.entry?.collection ?? null));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a lazily loaded component of known props
+  let DiagnosticsComp = $state<Component<any> | null>(null);
+  $effect(() => {
+    if (showDiagnostics && !DiagnosticsComp && part === "details")
+      void import("./diagnostics/DiagnosticsPanel.svelte").then(
+        (m) => (DiagnosticsComp = m.default),
+      );
   });
   // an `h3` collection: the H3 layer's controls and Cell pane, lazy chunks of their own (loaded for such a
   // collection only, so another collection's panel carries none of their bytes)
@@ -187,6 +211,17 @@
           {/each}
         </ul>
       {/if}
+      <!-- the collection's `atlas:profile` hints: this cell's value across a dimension (its column of each
+           sibling Item's values table) -->
+      {#each lens.profiles as pv, i (i)}
+        <ProfileView
+          view={pv}
+          place={`Cell ${cell.fid}`}
+          range={lens.profileRange}
+          {flowerMax}
+          unit={valueUnit}
+        />
+      {/each}
       {#if lens.cellSpecies || lens.speciesPhase !== "idle"}
         {@const cs = lens.cellSpecies}
         <CellSpeciesPanel
@@ -218,19 +253,18 @@
           Value at {pt.lngLat[1].toFixed(3)}, {pt.lngLat[0].toFixed(3)}: <b>{pt.text}</b>
         {/if}
       </p>
-      {#if pt.flower}
-        <!-- the collection's `atlas:flower` hook: one petal per sibling item, all read from this pixel's
-             single /cog/point answer (lib/catalog/flower.ts); the centre is the composite's own band -->
-        <div class="flower-wrap" data-testid="collection-flower">
-          <Flower
-            title={`${pt.flower.compositeLabel} · ${pt.flower.subject} · ${formatLatLon(pt.lngLat[1], pt.lngLat[0])}`}
-            components={pt.flower.components}
-            center={pt.flower.center}
-            maxScore={flowerMax}
-            size={320}
-          />
-        </div>
-      {/if}
+      <!-- the collection's profiles of this pixel (`atlas:profile`; `atlas:flower` is the one with the flower
+           layout): one value per sibling item across a dimension. The siblings on this file come from the
+           click's single point read (lib/catalog/profile.ts) -->
+      {#each lens.profiles as pv, i (i)}
+        <ProfileView
+          view={pv}
+          place={formatLatLon(pt.lngLat[1], pt.lngLat[0])}
+          range={lens.profileRange}
+          {flowerMax}
+          unit={valueUnit}
+        />
+      {/each}
       {#if cellSpecies}
         <!-- the collection's `atlas:cell_species`: the species with habitat in this pixel (one tile read) -->
         <RasterCellSpeciesPanel
@@ -257,6 +291,17 @@
     {/if}
     {#if lens.itemDescription}
       <p class="description">{lens.itemDescription}</p>
+    {/if}
+    {#if showDiagnostics}
+      {#if DiagnosticsComp}
+        <DiagnosticsComp
+          item={lens.item}
+          collection={lens.entry?.collection ?? null}
+          lngLat={lens.point?.lngLat ?? null}
+        />
+      {:else}
+        <p role="status" class="note">Loading the model diagnostics…</p>
+      {/if}
     {/if}
     {#if lens.mst.ref || isRegistry}
       <MstDetails
@@ -376,6 +421,19 @@
                 </label>
               {/if}
             {/each}
+            {#if lens.uncertainty.options.length > 0 && !h3Spec}
+              <!-- the Item's paired uncertainty (assets with role `uncertainty`, stac-sdm 1.1): the prediction
+                   or one of them on the map (`unc=`) -->
+              <div class="field" data-testid="collection-uncertainty">
+                <span class="field-label">Surface</span>
+                <Segmented
+                  ariaLabel="Surface: the prediction or its uncertainty"
+                  value={lens.uncertainty.selected ?? PREDICTION}
+                  options={surfaceOptions}
+                  onchange={(v) => lens.setUncertainty(v === PREDICTION ? null : v)}
+                />
+              </div>
+            {/if}
             {#if h3Spec}
               {#if h3 && H3ControlsComp}
                 <H3ControlsComp layer={h3} spec={h3Spec} />
@@ -447,9 +505,6 @@
   }
   .show-all input {
     accent-color: var(--border-control);
-  }
-  .flower-wrap {
-    margin: var(--space-2) 0;
   }
   .note,
   .description {

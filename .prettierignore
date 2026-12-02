@@ -42,3 +42,8 @@ tests/fixtures/parity-page/sample-checklist.md
 # make `npm run parity:page:check` red against a page the generator produces byte-for-byte.
 docs/parity.html
 public/mst/
+
+# The stac-sdm 1.1 demo collection is written by tests/fixtures/sdm_demo/build.py (compact JSON, a Parquet
+# table, tiny COGs): reformatting its JSON here would put it out of step with the next rebuild and
+# triple the size of the 36 Items.
+tests/fixtures/sdm_demo

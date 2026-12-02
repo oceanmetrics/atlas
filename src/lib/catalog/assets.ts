@@ -1,6 +1,7 @@
 // Which asset of an Item/Collection plays which role in the lens: the hex-grid PMTiles, the Parquet
 // values column, a cloud-optimized GeoTIFF, the collection's MapLibre style. Pure lookups over the
 // STAC objects; every URL is resolved against the document that lists the asset (`assetUrl`).
+import { keyColumnOf } from "../sdm/spatialKey";
 import { assetUrl } from "./load";
 import type { StacAsset, StacCollection, StacItem } from "./types";
 
@@ -53,14 +54,16 @@ export interface ValuesAsset {
 }
 
 /** the Parquet `values` asset of an item: `FID` + the item's own value column. `null` when the item
- * lists none or names no value column. */
+ * lists none or names no value column (`atlas:value_column`: stac-sdm 1.1 has no field for the value column of
+ * a keyed table yet, so this one stays an `atlas:` field). */
 export function valuesAssetOf(item: StacItem | null): ValuesAsset | null {
   const asset = item?.assets?.values;
   if (!item || !asset) return null;
   const url = assetUrl(item, asset);
   const valueColumn = asset["atlas:value_column"];
   if (!url || typeof valueColumn !== "string" || valueColumn.length === 0) return null;
-  return { url, keyColumn: asset["atlas:key_column"] ?? "FID", valueColumn };
+  // the key column: `sdm:spatial_key.column` (stac-sdm 1.1), else the older `atlas:key_column`, else `FID`
+  return { url, keyColumn: keyColumnOf(asset, "FID"), valueColumn };
 }
 
 export interface RasterAsset {

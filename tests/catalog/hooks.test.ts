@@ -13,6 +13,7 @@ import {
 } from "../../src/lib/catalog/hooks";
 import { OVERLAY_FILTERS_HOOK } from "../../src/lib/catalog/featureFilters";
 import { OVERLAYS_HOOK } from "../../src/lib/catalog/overlays";
+import { PROFILE_HOOK } from "../../src/lib/catalog/profile";
 import { TAXA_REGISTRY_HOOK } from "../../src/lib/catalog/registry/ref";
 import type { StacCollection } from "../../src/lib/catalog/types";
 
@@ -61,6 +62,7 @@ describe("HOOKS: the registry names hook -> module, and only there", () => {
       "h3",
       OVERLAYS_HOOK,
       OVERLAY_FILTERS_HOOK,
+      PROFILE_HOOK,
     ]);
     expect(HOOK_NAMES).toEqual([
       "atlas:flower",
@@ -69,6 +71,7 @@ describe("HOOKS: the registry names hook -> module, and only there", () => {
       "h3",
       "atlas:overlays",
       "atlas:overlay_filters",
+      "atlas:profile",
     ]);
   });
 

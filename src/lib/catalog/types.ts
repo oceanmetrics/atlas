@@ -30,8 +30,18 @@ export interface StacAsset {
   roles?: string[];
   "table:columns"?: TableColumn[];
   "table:row_count"?: number;
-  /** the join key column of a values/crosswalk table (`FID`, or `h3`). */
+  /** the join key column of a values/crosswalk table (`FID`, or `h3`). DEPRECATED: `sdm:spatial_key.column`
+   * (stac-sdm 1.1) is read first (`lib/sdm/spatialKey.ts`). */
   "atlas:key_column"?: string;
+  /** stac-sdm 1.1: the identifier column of a table with no geometry column, and where its geometry comes from. */
+  "sdm:spatial_key"?: { column: string; scheme?: string; resolution?: number; href?: string };
+  /** stac-sdm 1.1, an asset with role `uncertainty`: the statistic it holds and the data asset it qualifies. */
+  "sdm:uncertainty_type"?: string;
+  "sdm:of"?: string;
+  /** stac-sdm 1.1, an asset with role `diagnostic`: its kind; `sdm:predictor` names the predictor of a
+   * per-predictor diagnostic or of a `predictor` asset. */
+  "sdm:diagnostic"?: string;
+  "sdm:predictor"?: string;
   /** the column of a (wide) values table holding THIS item's values. */
   "atlas:value_column"?: string;
   /** the PMTiles layer names. */
@@ -128,6 +138,9 @@ export interface StacCollection extends StacBase {
   /** a flower plot on a raster click: the petals are the sibling items across `dimension`, the centre the
    * `composite` value of it (`lib/catalog/flower.ts`). */
   "atlas:flower"?: { dimension: string; composite: string };
+  /** a value profiled across one dimension at the clicked place, as a flower, a line or bars: one hint or a
+   * list (`lib/catalog/profile.ts`); `atlas:flower` is the same view with `layout: "flower"`. */
+  "atlas:profile"?: unknown;
   "atlas:access"?: string;
   "cube:dimensions"?: Record<string, CubeDimension>;
   "sdm:response_type"?: string;

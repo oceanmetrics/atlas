@@ -19,7 +19,27 @@ import {
 import { creditsOf, type Credits } from "../../lib/catalog/credits";
 import { resolveCatalogBase } from "../../lib/catalog/base";
 import { bandValueOf, flowerPetalsFor, type FlowerView } from "../../lib/catalog/flower";
-import { hookSpec, hooksOf } from "../../lib/catalog/hooks";
+import { hookSpec } from "../../lib/catalog/hooks";
+import {
+  assetGridOf,
+  gridCellOf,
+  profileFromRows,
+  profilesOf,
+  profileSiblings,
+  profileDimension,
+  profileViewOf,
+  type ProfileSibling,
+  type ProfileSpec,
+  type ProfileView,
+} from "../../lib/catalog/profile";
+import { readProfileTable, type ProfileTableRows } from "../../lib/catalog/profileTable";
+import { keyColumnOf, spatialKeyOf } from "../../lib/sdm/spatialKey";
+import {
+  primaryDataKey,
+  uncertaintyOptionsOf,
+  uncertaintyViewItem,
+  type UncertaintyOption,
+} from "../../lib/sdm/uncertainty";
 import type { CollectionOverlaySpec } from "../../lib/catalog/overlays";
 import type { OverlayFilterState } from "../../lib/catalog/overlayState";
 import type { FilterValue } from "../../lib/catalog/featureFilters";
@@ -97,6 +117,7 @@ import {
   type CogExtentCache,
 } from "../../lib/raster/bounds";
 import {
+  assetUrl,
   loadCatalog,
   loadItems,
   clearCatalogCache,
@@ -183,6 +204,8 @@ export interface CollectionLensDeps {
   insideFids?: () => ReadonlySet<number> | null;
   /** a click selected a cell (hex, raster or H3): the shell opens Details (`toolOnCellClick`). */
   onCellClick?: () => void;
+  /** reads the long table an `atlas:profile` hint names as its source; default hyparquet (lazy). */
+  readProfileTable?: typeof readProfileTable;
 }
 
 /** the species list of the clicked cell, for the item's season and group (see `lib/catalog/species.ts`). */
@@ -268,6 +291,17 @@ export interface CollectionLens {
   /** the clicked cell's value for every metric of the same group and season (empty when the
    * collection has no `metric` dimension). */
   readonly siblings: SiblingValue[];
+  /** the profiles of the clicked point or cell, one per `atlas:profile` hint (or the `atlas:flower` alias), in
+   * the collection's order; empty with no click, or for a collection that asks for none. */
+  readonly profiles: ProfileView[];
+  /** the declared `[min, max]` of the values a profile shows (the Item's value range, else the collection's);
+   * null when neither says, or while an uncertainty surface is on the map. */
+  readonly profileRange: [number, number] | null;
+  /** the uncertainty surfaces paired with the Item's prediction (`sdm:` roles, `lib/sdm/uncertainty.ts`) and
+   * the one on the map (`unc=`), null = the prediction. Empty for an Item that declares none. */
+  readonly uncertainty: { options: readonly UncertaintyOption[]; selected: string | null };
+  /** put an uncertainty surface on the map (its asset key), or the prediction back (`null`). */
+  setUncertainty(key: string | null): void;
   /** the H3 layer of an `h3` collection (the obis-h3 release: indicator, period, resolution, taxon, the Cell
    * pane), a lazy module loaded when such a collection opens; `null` for any other collection, or while it loads. */
   readonly h3: H3Layer | null;
@@ -519,7 +553,24 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
   });
 
   const view = $derived(viewOf(itemCollection, items, selStore.sel.i));
-  const item = $derived(view.item);
+  // --- the paired uncertainty (`sdm:` roles): `unc=<asset key>` puts an uncertainty surface of the Item on the
+  // map in place of its prediction. The Item the rest of the lens sees is then the same Item with that surface
+  // in the `data` role (`uncertaintyViewItem`), so the renderer, the legend and the point read are unchanged.
+  // An Item with no `uncertainty` asset (every 1.0.0 collection) has no option and is passed through as is.
+  const uncOptions = $derived(uncertaintyOptionsOf(view.item));
+  const uncOption = $derived(uncOptions.find((o) => o.key === selStore.sel.unc) ?? null);
+  const item = $derived(
+    view.item && uncOption ? uncertaintyViewItem(view.item, uncOption) : view.item,
+  );
+  /** a sibling Item as the surface on the map: its own paired uncertainty while one is on (null when it has
+   * none of that key), else itself. */
+  const asShown = (it: StacItem | null): StacItem | null => {
+    if (!it || !uncOption) return it;
+    const o = uncertaintyOptionsOf(it).find((x) => x.key === uncOption.key);
+    return o ? uncertaintyViewItem(it, o) : null;
+  };
+  // the profiles the collection asks for (`atlas:profile`, else the `atlas:flower` alias)
+  const profileSpecs = $derived(profilesOf(collection));
 
   let h3Layer = $state.raw<H3Layer | null>(null);
   let h3Loading = false;
@@ -667,6 +718,9 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
     bands: (number | null)[] | null;
     /** the COG those bands belong to: a sibling on the same COG needs no new request */
     bandsUrl: string | null;
+    /** the COG and band the value was read from (`cogKey`): the same Item on another surface (its paired
+     * uncertainty) is read again */
+    key: string | null;
   } | null>(null);
   // the COG and band the active item draws, as one key: a read for another key is dropped
   const cogKey = $derived.by(() => {
@@ -693,7 +747,8 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
     };
     // a flower collection reads ALL bands in one request (the petals are bands of this pixel); the item's
     // own value is its band of that answer
-    const flower = untrack(() => hooksOf(entry?.collection).includes("atlas:flower"));
+    // (`atlas:flower`, or any `atlas:profile`: the sibling bands of this file are the profile's values)
+    const flower = untrack(() => profileSpecs.length > 0);
     const valueSource = valueSourceFor(it);
     if (flower) {
       const pv = await valueSource.pointValues(req);
@@ -753,6 +808,7 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
           loading: true,
           bands: null,
           bandsUrl: null,
+          key,
         };
         reread.run(p.lngLat);
         return;
@@ -762,7 +818,7 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
         rasterPoint = null;
         return;
       }
-      if (p.item === it.id) return;
+      if (p.item === it.id && p.key === key) return;
       // a sibling on the COG whose bands were all read already (another petal of the flower) needs no request
       if (p.bands && p.bandsUrl === rasterAssetOf(it)?.url) {
         reread.cancel();
@@ -771,10 +827,19 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
           item: it.id,
           value: bandValueOf(it, { values: p.bands }),
           loading: false,
+          key,
         };
         return;
       }
-      rasterPoint = { ...p, item: it.id, value: null, loading: true, bands: null, bandsUrl: null };
+      rasterPoint = {
+        ...p,
+        item: it.id,
+        value: null,
+        loading: true,
+        bands: null,
+        bandsUrl: null,
+        key,
+      };
       reread.run(p.lngLat);
     });
   });
@@ -984,6 +1049,235 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
       if (token !== siblingsToken) return;
       siblings = rows.filter((r): r is SiblingValue => r !== null);
     });
+  });
+
+  // --- the profiles of the clicked place (`atlas:profile`; `atlas:flower` is one of them) ---------------
+  // For each hint: the value of every sibling Item across its dimension, at the clicked point or cell. Where
+  // the values come from is decided per hint, by what the collection publishes (never by its id):
+  //   1. the long table the hint names (`source.asset`), ONE read for the whole profile, when its key can be
+  //      formed here (a hex cell's FID, or the raster cell of the point from the data asset's `proj:shape` and
+  //      `proj:transform`) and the prediction itself is on the map;
+  //   2. else the sibling Items: a raster sibling is its band of its COG at the point (the active file's bands
+  //      came with the click's own read; every other file costs one all-band read), a hex sibling its column
+  //      of the values table at the cell.
+  // A value not read yet leaves its profile `loading`; a read that fails is "no data", never a zero.
+  const readTable = deps.readProfileTable ?? readProfileTable;
+  let siblingBands = $state.raw<{ at: string; byUrl: Record<string, (number | null)[] | null> }>({
+    at: "",
+    byUrl: {},
+  });
+  // the tables read so far, by url (null = unreadable: the sibling Items answer instead)
+  let profileTables = $state.raw<Record<string, ProfileTableRows | null>>({});
+  // bumped when a sibling's value column lands in `columnCache` (a plain Map), so the views re-derive
+  let columnsTick = $state(0);
+
+  /** where the click is, as the profiles read it; null with no click on this collection's Item. */
+  const profilePlace = $derived.by(
+    ():
+      | { kind: "point"; at: string; lngLat: [number, number] }
+      | { kind: "cell"; at: string; fid: number }
+      | null => {
+      if (profileSpecs.length === 0 || !entry || !item) return null;
+      const p = rasterPoint;
+      if (p && p.collection === entry.id && p.item === item.id)
+        return { kind: "point", at: `${p.lngLat[0]},${p.lngLat[1]}`, lngLat: p.lngLat };
+      if (cell && cell.collection === entry.id && valuesAssetOf(item))
+        return { kind: "cell", at: `fid:${cell.fid}`, fid: cell.fid };
+      return null;
+    },
+  );
+
+  /** the table of a hint and the key of the clicked place in it; null when the hint names none usable here. */
+  function tableFor(spec: ProfileSpec): {
+    url: string;
+    key: number;
+    keyColumn: string;
+    dimensionColumn: string;
+    valueColumn: string;
+  } | null {
+    const place = profilePlace;
+    const c = entry?.collection;
+    const asset = spec.source ? c?.assets?.[spec.source.asset] : undefined;
+    // the table holds the prediction: while an uncertainty surface is on the map the siblings answer
+    if (!place || !c || !asset || !spec.source || uncOption) return null;
+    const url = assetUrl(c, asset);
+    if (!url) return null;
+    let key: number | null;
+    if (place.kind === "cell") key = place.fid;
+    else {
+      // a table keyed by the cells of a reference raster (`sdm:spatial_key.scheme: "grid"`): the cell of the point
+      if (spatialKeyOf(asset)?.scheme !== "grid") return null;
+      const dataKey = primaryDataKey(view.item);
+      const grid = assetGridOf(dataKey ? view.item?.assets?.[dataKey] : null);
+      key = grid
+        ? gridCellOf(wrapLon(place.lngLat[0]), place.lngLat[1], grid.shape, grid.transform)
+        : null;
+    }
+    if (key === null) return null;
+    const own = asset["atlas:value_column"];
+    return {
+      url,
+      key,
+      keyColumn: keyColumnOf(asset, "FID"),
+      dimensionColumn: spec.source.dimensionColumn ?? spec.dimension,
+      valueColumn: spec.source.valueColumn ?? (typeof own === "string" && own ? own : "value"),
+    };
+  }
+
+  const profiles = $derived.by((): ProfileView[] => {
+    const place = profilePlace;
+    if (!place) return [];
+    const p = rasterPoint;
+    const activeUrl = rasterAssetOf(item)?.url ?? null;
+    void columnsTick;
+    return profileSpecs.flatMap((spec) => {
+      const table = tableFor(spec);
+      const rows = table ? profileTables[table.url] : null;
+      let unread = false;
+      let valueOf: (s: ProfileSibling) => number | null | undefined;
+      if (table && rows === undefined) {
+        valueOf = () => undefined; // the table is on its way
+      } else if (table && rows) {
+        const others = { ...view.selected };
+        delete others[spec.dimension];
+        const byValue = profileFromRows(rows, { ...table, others });
+        valueOf = (s) => byValue.get(s.value) ?? null;
+      } else if (place.kind === "point") {
+        valueOf = (s) => {
+          const it = asShown(s.item);
+          const cog = rasterAssetOf(it);
+          if (!it || !cog) return null;
+          if (!p || p.loading) return undefined;
+          if (cog.url === activeUrl) {
+            // the click's own read: every band of the file on the map (none when that read failed)
+            if (p.bandsUrl !== cog.url || !p.bands) {
+              unread = true;
+              return null;
+            }
+            return bandValueOf(it, { values: p.bands });
+          }
+          const bands = siblingBands.at === place.at ? siblingBands.byUrl[cog.url] : undefined;
+          if (bands === undefined) return undefined;
+          return bands ? bandValueOf(it, { values: bands }) : null;
+        };
+      } else {
+        valueOf = (s) => {
+          const asset = valuesAssetOf(asShown(s.item));
+          if (!asset) return null;
+          const col = columnCache.get(`${asset.url}#${asset.valueColumn}`);
+          if (!col) return undefined;
+          const i = col.fids.indexOf(place.fid);
+          return i >= 0 ? col.values[i] : null;
+        };
+      }
+      const v = profileViewOf({ spec, collection, items, selected: view.selected, valueOf });
+      // a click whose own read failed has no profile to show (as the flower always did), unless another file
+      // still answered some of it
+      if (!v || (unread && !v.loading && v.points.every((pt) => pt.value === null))) return [];
+      return [v];
+    });
+  });
+
+  // what the profiles still have to fetch for this place, as plain lists (and one string to key the effect on,
+  // so an answer landing does not restart the reads in flight)
+  const profileWants = $derived.by(() => {
+    const place = profilePlace;
+    const tables: string[] = [];
+    const cogs: { url: string; item: StacItem }[] = [];
+    const columns: ValuesAsset[] = [];
+    if (!place) return { key: "", tables, cogs, columns };
+    const active = rasterAssetOf(item)?.url ?? null;
+    for (const spec of profileSpecs) {
+      const table = tableFor(spec);
+      if (table) {
+        if (!tables.includes(table.url)) tables.push(table.url);
+        // the table answers unless it turned out unreadable
+        if (profileTables[table.url] !== null) continue;
+      }
+      const dim = profileDimension(spec, collection, items);
+      if (!dim) continue;
+      for (const s of profileSiblings(dim, items, view.selected)) {
+        const it = asShown(s.item);
+        if (place.kind === "point") {
+          const cog = rasterAssetOf(it);
+          if (it && cog && cog.url !== active && !cogs.some((c) => c.url === cog.url))
+            cogs.push({ url: cog.url, item: it });
+        } else {
+          const asset = valuesAssetOf(it);
+          if (
+            asset &&
+            !columns.some((c) => c.url === asset.url && c.valueColumn === asset.valueColumn)
+          )
+            columns.push(asset);
+        }
+      }
+    }
+    const key = JSON.stringify([
+      place.at,
+      tables,
+      cogs.map((c) => c.url),
+      columns.map((c) => `${c.url}#${c.valueColumn}`),
+    ]);
+    return { key, tables, cogs, columns };
+  });
+  const profileWantsKey = $derived(profileWants.key);
+  $effect(() => {
+    if (!profileWantsKey) return;
+    const { tables, cogs, columns } = untrack(() => profileWants);
+    const place = untrack(() => profilePlace);
+    if (!place) return;
+    const ctrl = new AbortController();
+    for (const url of tables) {
+      if (untrack(() => profileTables)[url] !== undefined) continue;
+      void readTable(url).then((rows) => {
+        profileTables = { ...untrack(() => profileTables), [url]: rows };
+      });
+    }
+    if (place.kind === "point") {
+      const have = untrack(() => siblingBands);
+      for (const { url, item: sibling } of cogs) {
+        if (have.at === place.at && have.byUrl[url] !== undefined) continue;
+        void valueSourceFor(sibling)
+          .pointValues({
+            domain: "collection",
+            lon: Math.round(wrapLon(place.lngLat[0]) * 1e5) / 1e5,
+            lat: Math.round(place.lngLat[1] * 1e5) / 1e5,
+            cogUrl: url,
+            signal: ctrl.signal,
+          })
+          .then((pv) => {
+            if (ctrl.signal.aborted) return;
+            const cur = untrack(() => siblingBands);
+            siblingBands = {
+              at: place.at,
+              byUrl: { ...(cur.at === place.at ? cur.byUrl : {}), [url]: pv?.values ?? null },
+            };
+          });
+      }
+    } else {
+      for (const asset of columns) {
+        if (columnCache.has(`${asset.url}#${asset.valueColumn}`)) continue;
+        void columnOf(asset).then(() => {
+          if (!ctrl.signal.aborted) columnsTick++;
+        });
+      }
+    }
+    return () => ctrl.abort();
+  });
+
+  // the declared range of the values a profile shows: the Item's own, else the collection's (a profile's axis
+  // spans it, so two clicks read against the same scale); none while an uncertainty surface is on the map
+  const profileRange = $derived.by((): [number, number] | null => {
+    if (uncOption) return null;
+    const pair = (v: unknown): [number, number] | null =>
+      Array.isArray(v) && v.length === 2 && typeof v[0] === "number" && typeof v[1] === "number"
+        ? [v[0], v[1]]
+        : null;
+    return (
+      pair(item?.properties?.["atlas:value_range"]) ??
+      pair(item?.properties?.["sdm:value_range"]) ??
+      pair(collection?.["sdm:value_range"])
+    );
   });
 
   // --- the camera: the layer's own extent (WP14) -------------------------------------------------------
@@ -1269,6 +1563,7 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
           loading: true,
           bands: null,
           bandsUrl: null,
+          key: untrack(() => cogKey),
         };
         if (!onOverlayFeature(ll)) deps.onCellClick?.();
       },
@@ -1302,7 +1597,7 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
     // another collection opens on its own overlays' defaults
     selStore.set(
       patch.c !== undefined && patch.c !== e?.id
-        ? { cov: undefined, covf: undefined, cff: undefined, ...patch }
+        ? { cov: undefined, covf: undefined, cff: undefined, unc: undefined, ...patch }
         : patch,
     );
   }
@@ -1335,7 +1630,7 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
     // the taxon neither travels into it nor out of it; `rep=005` belongs to it alone
     const rep = selStore.sel.rep === "005" ? { rep: "native" as const } : {};
     // a collection's overlays are its own: the next one opens on its own defaults
-    const overlays = { cov: undefined, covf: undefined, cff: undefined };
+    const overlays = { cov: undefined, covf: undefined, cff: undefined, unc: undefined };
     selStore.set(
       taxon
         ? {
@@ -1454,6 +1749,19 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
     },
     get siblings() {
       return siblings;
+    },
+    get profiles() {
+      return profiles;
+    },
+    get profileRange() {
+      return profileRange;
+    },
+    get uncertainty() {
+      return { options: uncOptions, selected: uncOption?.key ?? null };
+    },
+    setUncertainty(key: string | null) {
+      const next = key !== null && uncOptions.some((o) => o.key === key) ? key : undefined;
+      selStore.set({ unc: next });
     },
     get drawsH3() {
       return h3Spec !== null;
