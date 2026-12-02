@@ -84,7 +84,7 @@ requires-dist = [
     { name = "rasterio", specifier = ">=1.4" },
     { name = "requests", specifier = ">=2.31" },
     { name = "shapely", specifier = ">=2.1" },
-    { name = "stacsdm4py", editable = "../../../stacsdm4py" },
+    { name = "stacsdm4py", git = "https://github.com/oceanmetrics/stacsdm4py?rev=9a2f485eabcaf0d5b0cc0709a38197c21efb14ce" },
 ]
 
 [package.metadata.requires-dev]
@@ -2250,38 +2250,12 @@ wheels = [
 [[package]]
 name = "stacsdm4py"
 version = "0.1.0"
-source = { editable = "../../../stacsdm4py" }
+source = { git = "https://github.com/oceanmetrics/stacsdm4py?rev=9a2f485eabcaf0d5b0cc0709a38197c21efb14ce#9a2f485eabcaf0d5b0cc0709a38197c21efb14ce" }
 dependencies = [
     { name = "httpx" },
     { name = "jsonschema" },
     { name = "pystac" },
     { name = "referencing" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "geopandas", marker = "extra == 'convert'", specifier = ">=1.0" },
-    { name = "httpx", specifier = ">=0.27" },
-    { name = "jsonschema", specifier = ">=4.18" },
-    { name = "obstore", marker = "python_full_version >= '3.11' and extra == 'publish'", specifier = ">=0.6" },
-    { name = "pyarrow", marker = "extra == 'convert'", specifier = ">=17" },
-    { name = "pyarrow", marker = "extra == 'harvest'", specifier = ">=17" },
-    { name = "pystac", specifier = ">=1.12" },
-    { name = "rashid-core", extras = ["data"], marker = "python_full_version >= '3.11' and extra == 'rashid'", specifier = ">=0.5.1" },
-    { name = "rasterio", marker = "extra == 'convert'", specifier = ">=1.4" },
-    { name = "referencing", specifier = ">=0.30" },
-    { name = "rio-cogeo", marker = "extra == 'convert'", specifier = ">=5" },
-    { name = "shapely", marker = "extra == 'convert'", specifier = ">=2.0" },
-    { name = "stacsdm4py", extras = ["convert", "publish", "harvest"], marker = "extra == 'all'" },
-]
-provides-extras = ["convert", "publish", "harvest", "rashid", "all"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pytest", specifier = ">=8" },
-    { name = "stac-geoparquet", specifier = ">=0.7" },
-    { name = "stacsdm4py", extras = ["all"] },
-    { name = "stacsdm4py", extras = ["rashid"] },
 ]
 
 [[package]]

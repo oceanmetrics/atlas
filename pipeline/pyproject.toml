@@ -20,7 +20,7 @@ dependencies = [
   "pillow>=10",
   "rasterio>=1.4",
   "jsonschema>=4",   # the profile check at build time (atlas_pipeline/profiles.py)
-  "stacsdm4py",      # STAC + stac-sdm validation (cli.validate_stac); a sibling checkout, see [tool.uv.sources]
+  "stacsdm4py",      # STAC + stac-sdm validation (cli.validate_stac); from git, see [tool.uv.sources]
 ]
 
 [dependency-groups]
@@ -37,5 +37,15 @@ markers = [
 [tool.uv]
 package = false
 
+# stacsdm4py comes from its git repository, pinned to a commit (it has no release tag yet), so that this resolves the
+# same way from any checkout or worktree. The repository is private until the package is released: `uv sync` and
+# `uv run` need git credentials that can read it (the git credential helper on a workstation; a machine with none,
+# such as a CI runner, has to be given a token first). To move the pin, change `rev` and run `uv lock`.
+#
+# to work against a checkout of stacsdm4py instead (uv 0.10; `sources` is refused in a `uv.toml`, and there is no
+# environment variable for it), either layer it over the locked environment for one command:
+#   uv run --with-editable <path to stacsdm4py> pytest -q
+# or install it into .venv and stop uv from putting the pinned commit back:
+#   uv pip install -e <path to stacsdm4py> && UV_NO_SYNC=1 uv run pytest -q
 [tool.uv.sources]
-stacsdm4py = { path = "../../../stacsdm4py", editable = true }
+stacsdm4py = { git = "https://github.com/oceanmetrics/stacsdm4py", rev = "9a2f485eabcaf0d5b0cc0709a38197c21efb14ce" }
