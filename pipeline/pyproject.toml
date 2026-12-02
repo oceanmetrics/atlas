@@ -20,6 +20,7 @@ dependencies = [
   "pillow>=10",
   "rasterio>=1.4",
   "jsonschema>=4",   # the profile check at build time (atlas_pipeline/profiles.py)
+  "stacsdm4py",      # STAC + stac-sdm validation (cli.validate_stac); a sibling checkout, see [tool.uv.sources]
 ]
 
 [dependency-groups]
@@ -35,3 +36,6 @@ markers = [
 
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+stacsdm4py = { path = "../../../stacsdm4py", editable = true }

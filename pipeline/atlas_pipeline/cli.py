@@ -361,27 +361,22 @@ def check_staging(out: Path = STAGING) -> list[str]:
   return bad
 
 
-def validate_stac(out: Path = STAGING) -> list[str]:
-  """pystac core validation (network for core/extension schemas) plus the stac-sdm schema when reachable."""
-  import jsonschema
-  import pystac
+def validate_stac(out: Path = STAGING, network: bool = True) -> list[str]:
+  """every STAC document under `out`, judged by `stacsdm4py.validate`: the stac-sdm schema of the identifier the
+  document names (bundled with the package, so this part never needs the network and is never skipped), then STAC
+  core and the other declared extensions (the schemas pystac bundles; `network` fetches the rest). A check that
+  could not be run is reported as a failure, not dropped."""
+  from stacsdm4py import validate
   bad = []
-  sdm_local = Path("~/Github/MarineSensitivity/stac-sdm/json-schema/schema.json").expanduser()
-  sdm = json.loads(sdm_local.read_text()) if sdm_local.exists() else None
   for p in sorted(out.rglob("*.json")):
     if p.parent.name == "styles" or p.name in ("provenance.json", "registry_index.json"):
       continue
-    obj = load_json(p)
-    if sdm is not None and stac.EXT["sdm"] in obj.get("stac_extensions", []):
-      try:
-        jsonschema.validate(obj, sdm)
-      except jsonschema.ValidationError as e:
-        bad.append(f"{p.relative_to(out)}: sdm schema: {e.message[:200]}")
-    try:
-      cls = {"Collection": pystac.Collection, "Feature": pystac.Item, "Catalog": pystac.Catalog}[obj["type"]]
-      cls.from_file(str(p)).validate()
-    except Exception as e:
-      bad.append(f"{p.relative_to(out)}: pystac: {str(e)[:300]}")
+    res = validate(load_json(p), network=network, advice=False)
+    rel = p.relative_to(out)
+    stage = {"schema": "sdm schema", "core": "stac core", "extension": "extension schema"}
+    bad += [f"{rel}: {stage.get(e.stage, e.stage)}{f' ({e.schema})' if e.schema else ''}: {e.pointer or '(document)'}: "
+            f"{e.message[:200]}" for e in res.errors]
+    bad += [f"{rel}: not checked: {s[:300]}" for s in res.skipped if not s.startswith("stac-sdm:")]
   return bad
 
 
@@ -422,7 +417,7 @@ def main(argv=None) -> int:
   b.add_argument("--skip-tiles", action="store_true", help="reuse an existing hex.pmtiles")
   c = sub.add_parser("check", help="check the staged catalog (offline)")
   c.add_argument("--out", type=Path, default=STAGING)
-  c.add_argument("--validate", action="store_true", help="also run pystac + stac-sdm schema validation (network)")
+  c.add_argument("--validate", action="store_true", help="also validate every STAC document with stacsdm4py (stac-sdm bundled; core and extensions, network)")
   g = sub.add_parser("cog-assets", help="add the browser COG assets (EPSG:3857 copy, statistics, histogram) to Items over one COG")
   g.add_argument("items", type=Path, nargs="+", help="Item JSON file(s), rewritten in place")
   g.add_argument("tif", type=Path, help="the EPSG:4326 COG the Items' data asset names (its overviews are rebuilt in place)")

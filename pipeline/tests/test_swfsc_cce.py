@@ -103,15 +103,25 @@ def test_collection_and_items_have_the_required_stac_and_sdm_fields():
 
 
 def test_collection_and_items_pass_the_stac_sdm_schema_offline():
-  jsonschema = pytest.importorskip("jsonschema")
-  schema_path = Path("~/Github/MarineSensitivity/stac-sdm/json-schema/schema.json").expanduser()
-  if not schema_path.exists():
-    pytest.skip("stac-sdm schema checkout not present")
-  schema = json.loads(schema_path.read_text())
+  """the stac-sdm schemas are bundled with stacsdm4py: this runs everywhere, with no checkout and no network."""
+  from stacsdm4py import validate
   c, items = collection_and_items()
-  jsonschema.validate(c, schema)
+  for doc in [c, *items.values()]:
+    res = validate(doc, core=False, advice=False)
+    assert res.schemas == ["sdm-1.0.0"] and res.ok, res.summary()
+
+
+def test_items_pass_stac_core_and_keep_a_null_datetime():
+  """regression (stacsdm4py.validate, 2026-12-02): the Items were written without `datetime`, which STAC core
+  requires (null beside start_datetime and end_datetime): the None filter on the properties dropped it."""
+  from stacsdm4py import validate
+  c, items = collection_and_items()
+  for doc in [c, *items.values()]:
+    res = validate(doc, advice=False)   # the STAC 1.1.0 core schemas are bundled with pystac: offline
+    assert res.ok and "stac-core-1.1.0" in res.checks, res.summary()
   for it in items.values():
-    jsonschema.validate(it, schema)
+    p = it["properties"]
+    assert "datetime" in p and p["datetime"] is None and p["start_datetime"] and p["end_datetime"]
 
 
 def test_collection_and_items_parse_with_pystac():

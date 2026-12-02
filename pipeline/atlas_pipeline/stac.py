@@ -789,7 +789,8 @@ def cce_items(rows: list[dict], bbox: list[float] | dict[int, list[float]], base
                   "atlas:density_p98": float(r["density_p98"]), "atlas:n_cells": int(r["n_cells"])}
       else:
         props |= {"atlas:cv_median": float(r["cv_median"])}
-      props = {k: x for k, x in props.items() if x is not None}
+      # STAC requires the datetime key, null when the Item gives start_datetime and end_datetime
+      props = {k: x for k, x in props.items() if x is not None or k == "datetime"}
       items[iid] = {
         "type": "Feature",
         "stac_version": STAC_VERSION,
