@@ -1057,8 +1057,42 @@ def sefsc_items(models: list[dict], layers: list[dict], bbox: list[float],
 # catalog (this file's output) links it
 EOV_TITLE = "AquaMaps EOV share"
 
-def root_catalog(external_children: list[dict]) -> dict:
-  """OceanMetrics Atlas root; the restricted species collection is deliberately absent."""
+# the catalog as it is published, on the public storage host: the copy other writers add their links to
+PUBLISHED_CATALOG = "https://storage.oceanmetrics.io/atlas/catalog.json"
+
+# collections under atlas/ that another writer owns and links from the root catalog itself. `community_reviewed` is
+# the hosted publish Worker's (platform: workers/publish): at each approval it appends
+#   {"rel": "child", "href": "./community_reviewed/collection.json", "type": "application/json",
+#    "title": "Community models (reviewed)"}
+FOREIGN_SLUGS = ("community_reviewed",)
+
+
+def is_foreign_child(link: dict) -> bool:
+  """a `child` link of the published root catalog that this pipeline does not own, and so must not drop: the
+  collection of a foreign slug (relative, or absolute wherever it is served), or an absolute href outside the stores
+  this pipeline links (`MANAGED_BASES`). Every other child is the pipeline's: `root_catalog` writes it or it is stale."""
+  h = link.get("href")
+  if link.get("rel") != "child" or not isinstance(h, str):
+    return False
+  if h.endswith("/collection.json") and h.split("/")[-2] in FOREIGN_SLUGS:
+    return True
+  return h.startswith(("http://", "https://")) and not h.startswith(MANAGED_BASES)
+
+
+def root_catalog(external_children: list[dict], published: dict | None = None) -> dict:
+  """OceanMetrics Atlas root; the restricted species collection is deliberately absent. `published` is the catalog
+  as it is published now: its child links of other writers (`is_foreign_child`) are carried over as they are, after
+  the pipeline's own, once each."""
+  cat = _root_catalog(external_children)
+  seen = {l["href"] for l in cat["links"] if l["rel"] == "child"}
+  for l in (published or {}).get("links") or []:
+    if isinstance(l, dict) and is_foreign_child(l) and l["href"] not in seen:
+      seen.add(l["href"])
+      cat["links"].append(dict(l))
+  return cat
+
+
+def _root_catalog(external_children: list[dict]) -> dict:
   return {
     "type": "Catalog",
     "stac_version": STAC_VERSION,
@@ -1098,6 +1132,9 @@ OBIS_CHILDREN = [
 ]
 
 MST_STAC = "https://file.marinesensitivity.org/stac"
+# where the children this pipeline links by absolute href live (MarineSensitivity, the OceanMetrics public stores)
+MANAGED_BASES = (MST_STAC + "/", "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/",
+                 "https://storage.oceanmetrics.io/")
 # the v7 collections are linked one by one (ids msens-v7-<key>, titles as the MST STAC states them), not through the v7
 # parent: the parent also lists `am_0.05`, the USA-clipped AquaMaps downscale that `aquamaps_native` replaces with the
 # global v8 one. Checked against https://file.marinesensitivity.org/stac/v7/collection.json on 2026-10-15.

@@ -128,6 +128,115 @@ def test_root_catalog_links_the_obis_h3_collection_in_its_own_group():
   assert all(not h.startswith(stac.MST_STAC) for h in children[:4])
 
 
+# ---- child links of other writers (the publish Worker's reviewed community collection) ----
+
+# exactly what the Worker writes (platform workers/publish: review.ts, ensureCatalogChild)
+REVIEWED = {"rel": "child", "href": "./community_reviewed/collection.json", "type": "application/json",
+            "title": "Community models (reviewed)"}
+
+
+def published_with(*links):
+  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN)
+  cat["links"] += [dict(l) for l in links]
+  return cat
+
+
+def children(cat):
+  return [l["href"] for l in cat["links"] if l["rel"] == "child"]
+
+
+def test_the_reviewed_community_link_of_the_published_catalog_is_kept_as_written_and_last():
+  own = stac.root_catalog(stac.EXTERNAL_CHILDREN)
+  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN, published_with(REVIEWED))
+  assert cat["links"][-1] == REVIEWED and cat["links"][:-1] == own["links"]
+  assert children(cat)[0] == "./aquamaps_eov/collection.json"   # the app still opens on the first child
+  assert stac.root_catalog(stac.EXTERNAL_CHILDREN, None) == own == stac.root_catalog(stac.EXTERNAL_CHILDREN, {})
+
+
+def test_an_absolute_form_of_a_foreign_link_is_kept_too():
+  # the community content in a bucket of its own, the same slug on the public host, and another node altogether
+  moved = {**REVIEWED, "href": "https://community.example.org/atlas/community_reviewed/collection.json"}
+  same_host = {**REVIEWED, "href": "https://storage.oceanmetrics.io/atlas/community_reviewed/collection.json"}
+  other = {"rel": "child", "href": "https://example.org/sdm/cod/collection.json", "title": "Another writer's"}
+  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN, published_with(moved, same_host, other))
+  assert cat["links"][-3:] == [moved, same_host, other]
+
+
+def test_a_kept_link_is_not_duplicated():
+  # twice in the published catalog, and a rebuild from a catalog that already carries it
+  once = stac.root_catalog(stac.EXTERNAL_CHILDREN, published_with(REVIEWED, REVIEWED))
+  assert children(once).count(REVIEWED["href"]) == 1
+  again = stac.root_catalog(stac.EXTERNAL_CHILDREN, once)
+  assert again["links"] == once["links"]
+  # the pipeline's own children are not taken from the published catalog a second time
+  assert len(children(again)) == len(set(children(again))) == len(children(stac.root_catalog(stac.EXTERNAL_CHILDREN))) + 1
+
+
+def test_a_stale_link_of_the_pipeline_is_still_removed():
+  stale = [
+    {"rel": "child", "href": "./biotrack_old/collection.json", "title": "a collection the pipeline dropped"},
+    {"rel": "child", "href": f"{stac.MST_STAC}/v7/am_0.05/collection.json", "title": "a dropped MarineSensitivity child"},
+    {"rel": "child", "href": "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/obis-h3/v1/collection.json"},
+    {"rel": "child", "href": "https://storage.oceanmetrics.io/atlas/aquamaps_old/collection.json"},
+    {"rel": "child", "href": "./biotrack_species/collection.json", "title": "restricted: never linked"},
+    {"rel": "item", "href": "./community_reviewed/collection.json"},   # not a child link
+    {"rel": "child"},                                                  # no href
+  ]
+  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN, published_with(*stale, REVIEWED))
+  assert children(cat) == children(stac.root_catalog(stac.EXTERNAL_CHILDREN)) + [REVIEWED["href"]]
+  assert not any(stac.is_foreign_child(l) for l in stale) and stac.is_foreign_child(REVIEWED)
+  # a title or other field the published catalog gives one of the pipeline's own links does not come back either
+  published = published_with()
+  published["links"][4]["title"] = "an old title"
+  assert stac.root_catalog(stac.EXTERNAL_CHILDREN, published)["links"] == stac.root_catalog(stac.EXTERNAL_CHILDREN)["links"]
+
+
+def test_build_catalog_reads_the_published_catalog_and_says_what_it_kept(tmp_path):
+  src = tmp_path / "published.json"
+  src.write_text(json.dumps(published_with(REVIEWED)))
+  said = []
+  path = cli.build_catalog(tmp_path / "out", fetch_titles=False, published=str(src), say=said.append)
+  assert json.loads(path.read_text())["links"][-1] == REVIEWED
+  assert said == [f"read the published catalog {src}",
+                  "kept 1 child link(s) of other writers: ./community_reviewed/collection.json"]
+  assert cli.check_staging(tmp_path / "out") == []
+  # nothing published yet (a 404 reads as None): built without, and said
+  said.clear()
+  path = cli.build_catalog(tmp_path / "new", fetch_titles=False, published=str(tmp_path / "none.json"), say=said.append)
+  assert REVIEWED["href"] not in children(json.loads(path.read_text()))
+  assert said == [f"no catalog is published at {tmp_path / 'none.json'}: no link to carry over",
+                  "no child link of another writer to keep"]
+
+
+def test_build_catalog_works_offline_says_so_and_keeps_the_links_of_the_staged_catalog(tmp_path, monkeypatch):
+  def no_network(src):
+    raise ConnectionError("no route to host")
+  monkeypatch.setattr(cli.cog3857, "read_bytes", no_network)
+  said = []
+  # nothing staged: the catalog is written without the link, and the first thing said is that it was built offline
+  path = cli.build_catalog(tmp_path / "out", fetch_titles=False, say=said.append)
+  assert children(json.loads(path.read_text())) == children(stac.root_catalog(stac.EXTERNAL_CHILDREN))
+  assert said[0].startswith(f"OFFLINE: the published catalog {stac.PUBLISHED_CATALOG} could not be read "
+                            "(ConnectionError: no route to host)")
+  assert said[1] == "no child link of another writer to keep"
+  # a catalog staged by an earlier, online build has the link: it is kept
+  stac.write_json(path, published_with(REVIEWED))
+  said.clear()
+  path = cli.build_catalog(tmp_path / "out", fetch_titles=False, say=said.append)
+  assert json.loads(path.read_text())["links"][-1] == REVIEWED
+  assert said[0].startswith("OFFLINE") and said[1].startswith("kept 1 child link(s) of other writers")
+
+
+def test_read_published_catalog_returns_none_and_a_reason_for_no_file_bad_json_and_no_network(tmp_path):
+  assert cli.read_published_catalog(str(tmp_path / "none.json")) == (
+    None, f"no catalog is published at {tmp_path / 'none.json'}: no link to carry over")
+  (tmp_path / "bad.json").write_text("<html>")
+  cat, note = cli.read_published_catalog(str(tmp_path / "bad.json"))
+  assert cat is None and note.startswith("OFFLINE") and "JSONDecodeError" in note
+  cat, note = cli.read_published_catalog("https://example.org/catalog.json", reader=lambda src: b'{"links": []}')
+  assert cat == {"links": []} and note == "read the published catalog https://example.org/catalog.json"
+
+
 def test_restricted_collection_not_linked_from_root_catalog():
   cat = stac.root_catalog(stac.EXTERNAL_CHILDREN)
   text = json.dumps(cat)

@@ -272,10 +272,38 @@ def fetch_external_titles(children: list[dict]) -> list[dict]:
   return out
 
 
-def build_catalog(out: Path = STAGING, fetch_titles: bool = True) -> Path:
+def read_published_catalog(src: str = stac.PUBLISHED_CATALOG, reader=None) -> tuple[dict | None, str]:
+  """the root catalog as it is published now (a URL or a path), and a sentence saying how the read went: None when
+  none is published there, and None when it cannot be read (offline), which the sentence says in capitals."""
+  try:
+    raw = (reader or cog3857.read_bytes)(src)
+    cat = json.loads(raw) if raw else None
+  except Exception as e:   # no network, a server error, or not JSON: the build goes on without it
+    return None, (f"OFFLINE: the published catalog {src} could not be read ({type(e).__name__}: {str(e)[:120]}); "
+                  "child links other writers added to it are carried over only from the staged catalog")
+  if not isinstance(cat, dict):
+    return None, f"no catalog is published at {src}: no link to carry over"
+  return cat, f"read the published catalog {src}"
+
+
+def build_catalog(out: Path = STAGING, fetch_titles: bool = True, published: str | dict | None = stac.PUBLISHED_CATALOG,
+                  say=log) -> Path:
+  """write the root catalog. The publish Worker links the reviewed community collection from the published catalog,
+  so that catalog is read first (`published`: a URL or path, a catalog, or None not to) and the child links this
+  pipeline does not own are kept (`stac.root_catalog`). Offline it says so and keeps those of the catalog already
+  staged at `out`, if there is one: a catalog built offline may lack a link the published one has."""
   children = fetch_external_titles(stac.EXTERNAL_CHILDREN) if fetch_titles else stac.EXTERNAL_CHILDREN
   path = out / "catalog.json"
-  stac.write_json(path, stac.root_catalog(children))
+  if isinstance(published, str):
+    published, note = read_published_catalog(published)
+    if published is None and note.startswith("OFFLINE") and path.exists():
+      published = load_json(path)
+    say(note)
+  cat = stac.root_catalog(children, published)
+  kept = [l["href"] for l in cat["links"] if stac.is_foreign_child(l)]
+  say(f"kept {len(kept)} child link(s) of other writers: {', '.join(kept)}" if kept
+      else "no child link of another writer to keep")
+  stac.write_json(path, cat)
   (out / "README.md").write_text(docs.catalog_readme())
   (out / "AGENTS.md").write_text(docs.catalog_agents())
   return path
