@@ -128,6 +128,50 @@ def test_root_catalog_links_the_obis_h3_collection_in_its_own_group():
   assert all(not h.startswith(stac.MST_STAC) for h in children[:4])
 
 
+# ---- sdm:value_column (stac-sdm 1.1.0) beside atlas:value_column ----
+
+def table_items():
+  """the Items of the two builders tested here that write `atlas:value_column`, under the identifier `EXT` names."""
+  rows = taxa_rows()
+  rng = {(r["aphia_id"], s): (0.0, 0.9) for r in rows for s in bt.SEASONS}
+  return {**stac.indicator_items(BBOX, ranges()), **stac.species_items(BBOX, rows, rng)}
+
+
+def test_a_1_0_0_document_gets_no_sdm_value_column():
+  assert stac.EXT["sdm"].endswith("/stac-sdm/v1.0.0/schema.json")   # what the pipeline writes today
+  for item in table_items().values():
+    assert stac.EXT["sdm"] in item["stac_extensions"]
+    assert any("atlas:value_column" in a for a in item["assets"].values())
+    assert not any("sdm:value_column" in a for a in item["assets"].values())
+
+
+def test_a_1_1_0_document_names_the_value_column_of_each_table_asset_in_sdm_value_column(monkeypatch):
+  monkeypatch.setitem(stac.EXT, "sdm", stac.SDM_1_1_0)
+  items = table_items()
+  assert len(items) > 24
+  for item in items.values():
+    assert stac.SDM_1_1_0 in item["stac_extensions"]
+    for key, a in item["assets"].items():
+      if "atlas:value_column" in a:   # the table assets: the same column under both names
+        assert a["sdm:value_column"] == a["atlas:value_column"]
+        assert a["sdm:value_column"] in [c["name"] for c in a["table:columns"]]
+      else:                           # the hexagon tiles have no value column
+        assert key == "hex" and "sdm:value_column" not in a
+
+
+def test_sdm_value_columns_goes_by_each_items_own_identifier():
+  asset = lambda: {"values": {"href": "../values.parquet", "atlas:value_column": "density"},
+                   "hex": {"href": "../hex.pmtiles"}}
+  items = {"old": {"stac_extensions": [stac.EXT["sdm"]], "assets": asset()},
+           "new": {"stac_extensions": [stac.SDM_1_1_0, stac.EXT["table"]], "assets": asset()},
+           "none": {"assets": asset()}}
+  out = stac.sdm_value_columns(items)
+  assert out is items and out["new"]["assets"]["values"]["sdm:value_column"] == "density"
+  assert out["new"]["assets"]["values"]["atlas:value_column"] == "density"   # kept: the app reads it
+  assert "sdm:value_column" not in out["new"]["assets"]["hex"]
+  assert out["old"]["assets"] == asset() and out["none"]["assets"] == asset()
+
+
 # ---- child links of other writers (the publish Worker's reviewed community collection) ----
 
 # exactly what the Worker writes (platform workers/publish: review.ts, ensureCatalogChild)

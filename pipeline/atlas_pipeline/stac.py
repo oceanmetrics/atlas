@@ -107,6 +107,23 @@ def write_json(path: Path, obj: dict) -> None:
   path.write_text(json.dumps(obj, indent=2, ensure_ascii=False) + "\n")
 
 
+# the stac-sdm version that has `sdm:value_column`; `EXT["sdm"]` is the one the documents name
+SDM_1_1_0 = "https://oceanmetrics.io/stac-sdm/v1.1.0/schema.json"
+
+
+def sdm_value_columns(items: dict[str, dict]) -> dict[str, dict]:
+  """the Items given, each table asset with `atlas:value_column` also naming that column in `sdm:value_column`
+  when the Item names the stac-sdm 1.1.0 identifier, the version that added the field. A 1.0.0 document is left
+  as it is: its schema refuses an `sdm:` key it does not know. `atlas:value_column` stays, the app reads it."""
+  for item in items.values():
+    if SDM_1_1_0 not in item.get("stac_extensions", []):
+      continue
+    for a in item.get("assets", {}).values():
+      if "atlas:value_column" in a:
+        a["sdm:value_column"] = a["atlas:value_column"]
+  return items
+
+
 def item_index(items: list[dict]) -> dict:
   """the one-file item index of a collection (its link rel=items): a FeatureCollection of the Item objects exactly as
   written to items/<id>.json, in link order. An Item's relative hrefs stay relative to its own items/<id>.json (the
@@ -391,7 +408,7 @@ def indicator_items(bbox: list[float], value_ranges: dict[str, tuple[float, floa
           },
           "collection": "biotrack_indicators",
         }
-  return items
+  return sdm_value_columns(items)
 
 
 # ---- biotrack_species (restricted) ----
@@ -531,7 +548,7 @@ def species_items(bbox: list[float], taxa_rows: list[dict], value_ranges: dict[t
         },
         "collection": "biotrack_species",
       }
-  return items
+  return sdm_value_columns(items)
 
 
 # ---- swfsc_cce_becker2020b (restricted) ----
@@ -1048,7 +1065,7 @@ def sefsc_items(models: list[dict], layers: list[dict], bbox: list[float],
       },
       "collection": SEFSC_ID,
     }
-  return items
+  return sdm_value_columns(items)
 
 
 # ---- root catalog ----
