@@ -48,4 +48,4 @@ package = false
 # or install it into .venv and stop uv from putting the pinned commit back:
 #   uv pip install -e <path to stacsdm4py> && UV_NO_SYNC=1 uv run pytest -q
 [tool.uv.sources]
-stacsdm4py = { git = "https://github.com/oceanmetrics/stacsdm4py", rev = "9a2f485eabcaf0d5b0cc0709a38197c21efb14ce" }
+stacsdm4py = { git = "https://github.com/oceanmetrics/stacsdm4py", rev = "93e2fecad2e2232019d044e19ea2df452596ff3d" }
