@@ -1,0 +1,17 @@
+diff --git a/src/lens/collection/state.svelte.ts b/src/lens/collection/state.svelte.ts
+index f87a37f2..b197f492 100644
+--- a/src/lens/collection/state.svelte.ts
++++ b/src/lens/collection/state.svelte.ts
+@@ -1169,10 +1169,8 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
+           const key = `${asset.url}#${asset.valueColumn}`;
+           const col = columnCache.get(key);
+           // not read yet, unless the read failed: a column that cannot be read is no data, never "loading"
+-          if (!col)
+-            return columnsFailed.at === place.at && columnsFailed.keys.includes(key)
+-              ? null
+-              : undefined;
++          // SEEDED FAULT (tests/faults/hex-profile-failed-column-loads-forever.patch): a failed read stays "not read yet".
++          if (!col) return undefined;
+           const i = col.fids.indexOf(place.fid);
+           return i >= 0 ? col.values[i] : null;
+         };

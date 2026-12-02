@@ -59,7 +59,7 @@ Both are read; `sdm:` wins. An old name stays readable for two releases and logs
 | `sdm:predictors`                                                 | the predictor list of the diagnostics panel; with a clicked point, each predictor whose `asset` or `href` is a cloud-optimized GeoTIFF is read at that pixel and marked on its response curve                                 |
 | `sdm:evaluation`                                                 | the metrics table of the diagnostics panel                                                                                                                                                                                    |
 | assets with role `diagnostic`, `sdm:diagnostic`, `sdm:predictor` | figures grouped by kind; `sdm:diagnostic: "bundle"` is the JSON the panel draws response curves, variable importance and the ROC curve from                                                                                   |
-| `sdm:spatial_key`                                                | the key column of a values table, and (`scheme: "grid"`) the table of an `atlas:profile` source                                                                                                                               |
+| `sdm:spatial_key`                                                | the key column of a values table and of the table of an `atlas:profile` source: a clicked hexagon is looked up by its FID, a clicked point (`scheme: "grid"`) by its cell number, see the gaps below                          |
 
 Predictor inspection reads a `static` predictor (band 1) and a `climatology` at the Item's `sdm:month` (12
 bands) or `sdm:season` (4 bands: winter, spring, summer, fall). A `dynamic` predictor, a data-cube `variable`, a
@@ -90,17 +90,42 @@ One entry, or a list drawn in order, on the Collection:
 The values come from structure, not from the hint: the sibling Items across the dimension for the current
 values of every other dimension, each read at the clicked place (its band of a COG, one range read per file; or
 its column of a values table for a hex cell). With `source`, the table answers instead when it can be read and the
-place has a key in it; otherwise the siblings do. A flower over a declared range other than 0 to 100 is drawn as
+place has a key in it; otherwise the siblings do. A sibling that cannot be read is shown as no data. A flower over a declared range other than 0 to 100 is drawn as
 percent of the range's top. `atlas:flower {dimension, composite}` is read as `{dimension, composite, layout:
 "flower"}` and draws exactly what it drew.
 
 ## Gaps this leaves in the spec
 
-- **No value-column field for a keyed table.** `sdm:spatial_key` names the key; nothing names the value column,
-  so the atlas keeps reading `atlas:value_column` (and `source.value_column` of a profile).
-- **No cell numbering for `sdm:spatial_key.scheme: "grid"`.** The atlas reads a point's key as the 1-based,
-  row-major cell of the Item's data asset (`proj:shape`, `proj:transform`), north-west first, the numbering of
-  `atlas:cell_species.grid`. The reference raster the key's `href` names is not opened.
+Two things a keyed table needs are not in stac-sdm 1.1.0. Until the spec says, the atlas assumes what follows.
+Both are conventions of this viewer, not `sdm:` semantics: another reader may assume otherwise, and a catalog
+that depends on them should say so in its own description.
+
+### No field names the value column of a keyed table
+
+`sdm:spatial_key.column` names the key column. Nothing in the spec names the column that holds the value, and
+`table:columns` lists the columns without saying which one it is. The atlas assumes:
+
+- **The values table of an Item** (a hexagon layer): the asset's `atlas:value_column`. It stays an `atlas:`
+  field for this reason alone, and an Item whose `values` asset does not name it has no values to draw.
+- **The long table of an `atlas:profile` source**: `source.value_column`, else the table asset's
+  `atlas:value_column`, else a column named `value`. The dimension column is `source.dimension_column`, else a
+  column named after the dimension. Every other dimension of the cube is matched by a column of its own name
+  with the dimension's values as text; a dimension the table has no column for is not filtered on.
+
+### `sdm:spatial_key.scheme: "grid"` defines no cell numbering
+
+The spec says the key identifies a cell of a reference raster (`href`) and leaves open how cells are counted.
+The atlas assumes:
+
+- **The key of a clicked point is the 1-based, row-major cell number of the Item's data asset**:
+  `row * columns + column + 1`, rows counted from the north edge and columns from the west edge, both from 0,
+  on the grid given by the asset's `proj:shape` (`[rows, columns]`) and `proj:transform`. This is the numbering
+  of `atlas:cell_species.grid` and of terra's `cellFromXY`. Cell 1 is the north-west corner.
+- **The reference raster the key's `href` names is not opened.** The table must therefore be keyed on the grid
+  of the data asset it accompanies. An Item whose data asset states no `proj:shape` and `proj:transform`, a
+  rotated grid, or a click outside the grid has no key: the sibling Items answer the profile instead.
+- **A hexagon layer needs no numbering.** The key of a clicked hexagon is its FID (the feature id of the
+  PMTiles layer, `atlas:id_field`), looked up in the key column as it is, whatever `scheme` says.
 
 ## Try it
 

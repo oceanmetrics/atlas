@@ -1399,6 +1399,48 @@ export const FAULTS = [
       "the lens imports the diagnostics panel statically -- every collection, with or without diagnostics, pays for the response-curve charts and the bundle reader on first load",
     gate: ["npx", "vitest", "run", "tests/lens/collection/diagnosticsLazy.wiring.test.ts"],
   },
+  {
+    id: "hex-profile-reads-column-on-map",
+    patch: "tests/faults/hex-profile-reads-column-on-map.patch",
+    describe:
+      "the profile of a clicked hexagon reads the column of the Item on the map for every sibling -- every point of the line shows the same value, the one already on the map",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/lens/collection/hexProfile.svelte.test.ts",
+      "-t",
+      "each sibling Item's own column",
+    ],
+  },
+  {
+    id: "hex-profile-table-not-keyed-by-fid",
+    patch: "tests/faults/hex-profile-table-not-keyed-by-fid.patch",
+    describe:
+      "a clicked hexagon is given no key in the table an atlas:profile source names -- the long table is never used for a hex collection and every sibling's column is read instead",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/lens/collection/hexProfile.svelte.test.ts",
+      "-t",
+      "by the hexagon's FID",
+    ],
+  },
+  {
+    id: "hex-profile-failed-column-loads-forever",
+    patch: "tests/faults/hex-profile-failed-column-loads-forever.patch",
+    describe:
+      "a sibling's values column that cannot be read stays 'not read yet' -- the profile of a clicked hexagon shows its loading state for ever instead of no data (regression 0.8.0)",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/lens/collection/hexProfile.svelte.test.ts",
+      "-t",
+      "REGRESSION",
+    ],
+  },
 ];
 
 /** usability B1: a fault whose gate boots a real DuckDB-WASM needs the gitignored extension mirror

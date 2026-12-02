@@ -1,0 +1,14 @@
+diff --git a/src/lens/collection/state.svelte.ts b/src/lens/collection/state.svelte.ts
+index f87a37f2..be69a4ed 100644
+--- a/src/lens/collection/state.svelte.ts
++++ b/src/lens/collection/state.svelte.ts
+@@ -1164,7 +1164,8 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
+         };
+       } else {
+         valueOf = (s) => {
+-          const asset = valuesAssetOf(asShown(s.item));
++          // SEEDED FAULT (tests/faults/hex-profile-reads-column-on-map.patch): every sibling reads the column on the map.
++          const asset = valuesAssetOf(asShown(item)) ?? valuesAssetOf(asShown(s.item));
+           if (!asset) return null;
+           const key = `${asset.url}#${asset.valueColumn}`;
+           const col = columnCache.get(key);

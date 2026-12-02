@@ -24,6 +24,8 @@ which now have an `sdm:` equivalent.
 - **Prediction or uncertainty**: a layer with a paired uncertainty surface (an asset with role `uncertainty`)
   gets a "Surface" switch in the Layers pane (Prediction, SD, SE, CV, ...). The choice is in the link (`unc=`),
   the legend spans the uncertainty band's own range, and the clicked place is read again from it.
+- Fixed before release: the profile of a clicked hexagon kept "loading" for ever when the values of one of the
+  other layers could not be read. That layer is now shown as no data, and the next click asks for it again.
 - The key column of a values table is read from `sdm:spatial_key.column`; `atlas:key_column` is still read until
   0.10 and logs one console note.
 - For developers: `npm run dev` serves `tests/fixtures/` at `/__fixtures/`, so

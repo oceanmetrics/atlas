@@ -1,0 +1,14 @@
+diff --git a/src/lens/collection/state.svelte.ts b/src/lens/collection/state.svelte.ts
+index f87a37f2..5a60b619 100644
+--- a/src/lens/collection/state.svelte.ts
++++ b/src/lens/collection/state.svelte.ts
+@@ -1105,7 +1105,8 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
+     const url = assetUrl(c, asset);
+     if (!url) return null;
+     let key: number | null;
+-    if (place.kind === "cell") key = place.fid;
++    // SEEDED FAULT (tests/faults/hex-profile-table-not-keyed-by-fid.patch): a hexagon is given no key in the table.
++    if (place.kind === "cell") key = null;
+     else {
+       // a table keyed by the cells of a reference raster (`sdm:spatial_key.scheme: "grid"`): the cell of the point
+       if (spatialKeyOf(asset)?.scheme !== "grid") return null;

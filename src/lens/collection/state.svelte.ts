@@ -1070,6 +1070,8 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
   let profileTables = $state.raw<Record<string, ProfileTableRows | null>>({});
   // bumped when a sibling's value column lands in `columnCache` (a plain Map), so the views re-derive
   let columnsTick = $state(0);
+  // the sibling columns that could not be read for the hexagon clicked: no data there (a later click asks again)
+  let columnsFailed = $state.raw<{ at: string; keys: string[] }>({ at: "", keys: [] });
 
   /** where the click is, as the profiles read it; null with no click on this collection's Item. */
   const profilePlace = $derived.by(
@@ -1164,8 +1166,13 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
         valueOf = (s) => {
           const asset = valuesAssetOf(asShown(s.item));
           if (!asset) return null;
-          const col = columnCache.get(`${asset.url}#${asset.valueColumn}`);
-          if (!col) return undefined;
+          const key = `${asset.url}#${asset.valueColumn}`;
+          const col = columnCache.get(key);
+          // not read yet, unless the read failed: a column that cannot be read is no data, never "loading"
+          if (!col)
+            return columnsFailed.at === place.at && columnsFailed.keys.includes(key)
+              ? null
+              : undefined;
           const i = col.fids.indexOf(place.fid);
           return i >= 0 ? col.values[i] : null;
         };
@@ -1256,9 +1263,16 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
       }
     } else {
       for (const asset of columns) {
-        if (columnCache.has(`${asset.url}#${asset.valueColumn}`)) continue;
-        void columnOf(asset).then(() => {
-          if (!ctrl.signal.aborted) columnsTick++;
+        const key = `${asset.url}#${asset.valueColumn}`;
+        if (columnCache.has(key)) continue;
+        void columnOf(asset).then((col) => {
+          if (ctrl.signal.aborted) return;
+          if (col) {
+            columnsTick++;
+            return;
+          }
+          const cur = untrack(() => columnsFailed);
+          columnsFailed = { at: place.at, keys: [...(cur.at === place.at ? cur.keys : []), key] };
         });
       }
     }
