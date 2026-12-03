@@ -87,7 +87,9 @@ composite?, title?, source?}`) is the generic profile hook: the clicked cell's o
   as `flower`, `line` or `bars` (an unknown layout degrades to bars). `atlas:flower` is its alias for `layout:
 "flower"` and draws what it always drew. Values come from the sibling Items, or from the one long table `source`
   names. `atlas:` fields are presentation hints only: semantics are `sdm:` (stac-sdm 1.1: `src/lib/sdm/` reads
-  the uncertainty pairing, `sdm:predictors`, `sdm:evaluation`, the `diagnostic` assets and `sdm:spatial_key`),
+  the uncertainty pairing, `sdm:predictors`, `sdm:evaluation`, the `diagnostic` assets, `sdm:spatial_key`, and
+  `sdm:reviews` / `sdm:areas`: `reviews.ts`, `areas.ts`, a lazy block `diagnostics/ModelContext.svelte`; an area
+  whose asset is a PMTiles is outlined by `lim=<asset key>` through `areaRuntime.ts`, never a contact detail shown),
   every hint has a generic fallback, and an old field name is read for two releases with a console note
   (`src/lib/catalog/deprecated.ts`). See `docs/atlas-hints.md`; the hints are declared in the platform
   `atlas-collection` profile.

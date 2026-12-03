@@ -7,7 +7,11 @@
 // predictor values on the response curves, and the Surface switch puts the paired uncertainty on the map and in
 // the URL by replaceState.
 //
-// `SDM_SHOTS_DIR=<dir>` also saves a screenshot of each view there (the review record of 0.8.0).
+// The Details pane also shows the expert reviews (`sdm:reviews`) and the limiting areas (`sdm:areas`) of the
+// model, and "Show on map" draws an area's outline from its PMTiles asset and writes `lim=` by replaceState.
+//
+// `SDM_SHOTS_DIR=<dir>` also saves a screenshot of each view there (the review record of 0.8.0);
+// `SDM_SHOTS_PREFIX` goes in front of each file name.
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,7 +38,7 @@ type MapLike = {
 async function shot(page: Page, name: string) {
   if (!SHOTS) return;
   mkdirSync(SHOTS, { recursive: true });
-  await page.screenshot({ path: join(SHOTS, name) });
+  await page.screenshot({ path: join(SHOTS, `${process.env.SDM_SHOTS_PREFIX ?? ""}${name}`) });
 }
 
 async function boot(page: Page, query = "") {
@@ -253,4 +257,149 @@ test("a link with unc= opens on the uncertainty surface", async ({ page }) => {
     page.getByTestId("collection-uncertainty").getByRole("button", { name: "SD" }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("collection-legend")).toContainText(/standard deviation/i);
+});
+
+// ---- expert reviews and limiting areas (`sdm:reviews`, `sdm:areas`) --------------------------------------
+
+const hasAreaLayer = (page: Page) =>
+  page.evaluate(() => {
+    const map = (
+      window as unknown as {
+        __atlasMap: { handle: { map: { getLayer(id: string): unknown } } };
+      }
+    ).__atlasMap.handle.map;
+    return !!map.getLayer("area-area_domain-line") && !!map.getLayer("area-area_domain-casing");
+  });
+
+test("the Details pane shows the expert reviews: the mean of this version, each review, never a contact", async ({
+  page,
+}) => {
+  const errors = collectConsoleErrors(page);
+  await boot(page);
+  await page.locator('#rail-region button.railitem[aria-label="Details"]').click();
+  const block = page.getByTestId("sdm-reviews");
+  await expect(block).toBeVisible();
+  // two reviews of version 2 (4 and 5); the review of version 1 (2 stars) is not in the mean
+  await expect(block.getByTestId("sdm-reviews-summary")).toHaveText(/4\.5 of 5, 2 reviews/);
+  await expect(block.getByTestId("sdm-reviews-summary").getByTestId("stars")).toHaveAttribute(
+    "data-value",
+    "4.5",
+  );
+  await expect(block.getByTestId("sdm-reviews-note")).toHaveText(
+    "1 review is of another version and is not counted.",
+  );
+  const rows = block.getByTestId("sdm-review");
+  await expect(rows).toHaveCount(3);
+  // newest of this version first: named by a publisher-issued identifier alone
+  await expect(rows.nth(0).getByRole("link", { name: "Reviewer" })).toHaveAttribute(
+    "href",
+    "https://example.org/reviewers/r-017",
+  );
+  await expect(rows.nth(0).getByRole("img", { name: "Rated 5 of 5" })).toBeVisible();
+  await expect(rows.nth(0).getByTestId("sdm-review-version")).toHaveCount(0);
+  await expect(rows.nth(1).getByRole("link", { name: "Josiah Carberry" })).toHaveAttribute(
+    "href",
+    "https://orcid.org/0000-0002-1825-0097",
+  );
+  await expect(rows.nth(1)).toContainText("Example University");
+  await expect(rows.nth(1).locator("time")).toHaveAttribute("datetime", "2026-11-20");
+  await expect(rows.nth(1)).toContainText("20 Nov 2026");
+  await expect(rows.nth(1)).toContainText("The core of the range on the bank is right.");
+  await expect(rows.nth(2).getByTestId("sdm-review-version")).toHaveText("review of version 1");
+  await expect(rows.nth(2).getByRole("img", { name: "Rated 2 of 5" })).toBeVisible();
+  expect(await block.innerText()).not.toContain("@");
+  // the block is in the same pane as the diagnostics, above them
+  await expect(page.getByTestId("diagnostics-panel")).toBeVisible();
+  await block.scrollIntoViewIfNeeded();
+  await shot(page, "06_expert_review.png");
+  expect(errors).toEqual([]);
+});
+
+test("the limiting areas: role chips, the mask note, a gazetteer as text, and Show on map for a PMTiles asset", async ({
+  page,
+}) => {
+  const errors = collectConsoleErrors(page);
+  const requested = await boot(page);
+  await page.locator('#rail-region button.railitem[aria-label="Details"]').click();
+  const block = page.getByTestId("sdm-areas");
+  await expect(block).toBeVisible();
+  const rows = block.getByTestId("sdm-area");
+  await expect(rows).toHaveCount(2);
+
+  // the domain: both roles, the note a mask carries, and the one area the app can draw
+  const domain = rows.nth(0);
+  await expect(domain).toContainText("Model domain (synthetic)");
+  await expect(domain.getByTestId("sdm-area-role")).toHaveText(["Background", "Mask"]);
+  await expect(domain.getByTestId("sdm-area-mask-note")).toContainText(
+    "not the same as unsuitable",
+  );
+  await expect(domain.getByRole("link", { name: "Geometry file" })).toHaveAttribute(
+    "href",
+    `${ORIGIN}areas/domain.pmtiles`,
+  );
+  // the realms: a title from the scheme, the gazetteer and its ids as text, nothing to draw
+  const realms = rows.nth(1);
+  await expect(realms).toContainText("Marine realms");
+  await expect(realms.getByTestId("sdm-area-role")).toHaveText(["Background"]);
+  await expect(realms.getByTestId("sdm-area-mask-note")).toHaveCount(0);
+  await expect(realms.getByTestId("sdm-area-gazetteer")).toContainText("example.org/places");
+  await expect(realms.getByTestId("sdm-area-gazetteer")).toContainText(
+    "ids marine_realms:3, marine_realms:11",
+  );
+  await expect(
+    realms.getByRole("link", { name: "https://example.org/marine-realms" }),
+  ).toBeVisible();
+  await expect(block.getByTestId("sdm-area-toggle")).toHaveCount(1);
+  await expect(realms.getByTestId("sdm-area-toggle")).toHaveCount(0);
+
+  // off by default: no layer, nothing fetched, nothing in the URL
+  const toggle = domain.getByRole("checkbox", { name: "Show on map" });
+  await expect(toggle).not.toBeChecked();
+  expect(await hasAreaLayer(page)).toBe(false);
+  expect(requested.some((r) => r.startsWith("areas/"))).toBe(false);
+  expect(new URL(page.url()).searchParams.has("lim")).toBe(false);
+
+  await toggle.check();
+  await expect.poll(() => new URL(page.url()).searchParams.get("lim")).toBe("area_domain");
+  await expect.poll(() => hasAreaLayer(page)).toBe(true);
+  await expect.poll(() => requested.some((r) => r.startsWith("areas/domain.pmtiles"))).toBe(true);
+  // the archive is really read: the polygon of its layer is in the tiles on screen
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const map = (
+          window as unknown as {
+            __atlasMap: {
+              handle: {
+                map: { querySourceFeatures(id: string, o: { sourceLayer: string }): unknown[] };
+              };
+            };
+          }
+        ).__atlasMap.handle.map;
+        return map.querySourceFeatures("area-src-area_domain", { sourceLayer: "area" }).length;
+      }),
+    )
+    .toBeGreaterThan(0);
+  await page.waitForTimeout(500); // one more frame for the shot: the outline is painted after the tiles parse
+  await block.scrollIntoViewIfNeeded();
+  await shot(page, "07_limiting_areas.png");
+
+  await toggle.uncheck();
+  await expect.poll(() => new URL(page.url()).searchParams.has("lim")).toBe(false);
+  await expect.poll(() => hasAreaLayer(page)).toBe(false);
+  expect(
+    await page.evaluate(() => (window as unknown as { __pushes: () => number }).__pushes()),
+  ).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("a link with lim= opens with the area's outline on the map and its box ticked", async ({
+  page,
+}) => {
+  await boot(page, "&lim=area_domain");
+  await expect.poll(() => hasAreaLayer(page)).toBe(true);
+  await page.locator('#rail-region button.railitem[aria-label="Details"]').click();
+  await expect(
+    page.getByTestId("sdm-areas").getByRole("checkbox", { name: "Show on map" }),
+  ).toBeChecked();
 });

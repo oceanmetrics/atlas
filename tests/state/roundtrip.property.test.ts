@@ -116,6 +116,11 @@ function randomSel(rng: Rng): Sel {
     covf: rng.maybe(() => true as const, 0.3),
     // the paired uncertainty surface on the map: an asset key
     unc: rng.maybe(() => `unc_${rng.int(0, 99)}.sd-a`, 0.3),
+    // the limiting areas on the map: absent, or a non-empty list of unique asset keys
+    lim: rng.maybe(
+      () => Array.from({ length: rng.int(1, 3) }, (_, i) => `area${rng.int(0, 99)}_${i}`),
+      0.3,
+    ),
     // the overlay feature filters: id -> an option value, `all`, or a range
     cff: rng.maybe(
       () =>

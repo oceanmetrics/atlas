@@ -82,6 +82,13 @@ function parseUnc(v: string | null): string | undefined {
   return v !== null && UNC_RE.test(v) ? v : undefined;
 }
 
+/** `lim=<asset key>,...`: the grammar of `cov=` (URL tokens, duplicates once), but none is the default, so an
+ * empty list is absent. */
+function parseLim(v: string | null): string[] | undefined {
+  const keys = parseCov(v);
+  return keys && keys.length > 0 ? keys : undefined;
+}
+
 function parseEnum<T extends string>(v: string | null, allowed: readonly T[], fallback: T): T {
   return v !== null && (allowed as readonly string[]).includes(v) ? (v as T) : fallback;
 }
@@ -261,6 +268,7 @@ function parseSelUnsafe(loc: UrlLike, alias: AliasLookup): Sel {
     covf: coll("covf") === "1" ? true : undefined,
     cff: parseCff(coll("cff")),
     unc: parseUnc(coll("unc")),
+    lim: parseLim(coll("lim")),
     filter: parseFilter(params.get("filter")),
     pl: cleanString(hashParams.get("pl")),
     t: cleanString(hashParams.get("t")),
@@ -351,6 +359,8 @@ export function formatSel(input: Sel): { search: string; hash: string } {
   const cffToken = COLLECTION_KEYS ? formatCff(sel.cff) : null;
   if (cffToken !== null) params.set("cff", cffToken);
   if (COLLECTION_KEYS && parseUnc(sel.unc ?? null) !== undefined) params.set("unc", sel.unc!);
+  const limKeys = COLLECTION_KEYS ? parseLim(formatCov(sel.lim)) : undefined;
+  if (limKeys !== undefined) params.set("lim", limKeys.join(","));
   if (sel.filter !== undefined && parseFilter(sel.filter) === sel.filter)
     params.set("filter", sel.filter);
 

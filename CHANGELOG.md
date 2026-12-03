@@ -24,6 +24,19 @@ which now have an `sdm:` equivalent.
 - **Prediction or uncertainty**: a layer with a paired uncertainty surface (an asset with role `uncertainty`)
   gets a "Surface" switch in the Layers pane (Prediction, SD, SE, CV, ...). The choice is in the link (`unc=`),
   the legend spans the uncertainty band's own range, and the clicked place is read again from it.
+- **Expert review** in the Details pane (`sdm:reviews`, stac-sdm 1.1.0 as released): the mean rating of the
+  reviews of the version on screen as stars, with how many it is of ("4.5 of 5, 2 reviews"), then each review:
+  its stars, the reviewer (linked to their ORCID or other identifier; "Reviewer" when no name is given), the
+  affiliation, the day and the comment. A review of another version is marked "review of version 1" and is not
+  in the mean; a review without a rating reads "reviewed, no rating". The atlas never shows a contact detail: a
+  name or affiliation that holds an `@` or a telephone number is not repeated, and an address in a comment is
+  replaced.
+- **Limiting areas** in the Details pane (`sdm:areas`): the areas the model was fitted on or kept to, one row
+  each with its roles (Background, Mask), a title (the scheme written out when it has none), how it was made,
+  its citation, a link to the geometry and, for a gazetteer, its ids. A mask says in plain words that a place
+  outside it has no value, which is not the same as unsuitable. An area that comes as a PMTiles asset has "Show
+  on map": its outline (a dashed line) over the layer, kept in the link (`lim=`). Gazetteer ids are shown as
+  text and are not drawn yet; neither is an area given as GeoJSON.
 - Fixed before release: the profile of a clicked hexagon kept "loading" for ever when the values of one of the
   other layers could not be read. That layer is now shown as no data, and the next click asks for it again.
 - The key column of a values table is read from `sdm:spatial_key.column`; `atlas:key_column` is still read until

@@ -20,7 +20,7 @@
   import type { LayerGroupId } from "../../lib/map/layerStack";
   import { formatLatLon } from "../../lib/format";
   import { hookSpec } from "../../lib/catalog/hooks";
-  import { hasDiagnostics } from "../../lib/sdm/diagnostics";
+  import { hasDiagnostics, hasModelContext } from "../../lib/sdm/diagnostics";
   import ProfileView from "./ProfileView.svelte";
   import CellSpeciesPanel from "./CellSpeciesPanel.svelte";
   import RasterCellSpeciesPanel from "./RasterCellSpeciesPanel.svelte";
@@ -147,6 +147,15 @@
       void import("./diagnostics/DiagnosticsPanel.svelte").then(
         (m) => (DiagnosticsComp = m.default),
       );
+  });
+  // the expert reviews and the limiting areas of the model (`sdm:reviews`, `sdm:areas`): a lazy chunk of its own,
+  // loaded only for an Item or collection that carries either
+  const showContext = $derived(hasModelContext(lens.item, lens.entry?.collection ?? null));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a lazily loaded component of known props
+  let ContextComp = $state<Component<any> | null>(null);
+  $effect(() => {
+    if (showContext && !ContextComp && part === "details")
+      void import("./diagnostics/ModelContext.svelte").then((m) => (ContextComp = m.default));
   });
   // an `h3` collection: the H3 layer's controls and Cell pane, lazy chunks of their own (loaded for such a
   // collection only, so another collection's panel carries none of their bytes)
@@ -291,6 +300,14 @@
     {/if}
     {#if lens.itemDescription}
       <p class="description">{lens.itemDescription}</p>
+    {/if}
+    {#if showContext && ContextComp}
+      <ContextComp
+        item={lens.item}
+        collection={lens.entry?.collection ?? null}
+        areasShown={lens.areasShown}
+        onToggleArea={(key: string, on: boolean) => lens.toggleArea(key, on)}
+      />
     {/if}
     {#if showDiagnostics}
       {#if DiagnosticsComp}

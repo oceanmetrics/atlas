@@ -297,3 +297,14 @@ export function hasDiagnostics(item: StacItem | null, collection: StacCollection
   const d = diagnosticAssetsOf(item, collection);
   return d.groups.length > 0 || d.bundleUrl !== null;
 }
+
+/** true when the Item or its Collection carries a list of expert reviews (`sdm:reviews`) or of limiting areas
+ * (`sdm:areas`): the trigger of the lazy chunk that shows them (`lens/collection/diagnostics/ModelContext.svelte`;
+ * the rules are `./reviews.ts` and `./areas.ts`, which only that chunk loads). A cheap look at the shape: a list
+ * whose every entry turns out to be malformed loads the chunk, which then draws nothing. */
+export function hasModelContext(item: StacItem | null, collection: StacCollection | null): boolean {
+  return ["sdm:reviews", "sdm:areas"].some((name) => {
+    const v = sdmField(item, collection, name);
+    return Array.isArray(v) && v.length > 0;
+  });
+}

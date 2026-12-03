@@ -265,8 +265,76 @@ describe("the paired uncertainty surface (sdm: roles, unc=)", () => {
   });
 });
 
+describe("the limiting areas on the map (sdm:areas, lim=)", () => {
+  const areaLayerIds = () =>
+    (lens.mapInputs.overlays?.layers ?? [])
+      .map((l) => l.layer.id)
+      .filter((id) => id.startsWith("area-"));
+
+  it("none is drawn by default: the map carries no area layer", async () => {
+    await open("?c=sdm_demo&i=present_m03");
+    await settle(() => expect(lens.item?.id).toBe("present_m03"));
+    expect(lens.areasShown).toEqual([]);
+    expect(lens.mapInputs.overlays).toBeNull();
+  });
+
+  it("toggleArea puts the area's outline on the map and its asset key in the URL; off takes both away", async () => {
+    await open("?c=sdm_demo&i=present_m03");
+    // the rules arrive with a lazy chunk: the toggle answers once it has
+    await settle(() => {
+      lens.toggleArea("area_domain", true);
+      expect(selStore.sel.lim).toEqual(["area_domain"]);
+    });
+    await settle(() => expect(lens.areasShown).toEqual(["area_domain"]));
+    expect(areaLayerIds()).toEqual(["area-area_domain-casing", "area-area_domain-line"]);
+    expect(lens.mapInputs.overlays!.sources["area-src-area_domain"]).toEqual({
+      type: "vector",
+      url: `pmtiles://${DEMO_URL}areas/domain.pmtiles`,
+    });
+    lens.toggleArea("area_domain", false);
+    flushSync();
+    expect(selStore.sel.lim).toBeUndefined();
+    expect(lens.areasShown).toEqual([]);
+    expect(lens.mapInputs.overlays).toBeNull();
+  });
+
+  it("lim= in the URL draws the area on load; a key the Item cannot draw is ignored", async () => {
+    await open("?c=sdm_demo&i=present_m03&lim=nope,area_domain");
+    await settle(() => expect(lens.areasShown).toEqual(["area_domain"]));
+    expect(areaLayerIds()).toEqual(["area-area_domain-casing", "area-area_domain-line"]);
+    lens.toggleArea("nope", true);
+    flushSync();
+    expect(selStore.sel.lim).toEqual(["area_domain"]);
+  });
+
+  it("the outline stays while the uncertainty surface is on the map", async () => {
+    await open("?c=sdm_demo&i=present_m03&lim=area_domain&unc=uncertainty");
+    await settle(() => expect(lens.areasShown).toEqual(["area_domain"]));
+    expect(lens.uncertainty.selected).toBe("uncertainty");
+    expect(areaLayerIds()).toHaveLength(2);
+  });
+
+  it("changing collection drops lim", async () => {
+    await open("?c=sdm_demo&i=present_m03&lim=area_domain");
+    await settle(() => expect(lens.areasShown).toEqual(["area_domain"]));
+    lens.selectCollection("aquamaps_eov");
+    await settle(() => expect(lens.entry?.id).toBe("aquamaps_eov"));
+    expect(selStore.sel.lim).toBeUndefined();
+    expect(lens.areasShown).toEqual([]);
+  });
+});
+
 // REGRESSION (the additive rule): published catalogs declare stac-sdm 1.0.0 and none of the new fields
 describe("a collection without the 1.1 fields reads exactly as before", () => {
+  it("no limiting area, and lim= in its URL draws nothing", async () => {
+    await open("?c=aquamaps_eov&i=fish_risk&lim=cog");
+    expect(lens.areasShown).toEqual([]);
+    expect(lens.mapInputs.overlays).toBeNull();
+    lens.toggleArea("cog", true);
+    flushSync();
+    expect(lens.areasShown).toEqual([]);
+  });
+
   it("no uncertainty option, and unc= in its URL does nothing", async () => {
     await open("?c=aquamaps_eov&i=fish_risk&unc=cog");
     expect(lens.uncertainty).toEqual({ options: [], selected: null });

@@ -45,6 +45,7 @@ import type { OverlayFilterState } from "../../lib/catalog/overlayState";
 import type { FilterValue } from "../../lib/catalog/featureFilters";
 import type { FeatureFilterView } from "../../lib/catalog/featureFilterState";
 import type { OverlayRuntime } from "./overlayRuntime";
+import type { AreaRuntime } from "./areaRuntime";
 import {
   itemDims,
   itemTitleOf,
@@ -302,6 +303,11 @@ export interface CollectionLens {
   readonly uncertainty: { options: readonly UncertaintyOption[]; selected: string | null };
   /** put an uncertainty surface on the map (its asset key), or the prediction back (`null`). */
   setUncertainty(key: string | null): void;
+  /** the limiting areas of the model whose outline is on the map (`lim=`): asset keys of the `sdm:areas` entries
+   * the app can draw (`lib/sdm/areas.ts`); empty for none, or for an Item that declares no such area. */
+  readonly areasShown: readonly string[];
+  /** put the outline of one limiting area on the map, or take it off (`lim=`; absent when none is on). */
+  toggleArea(key: string, on: boolean): void;
   /** the H3 layer of an `h3` collection (the obis-h3 release: indicator, period, resolution, taxon, the Cell
    * pane), a lazy module loaded when such a collection opens; `null` for any other collection, or while it loads. */
   readonly h3: H3Layer | null;
@@ -1426,6 +1432,30 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
     return () => interaction.destroy();
   });
 
+  // --- the limiting areas of the model (`sdm:areas`, stac-sdm 1.1) --------------------------------------
+  // an area whose `asset` is a PMTiles archive can be outlined on the map ("Show on map" in the Details pane):
+  // which are on is the URL (`lim=<asset key>,...`, none by default). The rows, the rule for what can be drawn
+  // and the style parts are a lazy chunk (`./areaRuntime.ts`), loaded once an Item or collection that declares
+  // the field opens; the outlines go under the collection's own overlays, in the same role.
+  const declaresAreas = $derived(
+    Array.isArray(view.item?.properties?.["sdm:areas"] ?? collection?.["sdm:areas"]),
+  );
+  let areaRt = $state.raw<AreaRuntime | null>(null);
+  let areaRtLoading = false;
+  $effect(() => {
+    if (!declaresAreas || areaRt || areaRtLoading) return;
+    areaRtLoading = true;
+    void import("./areaRuntime").then(
+      (m) => (areaRt = m.runtime),
+      () => (areaRtLoading = false),
+    );
+  });
+  const areaOverlays = $derived(
+    areaRt && declaresAreas ? areaRt.areaOverlaysOf(areaRt.areasOf(view.item, collection)) : [],
+  );
+  const areasShown = $derived(areaRt ? areaRt.shownAreaKeys(areaOverlays, selStore.sel.lim) : []);
+  const areaStyle = $derived(areaRt ? areaRt.areaOverlayStyle(areaOverlays, areasShown) : null);
+
   // --- what the map draws ------------------------------------------------------------------------
   // the cell grid of the layer on screen: the collection's own (`atlas:cell_species.grid`) or, for the
   // AquaMaps registry, its surface (0.5 degree native, 0.05 degree downscaled); `null` = ring alone
@@ -1466,7 +1496,8 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
       cogBounds: bboxBounds ?? (extent && extent.url === extentUrl ? extent.bounds : null),
       point,
     });
-    const overlays = overlayStyle;
+    // the outlines of the model's limiting areas that are on, under the collection's own overlays
+    const overlays = areaRt ? areaRt.mergeOverlayParts(areaStyle, overlayStyle) : overlayStyle;
     // an h3 collection is drawn by the H3 layer (its slot's source and fill, its legend from stats.parquet)
     if (h3Spec)
       return { ...inputs, h3: h3Layer?.style ?? null, legend: h3Layer?.legend ?? null, overlays };
@@ -1611,7 +1642,14 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
     // another collection opens on its own overlays' defaults
     selStore.set(
       patch.c !== undefined && patch.c !== e?.id
-        ? { cov: undefined, covf: undefined, cff: undefined, unc: undefined, ...patch }
+        ? {
+            cov: undefined,
+            covf: undefined,
+            cff: undefined,
+            unc: undefined,
+            lim: undefined,
+            ...patch,
+          }
         : patch,
     );
   }
@@ -1644,7 +1682,13 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
     // the taxon neither travels into it nor out of it; `rep=005` belongs to it alone
     const rep = selStore.sel.rep === "005" ? { rep: "native" as const } : {};
     // a collection's overlays are its own: the next one opens on its own defaults
-    const overlays = { cov: undefined, covf: undefined, cff: undefined, unc: undefined };
+    const overlays = {
+      cov: undefined,
+      covf: undefined,
+      cff: undefined,
+      unc: undefined,
+      lim: undefined,
+    };
     selStore.set(
       taxon
         ? {
@@ -1776,6 +1820,13 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
     setUncertainty(key: string | null) {
       const next = key !== null && uncOptions.some((o) => o.key === key) ? key : undefined;
       selStore.set({ unc: next });
+    },
+    get areasShown() {
+      return areasShown;
+    },
+    toggleArea(key: string, on: boolean) {
+      if (!areaRt) return;
+      selStore.set({ lim: areaRt.toggledLim(areaOverlays, selStore.sel.lim, key, on) });
     },
     get drawsH3() {
       return h3Spec !== null;

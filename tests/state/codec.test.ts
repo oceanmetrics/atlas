@@ -596,3 +596,26 @@ describe("unc: the uncertainty surface on the map", () => {
     }
   });
 });
+
+// `lim=<asset key>,...`: the limiting areas of the model whose outline is on the map (`sdm:areas`,
+// `lib/sdm/areas.ts`). None is the default, so the URL carries the keys that are on or nothing.
+describe("lim: the limiting areas on the map", () => {
+  it("round-trips a list of asset keys; none writes nothing", () => {
+    const sel = parseSel({ search: "?c=x&lim=area_mask,area.bg-2", hash: "" });
+    expect(sel.lim).toEqual(["area_mask", "area.bg-2"]);
+    expect(formatSel(sel).search).toContain("lim=area_mask,area.bg-2");
+    expect(parseSel(EMPTY).lim).toBeUndefined();
+    expect(formatSel(DEFAULT_SEL).search).not.toContain("lim");
+  });
+
+  it("an empty list is absent, a duplicate is kept once, a malformed key is dropped", () => {
+    expect(parseSel({ search: "?lim=", hash: "" }).lim).toBeUndefined();
+    expect(formatSel({ ...DEFAULT_SEL, lim: [] }).search).not.toContain("lim");
+    expect(parseSel({ search: "?lim=a,a,b", hash: "" }).lim).toEqual(["a", "b"]);
+    expect(parseSel({ search: `?lim=${encodeURIComponent("a/b,<x>,ok")}`, hash: "" }).lim).toEqual([
+      "ok",
+    ]);
+    expect(formatSel({ ...DEFAULT_SEL, lim: ["../x", "ok"] }).search).toContain("lim=ok");
+    expect(formatSel({ ...DEFAULT_SEL, lim: ["../x"] }).search).not.toContain("lim");
+  });
+});

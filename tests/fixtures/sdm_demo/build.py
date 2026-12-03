@@ -8,13 +8,19 @@ raster collection, so the app's views for stac-sdm 1.1 have something real to re
   seasonal.parquet                       the same values as one long table (cell, scenario, month, value)
   diagnostics.json                       the diagnostics bundle: response curves, importance, ROC, metrics
   figures/response_depth.png, roc.png    two diagnostic figures
+  areas/domain.geojson, domain.pmtiles   the model domain (the grid cells at sea) as a polygon: the asset of an
+                                         `sdm:areas` entry, drawn by "Show on map" (tippecanoe writes the archive)
   collection.json, items/*.json, items.json   3 scenarios x 12 months = 36 Items and their one-file index
+
+The collection also carries `sdm:areas` (the domain by `asset`, a set of realms by `gazetteer` + `ids`) and
+`sdm:reviews` (two reviews of version 2, the version every Item states, and one of version 1). The reviewer is
+fictional (ORCID's own example record) and every URL is example.org: never a real person or a contact detail.
 
 The model is a formula, so every number can be checked: suitability = 0.9 * g_depth(depth) * g_sst(sst + warming),
 g(x) = exp(-((x - optimum) / width)^2). The response curves in the bundle are the partial dependence of that same
 formula over the present-day grid, so a clicked pixel's marker sits where the model says it should.
 
-The outputs are committed; run this only to change the fixture. Needs GDAL (gdalwarp) on the PATH:
+The outputs are committed; run this only to change the fixture. Needs GDAL (gdalwarp) and tippecanoe on the PATH:
 
   cd pipeline && uv run python ../tests/fixtures/sdm_demo/build.py
 """
@@ -24,6 +30,7 @@ from __future__ import annotations
 import json
 import math
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -38,6 +45,10 @@ from atlas_pipeline import cog  # noqa: E402  (the publish-time COG rules: the 3
 COG_T = "image/tiff; application=geotiff; profile=cloud-optimized"
 SDM = "https://oceanmetrics.io/stac-sdm/v1.1.0/schema.json"
 HINTS = "https://oceanmetrics.io/schemas/atlas-collection/v1.1.0/schema.json"
+VERSION_EXT = "https://stac-extensions.github.io/version/v1.2.0/schema.json"
+VERSION = "2"                   # the run of the model every Item is of; one review below is of version 1
+PMTILES_T = "application/vnd.pmtiles"
+LAND_COLS, LAND_ROWS = 4, 5     # the north-west corner of the grid is land: no data
 NCOL, NROW, RES, X0, Y0 = 24, 16, 0.25, -71.0, 44.0
 MONTHS = list(range(1, 13))
 MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -56,7 +67,7 @@ def grids():
   lat = Y0 - (row + 0.5) * RES
   offshore = (col + (row * 0.6)) / (NCOL - 1 + (NROW - 1) * 0.6)   # 0 at the north-west corner, 1 at the south-east
   depth = (20.0 + 290.0 * offshore).astype("float32")
-  land = (col < 4) & (row < 5)                                       # the north-west corner is land: no data
+  land = (col < LAND_COLS) & (row < LAND_ROWS)                       # the north-west corner is land: no data
   depth[land] = np.nan
   sst = np.stack([
     (9.0 + 0.9 * (44.0 - lat) + 6.5 * np.cos(2 * math.pi * (m - 8) / 12) - 2.0 * offshore).astype("float32")
@@ -97,12 +108,30 @@ def cog_asset(href: str, roles: list[str], bands: list[dict], proj: str, **extra
   return {"href": href, "type": COG_T, "roles": roles, "proj:code": proj, **extra, "raster:bands": bands}
 
 
+def write_domain(out: Path):
+  """the model domain as one polygon (the grid minus its land corner): GeoJSON, and the PMTiles archive (vector
+  layer `area`) the app draws. tippecanoe keeps the six corners exactly at every zoom of so simple a shape."""
+  w, e, s, n = X0, X0 + NCOL * RES, Y0 - NROW * RES, Y0
+  lx, ly = X0 + LAND_COLS * RES, Y0 - LAND_ROWS * RES
+  ring = [[w, s], [e, s], [e, n], [lx, n], [lx, ly], [w, ly], [w, s]]
+  fc = {"type": "FeatureCollection", "features": [
+    {"type": "Feature", "properties": {"name": "Model domain (synthetic)"},
+     "geometry": {"type": "Polygon", "coordinates": [ring]}}]}
+  (out / "areas/domain.geojson").write_text(json.dumps(fc) + "\n")
+  # run inside the folder with relative names: tippecanoe writes its command line and the output's path into
+  # the archive's metadata, and a committed fixture must not carry the path of whoever built it
+  subprocess.run(["tippecanoe", "-q", "--force", "-o", "domain.pmtiles", "-l", "area", "-n", "sdm_demo domain",
+                  "-N", "The model domain of the synthetic demo collection", "-Z0", "-z6",
+                  "--no-tile-compression", "domain.geojson"], check=True, cwd=out / "areas")
+
+
 def main():
   out = HERE
-  for d in ("cogs", "items", "figures"):
+  for d in ("cogs", "items", "figures", "areas"):
     shutil.rmtree(out / d, ignore_errors=True)
     (out / d).mkdir()
   depth, sst = grids()
+  write_domain(out)
 
   # ---- the surfaces ----
   write_cog(out / "cogs/depth.tif", depth)
@@ -220,11 +249,11 @@ def main():
       items.append({
         "type": "Feature", "stac_version": "1.1.0",
         "stac_extensions": ["https://stac-extensions.github.io/raster/v1.1.0/schema.json",
-                            "https://stac-extensions.github.io/projection/v2.0.0/schema.json", SDM],
+                            "https://stac-extensions.github.io/projection/v2.0.0/schema.json", VERSION_EXT, SDM],
         "id": f"{sc}_m{m:02d}", "collection": "sdm_demo", "geometry": geometry, "bbox": bbox,
         "properties": {
           "datetime": None, "start_datetime": "2000-01-01T00:00:00Z", "end_datetime": "2020-12-31T23:59:59Z",
-          "title": f"Probability of occurrence, {MONTH_LABELS[m - 1]}, {sc_label}",
+          "title": f"Probability of occurrence, {MONTH_LABELS[m - 1]}, {sc_label}", "version": VERSION,
           **sdm_common, "sdm:month": m, "proj:code": "EPSG:4326", "atlas:dims": {"scenario": sc, "month": str(m)},
         },
         "links": [{"rel": "collection", "href": "../collection.json", "type": "application/json"}],
@@ -243,8 +272,8 @@ def main():
       "https://stac-extensions.github.io/datacube/v2.2.0/schema.json",
       "https://stac-extensions.github.io/raster/v1.1.0/schema.json",
       "https://stac-extensions.github.io/projection/v2.0.0/schema.json",
-      "https://stac-extensions.github.io/table/v1.2.0/schema.json", SDM, HINTS],
-    "id": "sdm_demo",
+      "https://stac-extensions.github.io/table/v1.2.0/schema.json", VERSION_EXT, SDM, HINTS],
+    "id": "sdm_demo", "version": VERSION,
     "title": "SDM views demo (synthetic)",
     "description": "A synthetic model of a cold-water fish in the Gulf of Maine, by month and climate scenario, "
                    "written to exercise the atlas's views for stac-sdm 1.1: the profile across a dimension, the "
@@ -273,6 +302,35 @@ def main():
                   {"name": "tss", "value": 0.61, "partition": "cv", "threshold": 0.35}],
       "notes": "Synthetic numbers. Cross-validation folds would be 50 km spatial blocks.",
     },
+    # the areas that limited the model: its domain as an asset the viewer can draw, and a set of realms named by
+    # a gazetteer and ids (shown as text: the viewer resolves no gazetteer). No title on the second: the viewer
+    # names it from its scheme
+    "sdm:areas": [
+      {"roles": ["background", "mask"], "title": "Model domain (synthetic)",
+       "description": "The grid cells at sea: background points were drawn here and the surface is kept here. "
+                      "The north-west corner of the grid is land.",
+       "asset": "area_domain"},
+      {"roles": ["background"], "scheme": "marine_realms",
+       "description": "The realms that hold at least one record (synthetic).",
+       "gazetteer": "https://example.org/places", "ids": ["marine_realms:3", "marine_realms:11"],
+       "citation": "Synthetic citation of the demo. https://example.org/marine-realms"},
+    ],
+    # expert reviews: two of this version (mean 4.5), one of version 1 (shown as such, not in the mean). A
+    # fictional reviewer (ORCID's example record) and one named by a publisher-issued identifier alone
+    "sdm:reviews": [
+      {"reviewer": {"name": "Josiah Carberry", "id": "https://orcid.org/0000-0002-1825-0097",
+                    "affiliation": "Example University"},
+       "date": "2026-11-20", "rating": 4, "version": VERSION,
+       "comment": "The core of the range on the bank is right. Suitability along the southern edge of the grid "
+                  "is higher than the records support."},
+      {"reviewer": {"id": "https://example.org/reviewers/r-017"},
+       "date": "2026-11-25", "rating": 5, "version": VERSION,
+       "comment": "Matches the seasonal movement off the shelf in winter."},
+      {"reviewer": {"name": "Josiah Carberry", "id": "https://orcid.org/0000-0002-1825-0097",
+                    "affiliation": "Example University"},
+       "date": "2026-06-02", "rating": 2, "version": "1",
+       "comment": "Version 1 put the summer range too far inshore."},
+    ],
     "cube:dimensions": {
       "x": {"type": "spatial", "axis": "x", "extent": [w, e]},
       "y": {"type": "spatial", "axis": "y", "extent": [s, n]},
@@ -320,6 +378,8 @@ def main():
       "response_depth": png("./figures/response_depth.png", "Response curve: depth", "response_curve",
                             **{"sdm:predictor": "depth"}),
       "roc": png("./figures/roc.png", "ROC curve, cross-validated", "roc"),
+      "area_domain": {"href": "./areas/domain.pmtiles", "type": PMTILES_T, "roles": ["area"],
+                      "title": "Model domain (synthetic): the grid cells at sea", "pmtiles:layers": ["area"]},
     },
   }
   (out / "collection.json").write_text(json.dumps(collection, indent=1) + "\n")

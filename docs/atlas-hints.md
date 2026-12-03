@@ -53,19 +53,33 @@ Both are read; `sdm:` wins. An old name stays readable for two releases and logs
 
 ## What the atlas reads from stac-sdm 1.1
 
-| Field                                                            | View                                                                                                                                                                                                                          |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| assets with role `uncertainty`, `sdm:uncertainty_type`, `sdm:of` | a "Surface" toggle (Prediction, SD, ...) in the Layers pane; the choice is `unc=<asset key>` in the URL. Pairing rule of the spec: same Item; `sdm:of`; else the sole `data` asset; else the same `sdm:month` or `sdm:season` |
-| `sdm:predictors`                                                 | the predictor list of the diagnostics panel; with a clicked point, each predictor whose `asset` or `href` is a cloud-optimized GeoTIFF is read at that pixel and marked on its response curve                                 |
-| `sdm:evaluation`                                                 | the metrics table of the diagnostics panel                                                                                                                                                                                    |
-| assets with role `diagnostic`, `sdm:diagnostic`, `sdm:predictor` | figures grouped by kind; `sdm:diagnostic: "bundle"` is the JSON the panel draws response curves, variable importance and the ROC curve from                                                                                   |
-| `sdm:spatial_key`                                                | the key column of a values table and of the table of an `atlas:profile` source: a clicked hexagon is looked up by its FID, a clicked point (`scheme: "grid"`) by its cell number, see the gaps below                          |
+| Field                                                            | View                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| assets with role `uncertainty`, `sdm:uncertainty_type`, `sdm:of` | a "Surface" toggle (Prediction, SD, ...) in the Layers pane; the choice is `unc=<asset key>` in the URL. Pairing rule of the spec: same Item; `sdm:of`; else the sole `data` asset; else the same `sdm:month` or `sdm:season`                                                                                                                                                                                                                                                                           |
+| `sdm:predictors`                                                 | the predictor list of the diagnostics panel; with a clicked point, each predictor whose `asset` or `href` is a cloud-optimized GeoTIFF is read at that pixel and marked on its response curve                                                                                                                                                                                                                                                                                                           |
+| `sdm:evaluation`                                                 | the metrics table of the diagnostics panel                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| assets with role `diagnostic`, `sdm:diagnostic`, `sdm:predictor` | figures grouped by kind; `sdm:diagnostic: "bundle"` is the JSON the panel draws response curves, variable importance and the ROC curve from                                                                                                                                                                                                                                                                                                                                                             |
+| `sdm:reviews`                                                    | "Expert review" in the Details pane: the mean rating of the reviews of this version as stars with their number ("4.5 of 5, 2 reviews"), then each review (stars, the reviewer linked to `id`, affiliation, day, comment). A review whose `version` is not the Item's is marked "review of version X" and is not in the mean. No contact detail is ever shown: a name or affiliation holding an `@` or a telephone number is replaced by "Reviewer" or dropped, an `id` is linked only as an http(s) URL |
+| `sdm:areas`                                                      | "Limiting areas" in the Details pane, one row per area: role chips (Background, Mask; any other role as written), the title (else the `scheme`, written out), description, citation, a link to `href` or to the asset's file, and `gazetteer` with its `ids` as text. A mask carries a note that no value outside it is not the same as unsuitable. An area whose `asset` is a PMTiles archive that names its layer (`pmtiles:layers`) offers "Show on map": its outline, `lim=<asset key>` in the URL  |
+| `sdm:spatial_key`                                                | the key column of a values table and of the table of an `atlas:profile` source: a clicked hexagon is looked up by its FID, a clicked point (`scheme: "grid"`) by its cell number, see the gaps below                                                                                                                                                                                                                                                                                                    |
 
 Predictor inspection reads a `static` predictor (band 1) and a `climatology` at the Item's `sdm:month` (12
 bands) or `sdm:season` (4 bands: winter, spring, summer, fall). A `dynamic` predictor, a data-cube `variable`, a
 surface that is not a GeoTIFF and an `href` to a STAC document are not read: the curve is shown without a marker
 and the panel says why. A value beyond the curve's range is marked at the end of the curve with no response (the
 model extrapolates there; the viewer does not).
+
+Reviews and areas are read from the Item, else from its Collection, like the other fields; the version a review
+is compared with is the Item's `version`, else the Collection's (a review that names no version, or any review
+when neither states one, counts). An entry that is malformed (no `reviewer` object or no usable `date`; no usable
+role) is skipped, and each block is absent when its field is. Three things the atlas does not do yet:
+
+- **`gazetteer` + `ids` are not resolved to polygons.** They are shown as a link and text; "Show on map" is
+  offered for an `asset` only. A resolver would plug in at `src/lib/sdm/areas.ts` (the header says where).
+- **Only a PMTiles asset is drawn**, the one vector type the atlas draws as an overlay (`atlas:overlays`, the
+  place layers). A GeoJSON or GeoParquet asset is linked as "Geometry file". The archive must name its vector
+  layer in `pmtiles:layers`; the atlas does not open it to find out.
+- **The stars are a mean of what the document states.** The atlas does not weigh reviewers or dates.
 
 ## `atlas:profile`
 
@@ -133,5 +147,5 @@ The atlas assumes:
 `http://localhost:5173/?collection=http://localhost:5173/__fixtures/sdm_demo/collection.json` (the dev server
 alone serves `tests/fixtures/` there; a build has no such door). The collection is synthetic
 (`tests/fixtures/sdm_demo/build.py` rebuilds it with GDAL). Click the map for the three profiles and the
-predictor markers; the Details pane holds the diagnostics; "Surface" in the Layers pane switches to the
-standard deviation.
+predictor markers; the Details pane holds the expert reviews, the limiting areas ("Show on map" outlines the
+model domain) and the diagnostics; "Surface" in the Layers pane switches to the standard deviation.

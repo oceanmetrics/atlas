@@ -138,6 +138,10 @@ export interface Sel {
    * with role `uncertainty`, paired by the stac-sdm rule, `lib/sdm/uncertainty.ts`); `undefined` = the prediction
    * (never written). A key the Item does not offer is ignored. */
   unc?: string;
+  /** `?lim=<asset key>,<asset key>`: the limiting areas of the model whose outline is on the map (`sdm:areas`
+   * entries whose `asset` the app can draw, `lib/sdm/areas.ts`); `undefined` = none (never written). A key the
+   * Item does not offer is ignored. */
+  lim?: readonly string[];
   /** WP4: `?filter=places` dims hex cells whose centroid lies outside every place in the list; on an h3 layer
    * `?filter=coll:<slug>` keeps the hexagons of a whole gazetteer polygon collection (H3 membership). */
   filter?: PlaceFilter;
@@ -338,6 +342,7 @@ export const DEFAULT_SEL: Sel = {
   covf: undefined,
   cff: undefined,
   unc: undefined,
+  lim: undefined,
   filter: undefined,
   zl: true,
   pl: undefined,

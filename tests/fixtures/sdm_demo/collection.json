@@ -6,10 +6,12 @@
   "https://stac-extensions.github.io/raster/v1.1.0/schema.json",
   "https://stac-extensions.github.io/projection/v2.0.0/schema.json",
   "https://stac-extensions.github.io/table/v1.2.0/schema.json",
+  "https://stac-extensions.github.io/version/v1.2.0/schema.json",
   "https://oceanmetrics.io/stac-sdm/v1.1.0/schema.json",
   "https://oceanmetrics.io/schemas/atlas-collection/v1.1.0/schema.json"
  ],
  "id": "sdm_demo",
+ "version": "2",
  "title": "SDM views demo (synthetic)",
  "description": "A synthetic model of a cold-water fish in the Gulf of Maine, by month and climate scenario, written to exercise the atlas's views for stac-sdm 1.1: the profile across a dimension, the paired uncertainty, the diagnostics and the predictors. Every number comes from a formula.",
  "license": "CC0-1.0",
@@ -128,6 +130,63 @@
   ],
   "notes": "Synthetic numbers. Cross-validation folds would be 50 km spatial blocks."
  },
+ "sdm:areas": [
+  {
+   "roles": [
+    "background",
+    "mask"
+   ],
+   "title": "Model domain (synthetic)",
+   "description": "The grid cells at sea: background points were drawn here and the surface is kept here. The north-west corner of the grid is land.",
+   "asset": "area_domain"
+  },
+  {
+   "roles": [
+    "background"
+   ],
+   "scheme": "marine_realms",
+   "description": "The realms that hold at least one record (synthetic).",
+   "gazetteer": "https://example.org/places",
+   "ids": [
+    "marine_realms:3",
+    "marine_realms:11"
+   ],
+   "citation": "Synthetic citation of the demo. https://example.org/marine-realms"
+  }
+ ],
+ "sdm:reviews": [
+  {
+   "reviewer": {
+    "name": "Josiah Carberry",
+    "id": "https://orcid.org/0000-0002-1825-0097",
+    "affiliation": "Example University"
+   },
+   "date": "2026-11-20",
+   "rating": 4,
+   "version": "2",
+   "comment": "The core of the range on the bank is right. Suitability along the southern edge of the grid is higher than the records support."
+  },
+  {
+   "reviewer": {
+    "id": "https://example.org/reviewers/r-017"
+   },
+   "date": "2026-11-25",
+   "rating": 5,
+   "version": "2",
+   "comment": "Matches the seasonal movement off the shelf in winter."
+  },
+  {
+   "reviewer": {
+    "name": "Josiah Carberry",
+    "id": "https://orcid.org/0000-0002-1825-0097",
+    "affiliation": "Example University"
+   },
+   "date": "2026-06-02",
+   "rating": 2,
+   "version": "1",
+   "comment": "Version 1 put the summer range too far inshore."
+  }
+ ],
  "cube:dimensions": {
   "x": {
    "type": "spatial",
@@ -877,6 +936,17 @@
    ],
    "title": "ROC curve, cross-validated",
    "sdm:diagnostic": "roc"
+  },
+  "area_domain": {
+   "href": "./areas/domain.pmtiles",
+   "type": "application/vnd.pmtiles",
+   "roles": [
+    "area"
+   ],
+   "title": "Model domain (synthetic): the grid cells at sea",
+   "pmtiles:layers": [
+    "area"
+   ]
   }
  }
 }

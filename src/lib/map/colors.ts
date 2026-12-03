@@ -91,3 +91,9 @@ export const GAZETTEER_COLOR = "#3388ff";
  * sighting stands apart from its neighbours and from any ramp colour of the Item under it, in both themes
  * (the point's own fill colour carries it against a light basemap). */
 export const COLLECTION_OVERLAY_HALO = "#ffffff";
+
+/** the outline of a limiting area of the model (`sdm:areas`, `layers/areaOverlays.ts`): the dark line of the
+ * clicked cell's marker over a white casing, so the boundary reads on any ramp colour of the Item under it and on
+ * either basemap. Not a ramp colour and not the selection's: an area is context, never a value or a choice. */
+export const AREA_OUTLINE_COLOR = "#0b1020";
+export const AREA_OUTLINE_HALO = "#ffffff";
