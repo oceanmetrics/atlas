@@ -1,0 +1,15 @@
+diff --git a/src/lib/catalog/base.ts b/src/lib/catalog/base.ts
+index c809c9a2..7fb9f8ca 100644
+--- a/src/lib/catalog/base.ts
++++ b/src/lib/catalog/base.ts
+@@ -97,7 +97,9 @@ export function validateCollectionUrl(value: unknown): string | null {
+   if (url.username || url.password) return null;
+   if (url.hash) return null;
+   if (!url.pathname.toLowerCase().endsWith(".json")) return null;
+-  return onStorage(url.href);
++  // SEEDED FAULT (tests/faults/share-link-s3-not-moved.patch): the link is returned on the host it names,
++  // so a share link emailed before the S3 freeze still asks the retired bucket for its collection.
++  return url.href;
+ }
+ 
+ /** the effective catalog base: `?catalog=` (`override`) > `VITE_CATALOG_BASE` (`env`) > the default. */

@@ -169,7 +169,12 @@ stage while the notebook's `DONE` is missing, older than a file, or lists a file
 `check` runs `sefsc_gm.check_collection` (restricted, ULID prefix, no email, every href staged, every overlay field in
 its tiles, every Item's dims in the cube, each density-model Item filtering on its own model). Publish with
 `pipeline/publish.sh --only sefsc_gm [--really]` (prefix in `restricted_prefix_sefsc_gm.txt`, git-ignored; never linked
-from `catalog.json`). The share link is `https://oceanmetrics.io/atlas/?collection=<url-encoded S3 collection.json URL>`.
+from `catalog.json`). The share link is
+`https://oceanmetrics.io/atlas/?collection=<url-encoded URL of collection.json on the storage host>`
+(`storage.share_link()`; `publish.sh --only <name>` prints it). The ULID folder is the whole secret of that link: the
+storage Worker serves a file under `atlas-restricted/<ULID>/` by its exact path without a key and lists nothing there
+without one, so the link goes to the reviewers only. A link emailed before the S3 freeze names the S3 bucket; the app
+reads it from the storage host.
 
 ## COGs for the browser renderer (build week 2)
 

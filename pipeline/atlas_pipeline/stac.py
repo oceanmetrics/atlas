@@ -673,12 +673,12 @@ COG_T = "image/tiff; application=geotiff; profile=cloud-optimized"
 
 def restricted_base_url(prefix: str, coll_id: str) -> str:
   """the absolute URL of a restricted collection's folder, as its Items name their files (titiler and the browser
-  read them by it); ends with '/'. It is on `storage.RESTRICTED_HOST`, the one address the pipeline writes that is
-  not the storage host: the storage host serves `atlas-restricted/` only with `?key=`, which no reader passes yet
-  (`storage.py` says what has to happen before the bucket is deleted)."""
+  read them by it); ends with '/'. On the storage host, like every URL the pipeline writes: the storage Worker
+  serves a file under `atlas-restricted/<ULID>/` by its exact path without a key (the ULID folder is the secret,
+  as it was on the S3 bucket) and lists nothing there without one."""
   if not prefix or "/" in prefix:
     raise ValueError(f"bad restricted prefix {prefix!r}")
-  return storage.restricted(f"atlas-restricted/{prefix}/{coll_id}/")
+  return storage.store(f"atlas-restricted/{prefix}/{coll_id}/")
 
 
 def cce_label(row: dict) -> str:

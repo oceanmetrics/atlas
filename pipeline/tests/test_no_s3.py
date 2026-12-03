@@ -17,7 +17,7 @@ ALLOW = {
     rf'^  "https://(s3\.us-east-1\.{_AWS}\.com/{re.escape(_BUCKET)}|{re.escape(_BUCKET)}\.s3\.{_AWS}\.com)",$'
     rf"|^# with a storage host's name \(`\.\.\.{re.escape(_BUCKET)}-x/`\)",
     "LEGACY_HOSTS: the two addresses rows written before the freeze still carry, the FROM side of on_storage(); "
-    "never read. (RESTRICTED_HOST reuses the first: the one address still written, see storage.py)"),
+    "never read and never written (restricted collections name the storage host too)"),
   "atlas_pipeline/thumbs.py": (
     rf'^NE_URL\s+= "https://naturalearth\.s3\.{_AWS}\.com/',
     "Natural Earth's own public bucket (the land polygons of a thumbnail): a third party's host, not the Ocean "

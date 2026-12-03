@@ -340,7 +340,7 @@ def test_build_stages_a_collection_that_passes_its_checks_and_the_profiles(tmp_p
   prefix = pf.read_text().strip()
   assert sefsc_gm.check_collection(dest, coll, prefix) == []
   assert profiles.check_profiles(coll, items) == []
-  assert r["base"] == f"https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/atlas-restricted/{prefix}/sefsc_gm/"
+  assert r["base"] == f"https://storage.oceanmetrics.io/atlas-restricted/{prefix}/sefsc_gm/"
   # values: HEXID -> FID (int64), one row group
   import pyarrow.parquet as pq
   md = pq.read_metadata(dest / "values.parquet")

@@ -125,9 +125,30 @@ def test_a_side_table_written_from_old_rows_names_the_storage_host_and_keeps_its
   assert new["content_hash"].to_pylist() == sorted(new["content_hash"].to_pylist())
 
 
-def test_restricted_items_are_the_one_address_still_written_on_the_old_host():
-  """the storage host serves atlas-restricted/ only with a key no reader passes: until it does, these hrefs stay
-  (storage.RESTRICTED_HOST says what has to happen). Nothing in the pipeline reads them."""
+def test_restricted_items_are_written_on_the_storage_host_like_everything_else():
+  """REGRESSION (the S3 freeze): a restricted collection's Items named their files on the S3 bucket, the one old
+  address the pipeline still wrote, and stopped working with it. The storage Worker serves a file under
+  atlas-restricted/<ULID>/ by its exact path without a key, so they name the storage host. (A made-up ULID.)"""
   url = stac.restricted_base_url("01HZX3K9M2Q7R8S4T5V6W7X8Y9", "sefsc_gm")
-  assert url == f"{S3}/atlas-restricted/01HZX3K9M2Q7R8S4T5V6W7X8Y9/sefsc_gm/"
-  assert storage.RESTRICTED_HOST == storage.LEGACY_HOSTS[0] and storage.RESTRICTED_HOST in cli.RESTRICTED_NOTE
+  assert url == f"{ST}/atlas-restricted/01HZX3K9M2Q7R8S4T5V6W7X8Y9/sefsc_gm/"
+  assert not storage.names_legacy(url)
+  assert not hasattr(storage, "RESTRICTED_HOST") and not hasattr(storage, "restricted")
+  assert ST in cli.RESTRICTED_NOTE and not storage.names_legacy(cli.RESTRICTED_NOTE)
+  for bad in ("", "a/b"):
+    with pytest.raises(ValueError):
+      stac.restricted_base_url(bad, "sefsc_gm")
+
+
+def test_share_link_is_the_atlas_app_with_the_collection_on_the_storage_host():
+  """the review link of an unlisted collection: ?collection= is the percent-encoded URL of its collection.json on
+  the storage host, never the S3 bucket; the app reads exactly that URL back."""
+  key = "atlas-restricted/01HZX3K9M2Q7R8S4T5V6W7X8Y9/sefsc_gm/collection.json"
+  link = storage.share_link(key)
+  assert link == ("https://oceanmetrics.io/atlas/?collection=https%3A%2F%2Fstorage.oceanmetrics.io%2Fatlas-restricted"
+                  "%2F01HZX3K9M2Q7R8S4T5V6W7X8Y9%2Fsefsc_gm%2Fcollection.json")
+  from urllib.parse import parse_qs, urlsplit
+  assert parse_qs(urlsplit(link).query)["collection"] == [f"{ST}/{key}"]
+  assert storage.share_link("/" + key) == link
+  assert not storage.names_legacy(link)
+  with pytest.raises(ValueError):
+    storage.share_link("atlas-restricted/01HZX3K9M2Q7R8S4T5V6W7X8Y9/sefsc_gm/")

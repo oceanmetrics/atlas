@@ -8,7 +8,7 @@
 //
 // No lens/panel component consumes this yet (no UI in this phase, per the subplan) — this exists so
 // later phases have one place to mount into, matching the module's documented contract.
-import { formatSel, parseSel, type UrlLike } from "./codec";
+import { formatSel, parseSel, searchWithCollection, type UrlLike } from "./codec";
 import { DEFAULT_SEL, type Sel } from "./types";
 import type { AliasLookup } from "./legacy";
 
@@ -29,6 +29,14 @@ export interface SelStore {
  */
 export function createSelStore(loc: UrlLike & { pathname: string }, alias?: AliasLookup): SelStore {
   const state = $state<Sel>(parseSel(loc, alias));
+
+  // an old share link (`?collection=` naming the retired S3 bucket) was read as its storage-host form:
+  // say so in the address bar now, touching nothing else of the url, so a link copied before the first
+  // state change is already the one that keeps working
+  const moved = searchWithCollection(loc.search, state.collection);
+  if (moved !== null && typeof history !== "undefined") {
+    history.replaceState(history.state, "", `${loc.pathname}${moved}${loc.hash}`);
+  }
 
   function sync() {
     const { search, hash } = formatSel(state);

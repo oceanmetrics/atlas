@@ -30,11 +30,10 @@ COLLECTIONS = ["biotrack_indicators", "biotrack_species", "aquamaps_native", "ca
 EXTRA_COLLECTIONS = [stac.CCE_ID, stac.SEFSC_ID]
 # the --src default of each
 SRC_DEFAULTS = {stac.CCE_ID: swfsc_cce.SRC_DEFAULT, stac.SEFSC_ID: sefsc_gm.SRC_DEFAULT}
-# said after every build of a restricted collection: its Items are the one thing the pipeline still writes with the
-# old host (atlas_pipeline/storage.py RESTRICTED_HOST says why and what has to happen first)
-RESTRICTED_NOTE = (f"NOTE: the Items of this restricted collection name their files on {storage.RESTRICTED_HOST}, the "
-                   f"frozen bucket: {storage.STORAGE} serves atlas-restricted/ only with ?key=, which no reader passes "
-                   "yet. They stop working when that bucket is deleted (atlas_pipeline/storage.py).")
+# said after every build of a restricted collection: where its Items name their files, and where its link comes from
+RESTRICTED_NOTE = (f"NOTE: the Items of this restricted collection name their files on {storage.STORAGE} "
+                   "(atlas-restricted/<ULID>/<name>/, no key: the ULID folder is the secret). pipeline/publish.sh "
+                   "--only <name> prints its review link; share it with the reviewers only.")
 CROCKFORD  = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 H3_DECIMALS = 4
 

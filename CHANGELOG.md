@@ -90,9 +90,25 @@
   `url`) is moved onto it before any request; a registry version or side table written from old rows names only
   the storage host. `publish.sh --only aquamaps_native` checks the registry file with a HEAD of the storage host
   (it was `aws s3api head-object`) and no longer reads `ATLAS_BUCKET`. New: `build.py storage-rebase <in> <out>`
-  writes a published Parquet with no S3 URL in it, for a republish (`pipeline/README.md`). Restricted
-  collections are the exception: their Items still name the S3 host (`storage.RESTRICTED_HOST`), because the
-  storage host serves `atlas-restricted/` only with a key that no reader passes yet; a build says so.
+  writes a published Parquet with no S3 URL in it, for a republish (`pipeline/README.md`).
+- **The share links of the unlisted collections keep working without S3** (`?collection=<url of a collection.json>`,
+  the collections under review at `atlas-restricted/<ULID>/<name>/`). The storage Worker serves a file under a
+  share link's ULID folder by its exact path without a key (oceanmetrics/places `worker`, "Share links"; folders
+  and listings there stay key-only), so the access model is the one S3 gave: the unguessable folder, no login.
+  App: a link that names the S3 bucket, path-style or virtual-hosted (every link emailed before the freeze), is
+  read from the storage host (`validateCollectionUrl`), and so is every URL a loaded STAC document names on the
+  bucket (`docOnStorage` in the loader: the absolute COG href of a raster collection's Items, which titiler and
+  the point read fetch); no request of an old link reaches S3. The address bar is rewritten to the storage-host
+  link once at start (only that value; `searchWithCollection`), so Share and every link built from the page URL
+  carry the form that keeps working. A view opened from a share link is restricted exactly as before, on either
+  host: nothing of the link reaches analytics, a feedback report or the issue link.
+  Pipeline: restricted collections are written with storage-host hrefs (`storage.RESTRICTED_HOST` is gone: the
+  pipeline writes no S3 URL at all), and `publish.sh` prints the review link in the storage-host form
+  (`storage.share_link()`). The Items already published (26 of `swfsc_cce_becker2020b`) are rewritten once with
+  `om-publish.sh rewrite`; until then the app moves their hrefs at read.
+  Tests: `tests/catalog/shareLinkStorage.test.ts`, `tests/state/selStoreShareLink.svelte.test.ts`,
+  `tests/feedback/restrictedCollection.test.ts`, `pipeline/tests/test_storage.py`; seeded faults
+  `share-link-s3-not-moved`, `share-link-doc-hrefs-not-moved`, `share-link-address-bar-not-rewritten`.
 - `scripts/figures.mjs` and `scripts/mst/build-manifests.mjs` form their bucket URLs on the storage host.
 - Tests: `tests/no-s3.test.ts` and `pipeline/tests/test_no_s3.py` fail when executed code names the S3 host or
   the bucket (allow-list: the two legacy addresses in `storage.py`, and Natural Earth's own bucket in `thumbs.py`).

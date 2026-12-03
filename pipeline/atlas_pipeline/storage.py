@@ -7,8 +7,8 @@ and every URL it reads out of a published file (a release table, a registry row,
 `on_storage()` first, which moves an old S3 URL onto the storage host and leaves any other host alone.
 
 THIS FILE IS THE ONLY ONE THAT NAMES THE OLD HOSTS (`tests/test_no_s3.py` fails on any other): `LEGACY_HOSTS` is what
-`on_storage()` recognises in rows written before the cutover, and `RESTRICTED_HOST` is the one address the pipeline
-still writes (restricted collections, which the storage host serves only with a key).
+`on_storage()` recognises in rows written before the cutover. The pipeline WRITES no old host: restricted collections
+(`atlas-restricted/<ULID>/<name>/`) name the storage host too (`store()`), and their review link is `share_link()`.
 
 Standard library only: `publish.sh` reads `STORAGE` from here with the system python.
 """
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 from typing import Any
+from urllib.parse import quote
 
 #: the public host: the om-gazetteer Worker over R2
 STORAGE = "https://storage.oceanmetrics.io"
@@ -28,12 +29,8 @@ LEGACY_HOSTS = (
   "https://oceanmetrics.io-public.s3.amazonaws.com",
 )
 
-#: restricted collections (`atlas-restricted/<ULID>/<name>/`) are the ONE place the pipeline still WRITES an old host,
-#: in the absolute hrefs of their Items (`restricted()`): the storage host serves that prefix only with `?key=` on
-#: every file (the Worker's RESTRICTED_PREFIXES), and neither the app nor titiler passes a key, so a restricted
-#: collection has no keyless address there. TODO(keyed restricted reads): when the readers pass a key, set this to
-#: STORAGE, republish the restricted collections, and drop this constant. The pipeline never reads these URLs
-RESTRICTED_HOST = LEGACY_HOSTS[0]
+#: the app a review link opens in: `<ATLAS_APP>?collection=<url of collection.json>` (`share_link()`)
+ATLAS_APP = "https://oceanmetrics.io/atlas/"
 
 # a host ends at a path, a query, a fragment, a quote, a bracket, whitespace or the end, so a host that only begins
 # with a storage host's name (`...oceanmetrics.io-public-x/`) is another host and stays
@@ -59,7 +56,12 @@ def names_legacy(text: Any) -> bool:
   return isinstance(text, str) and _LEGACY.search(text) is not None
 
 
-def restricted(key: str) -> str:
-  """the URL of a key under a restricted prefix as its Items name it: on `RESTRICTED_HOST` (see there), not on the
-  storage host, where the prefix needs a key."""
-  return f"{RESTRICTED_HOST}/{key.lstrip('/')}"
+def share_link(collection_key: str) -> str:
+  """the review link of an unlisted collection, from the key of its `collection.json`
+  (`atlas-restricted/<ULID>/<name>/collection.json`): the Atlas app with `?collection=` set to that file's URL on the
+  storage host, percent-encoded. The unguessable ULID folder is the whole secret of the link (the storage Worker
+  serves a file under it by its exact path without a key and never lists the folder), so the link is for the
+  reviewers only: never in a commit, a log that is shared, or a public page."""
+  if not collection_key.endswith(".json"):
+    raise ValueError(f"not the key of a collection.json: {collection_key!r}")
+  return f"{ATLAS_APP}?collection={quote(store(collection_key), safe='')}"

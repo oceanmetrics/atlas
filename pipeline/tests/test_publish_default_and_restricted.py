@@ -9,6 +9,12 @@ restricted collection.json published before the rest, a real run on a dry-run de
 from publish_fakes import ULID, run_publish
 
 
+def review_link(ulid: str, name: str) -> str:
+  """the link publish.sh prints for a restricted collection: the Atlas app, ?collection= on the storage host"""
+  return ("https://oceanmetrics.io/atlas/?collection=https%3A%2F%2Fstorage.oceanmetrics.io%2Fatlas-restricted%2F"
+          f"{ulid}%2F{name}%2Fcollection.json")
+
+
 def stage_all(tmp_path, species=True):
   d = tmp_path / "stage"
   (d / "biotrack_indicators").mkdir(parents=True)
@@ -56,6 +62,8 @@ def test_default_run_with_the_restricted_species_collection(tmp_path):
   assert real[-2:] == [f"--really --exclude collection.json {d}/biotrack_species {dest}",
                        f"--really --cache-control no-cache {d}/biotrack_species/collection.json {dest}"]
   assert "restricted collection:" in r.stdout
+  assert review_link(ULID, "biotrack_species") in r.stdout
+  assert "amazonaws" not in r.stdout
 
 
 def test_default_run_refuses_a_restricted_prefix_that_is_not_a_ulid(tmp_path):
@@ -84,6 +92,9 @@ def test_only_a_restricted_collection_goes_to_its_ulid_prefix_with_collection_js
   assert r.returncode == 0, r.stderr
   assert calls == [f"--dry-run --exclude collection.json {src} {dest}",
                    f"--dry-run --cache-control no-cache {src}/collection.json {dest}"]
+  # the review link names the storage host (REGRESSION, the S3 freeze: the links were S3 URLs and die with the bucket)
+  assert r.stdout.rstrip().endswith("review link (for the reviewers only): " + review_link(ULID, "swfsc_cce_becker2020b"))
+  assert "amazonaws" not in r.stdout
   r, calls, _ = run_publish(tmp_path, d, "--only", "swfsc_cce_becker2020b", "--really", prefix_files=pf)
   assert calls == [f"--really --exclude collection.json {src} {dest}",
                    f"--really --cache-control no-cache {src}/collection.json {dest}"]

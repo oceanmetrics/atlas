@@ -202,7 +202,7 @@ def test_citation_doi_license_and_use_constraints_from_inport():
 
 def test_cog_hrefs_are_absolute_under_the_collections_restricted_prefix():
   _, items = collection_and_items()
-  base = f"https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/atlas-restricted/{PREFIX}/{stac.CCE_ID}/cog/"
+  base = f"https://storage.oceanmetrics.io/atlas-restricted/{PREFIX}/{stac.CCE_ID}/cog/"
   for it in items.values():
     assert it["assets"]["cog"]["href"].startswith(base)
   assert items[f"{HUMPBACK}_density"]["assets"]["cog"]["href"] == base + f"cce_{HUMPBACK}_summer-fall.tif"

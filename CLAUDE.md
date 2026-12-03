@@ -132,7 +132,12 @@ uv run pipeline/build.py sdm-conform <item.json>... [collection.json]   # Items 
   link the feature with its id (the link's `id`, else the file's basename) with `atlas:url` = THAT LINK'S URL, so
   `../values.parquet` resolves as from the item file; an item it lacks, or an unreadable index, is fetched on its
   own, with a warning in `failed`.
-- Restricted collections live under an unlisted prefix and are not linked from `catalog.json`.
+- Restricted collections live under an unlisted prefix (`atlas-restricted/<ULID>/<name>/` on the storage host) and
+  are not linked from `catalog.json`. A reviewer opens one by its share link, `?collection=<url of its
+collection.json>`: the ULID folder is the whole secret (the storage Worker serves a file there by its exact path
+  without a key and lists nothing), so a ULID is never written in a commit, a fixture, a doc or a log that is
+  shared. A link or an href that names the retired S3 bucket is read from the storage host
+  (`validateCollectionUrl`, `docOnStorage` in `catalog/load.ts`); the view stays restricted (`catalog/access.ts`).
 
 ## Profiles (checked at build time)
 

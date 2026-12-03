@@ -41,3 +41,11 @@ export const store = (key: string): string => storageUrl(key, { host: STORAGE })
  * tables are rebased at read, never rewritten). */
 export const onStorage = (url: string): string =>
   rewriteStorageUrls(url, { from: Object.values(STORAGE_HOSTS), to: STORAGE });
+
+/** a parsed JSON document (a STAC Catalog, Collection, Item or item index) with every string that names a
+ * storage host moved onto {@link STORAGE}, as {@link onStorage} moves one url; a new value, the input is
+ * left alone. The loader passes every document it reads through here (`catalog/load.ts`), so an absolute
+ * href written before the S3 freeze (the COG of a restricted collection's Item, which titiler and the
+ * point read fetch by that url) is requested from the storage host. */
+export const docOnStorage = <T>(doc: T): T =>
+  rewriteStorageUrls(doc, { from: Object.values(STORAGE_HOSTS), to: STORAGE });
