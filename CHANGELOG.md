@@ -78,6 +78,24 @@
   its own, so the pipeline no longer expects it to append `./community_reviewed/collection.json` to the Atlas root
   (`stac.FOREIGN_SLUGS` is gone: under `atlas/` a child the pipeline does not write is stale). A rebuild still never
   drops a child link another writer added (an absolute href outside the pipeline's stores).
+- **Nothing reads the AWS S3 bucket** (it is frozen, then deleted; every object is on R2 behind
+  `https://storage.oceanmetrics.io`). App: a storage setting that names the bucket (`VITE_OM_STORAGE=s3`,
+  `data-om-storage="s3"`) is no longer followed, the storage host is read (`readHost()`,
+  `src/lib/catalog/storage.ts`; the same rule for the inline early-fetch script); the instances' `catalog.base`
+  and `release.registry` and the 17 COG URLs of `public/mst/gm_models.json` name the storage host. URLs in release
+  tables and registry rows written before the freeze are still moved at read (`onStorage()`), as before.
+- Pipeline: one storage rule, `pipeline/atlas_pipeline/storage.py` (`store()`, `on_storage()`): the release tables,
+  the registry, the published catalog, the OBIS collection link and the 3857 batch read the storage host, and a
+  URL read out of a published table (the `aquamaps_native` registry's `cog_url` and `cog_url_005`, a side table's
+  `url`) is moved onto it before any request; a registry version or side table written from old rows names only
+  the storage host. `publish.sh --only aquamaps_native` checks the registry file with a HEAD of the storage host
+  (it was `aws s3api head-object`) and no longer reads `ATLAS_BUCKET`. New: `build.py storage-rebase <in> <out>`
+  writes a published Parquet with no S3 URL in it, for a republish (`pipeline/README.md`). Restricted
+  collections are the exception: their Items still name the S3 host (`storage.RESTRICTED_HOST`), because the
+  storage host serves `atlas-restricted/` only with a key that no reader passes yet; a build says so.
+- `scripts/figures.mjs` and `scripts/mst/build-manifests.mjs` form their bucket URLs on the storage host.
+- Tests: `tests/no-s3.test.ts` and `pipeline/tests/test_no_s3.py` fail when executed code names the S3 host or
+  the bucket (allow-list: the two legacy addresses in `storage.py`, and Natural Earth's own bucket in `thumbs.py`).
 
 ## 0.6.2 (2026-11-12)
 

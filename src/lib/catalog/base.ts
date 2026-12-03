@@ -4,8 +4,8 @@
 // concatenates an origin by hand.
 //
 // The storage host is chosen ONCE, in ./storage.ts (`@oceanmetrics/catalog/storage`): `data-om-storage`
-// on <html> > `VITE_OM_STORAGE` > the package's DEFAULT_STORAGE_HOST (path-style S3 until the DNS
-// cutover of storage.oceanmetrics.io flips it). The instance's bases (instance.json) and every href a
+// on <html> > `VITE_OM_STORAGE` > the package's DEFAULT_STORAGE_HOST (storage.oceanmetrics.io; the
+// retired S3 bucket is never chosen). The instance's bases (instance.json) and every href a
 // release names on a storage host are moved onto it by `onStorage()`; any other host passes through.
 //
 // Two overrides, both validated (https only, no credentials, no query/fragment, normalised to end in

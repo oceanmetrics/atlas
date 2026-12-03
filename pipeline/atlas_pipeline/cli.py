@@ -1,5 +1,5 @@
-"""command line: `build --collection <slug>`, `check`, `cog-assets <item.json>... <tif>`, `sdm-conform <json>...` and
-`cog-3857-batch --release <ver> --out <dir>` (see pipeline/build.py)."""
+"""command line: `build --collection <slug>`, `check`, `cog-assets <item.json>... <tif>`, `sdm-conform <json>...`,
+`cog-3857-batch --release <ver> --out <dir>` and `storage-rebase <in.parquet> <out.parquet>` (see pipeline/build.py)."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from . import biotrack as bt
-from . import aquamaps, cog, cog3857, docs, grid, profiles, sdm, sefsc_gm, stac, swfsc_cce, taxa, thumbs
+from . import aquamaps, cog, cog3857, docs, grid, profiles, sdm, sefsc_gm, stac, storage, swfsc_cce, taxa, thumbs
 
 PIPE_DIR   = Path(__file__).resolve().parent.parent
 REPO_DIR   = PIPE_DIR.parent
@@ -30,6 +30,11 @@ COLLECTIONS = ["biotrack_indicators", "biotrack_species", "aquamaps_native", "ca
 EXTRA_COLLECTIONS = [stac.CCE_ID, stac.SEFSC_ID]
 # the --src default of each
 SRC_DEFAULTS = {stac.CCE_ID: swfsc_cce.SRC_DEFAULT, stac.SEFSC_ID: sefsc_gm.SRC_DEFAULT}
+# said after every build of a restricted collection: its Items are the one thing the pipeline still writes with the
+# old host (atlas_pipeline/storage.py RESTRICTED_HOST says why and what has to happen first)
+RESTRICTED_NOTE = (f"NOTE: the Items of this restricted collection name their files on {storage.RESTRICTED_HOST}, the "
+                   f"frozen bucket: {storage.STORAGE} serves atlas-restricted/ only with ?key=, which no reader passes "
+                   "yet. They stop working when that bucket is deleted (atlas_pipeline/storage.py).")
 CROCKFORD  = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 H3_DECIMALS = 4
 
@@ -524,10 +529,22 @@ def main(argv=None) -> int:
   v.add_argument("--version", default="v2", help="the registry version (its folder under registry/)")
   v.add_argument("--live", default=aquamaps.COLLECTION_URL, help="the collection.json to repoint: its URL or a file (default: the published one)")
   v.add_argument("--out", type=Path, default=STAGING)
+  x = sub.add_parser("storage-rebase", help="a published Parquet rewritten with no S3 URL in it: every string column's URLs on the "
+                     "S3 bucket moved to the storage host (a 3857 side table keeps its lookup layout); writes <out>, uploads nothing")
+  x.add_argument("src", type=Path, help="the Parquet as it is published (downloaded)")
+  x.add_argument("dest", type=Path, help="where the repaired copy goes (never the same file)")
   a = ap.parse_args(argv)
 
+  if a.cmd == "storage-rebase":
+    if a.src.resolve() == a.dest.resolve():
+      ap.error("storage-rebase: <dest> is <src>")
+    r = cog3857.rebase_table(a.src, a.dest)
+    log(f"{a.dest}: {r['kind']}, {r['rows']:,} rows, {r['moved']:,} URL(s) moved to {storage.STORAGE}")
+    return 0
+
   if a.cmd == "aquamaps-registry":
-    live = json.loads(urllib.request.urlopen(a.live).read() if a.live.startswith("http") else Path(a.live).read_text())
+    live = json.loads(urllib.request.urlopen(storage.on_storage(a.live)).read() if a.live.startswith("http")
+                      else Path(a.live).read_text())
     coll = aquamaps.registry_version_collection(live, a.registry, a.version)
     dest = a.out / aquamaps.COLLECTION_ID / "collection.json"
     stac.write_json(dest, coll)
@@ -588,10 +605,12 @@ def main(argv=None) -> int:
       elif slug == stac.CCE_ID:
         r = swfsc_cce.build(a.src or SRC_DEFAULTS[slug], a.out, log=log)
         log(f"done: {r['species']} species, {r['items']} items, bbox {r['bbox']}; prefix in {r['prefix_file'].name}")
+        log(RESTRICTED_NOTE)
       elif slug == stac.SEFSC_ID:
         r = sefsc_gm.build(a.src or SRC_DEFAULTS[slug], a.out, log=log)
         log(f"done: {r['models']} models, {r['items']} items ({r['columns']} values columns), bbox {r['bbox']}; "
             f"prefix in {r['prefix_file'].name}")
+        log(RESTRICTED_NOTE)
       elif slug == "biotrack_species":
         r = build_species(a.raw, a.out)
         log(f"done: {r['species']} species, {r['items']} items, cell_species {r['cell_rows']:,} rows, {r['cell_bytes']/1e6:.1f} MB")

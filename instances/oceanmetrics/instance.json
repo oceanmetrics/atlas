@@ -40,7 +40,7 @@
     ]
   },
   "catalog": {
-    "base": "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/atlas/",
+    "base": "https://storage.oceanmetrics.io/atlas/",
     "groups": [
       { "id": "oceanmetrics", "label": "OceanMetrics" },
       { "id": "obis", "label": "OBIS biodiversity (H3)" },

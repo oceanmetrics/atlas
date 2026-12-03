@@ -12,7 +12,10 @@ import { join } from "node:path";
 import {
   resolveStorageHost,
   rewriteStorageUrls,
+  S3_PATH_STYLE,
+  S3_VIRTUAL_HOST,
   STORAGE_ENV,
+  STORAGE_HOST,
   STORAGE_HOSTS,
 } from "@oceanmetrics/catalog/storage";
 
@@ -263,10 +266,13 @@ export const EARLY_FETCH_FILE = "src/lib/release/earlyFetch.inline.js";
  * `url` moved onto the build's storage host when it names any storage host; any other url unchanged. The
  * node twin of src/lib/catalog/storage.ts#onStorage, one rule (`@oceanmetrics/catalog/storage`): the host is
  * `VITE_OM_STORAGE` (the build-time half of the app's own setting; `data-om-storage` on <html> is a run-time
- * setting this build-time text cannot see), else the package's default.
+ * setting this build-time text cannot see), else the package's default. A setting that names the retired S3
+ * bucket is not followed: the storage host is written.
  */
 export function onBuildStorage(url, env = process.env) {
-  const to = resolveStorageHost(env[STORAGE_ENV.vite]);
+  const chosen = resolveStorageHost(env[STORAGE_ENV.vite]);
+  // the retired S3 bucket is never the build's host (src/lib/catalog/storage.ts#readHost, the same rule)
+  const to = [S3_PATH_STYLE, S3_VIRTUAL_HOST].includes(chosen) ? STORAGE_HOST : chosen;
   return rewriteStorageUrls(url, { from: Object.values(STORAGE_HOSTS), to });
 }
 

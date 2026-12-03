@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# publish the staged atlas catalog through oceanmetrics/platform scripts/om-publish.sh (the one publisher: BOTH stores, R2
-# `oceanmetrics-io-public-enam` first, then S3 `oceanmetrics.io-public`; it never deletes). DRY RUN by default; --really uploads.
-#   pipeline/publish.sh            # om-publish --dry-run (read-only listings of both stores)
-#   pipeline/publish.sh --really   # real upload (R2 keys: ~/.config/oceanmetrics/r2.env; AWS: the host's profile)
+# publish the staged atlas catalog through oceanmetrics/platform scripts/om-publish.sh (the one publisher: it chooses the
+# store(s) itself, by its own $OM_STORE, and never deletes). DRY RUN by default; --really uploads.
+#   pipeline/publish.sh            # om-publish --dry-run (read-only listings)
+#   pipeline/publish.sh --really   # real upload (the keys are om-publish's: see its header)
 #   pipeline/publish.sh --only swfsc_cce_becker2020b [--really]   # ONE restricted collection (+ its COGs), nothing else
 #   pipeline/publish.sh --only sefsc_gm [--really]   # ONE restricted collection (+ its PMTiles, Parquet, tables), nothing else
 #   pipeline/publish.sh --only aquamaps_eov [--really]   # the EOV score + density COGs, their _3857 copies, Items, collection.json; no delete
@@ -21,7 +21,9 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(dirname "$here")"
 stage="${ATLAS_STAGE:-$repo/catalog/staging}"
 prefix_dir="${ATLAS_PREFIX_DIR:-$here}"
-bucket="${ATLAS_BUCKET:-oceanmetrics.io-public}"   # only for the head-object read of --only aquamaps_native
+# the storage host, only for the read of --only aquamaps_native (is the registry file there?): the pipeline's one
+# storage rule (atlas_pipeline/storage.py STORAGE); ATLAS_STORAGE overrides it (a test, a local mirror)
+storage="${ATLAS_STORAGE:-$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from atlas_pipeline import storage; print(storage.STORAGE)' "$here")}"
 
 mode="--dry-run"
 only=""
@@ -105,8 +107,8 @@ if [ "$only" = "aquamaps_native" ]; then
   href="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["assets"]["registry"]["href"])' "$src/collection.json")"
   [[ "$href" =~ ^\./[A-Za-z0-9_./-]+\.parquet$ && "$href" != *..* ]] || { echo "refusing: registry href '$href' is not a relative .parquet path" >&2; exit 1; }
   echo "target: atlas/aquamaps_native/collection.json (registry asset: $href)"
-  aws s3api head-object --bucket "$bucket" --key "atlas/aquamaps_native/${href#./}" > /dev/null || {
-    echo "refusing: s3://$bucket/atlas/aquamaps_native/${href#./} is not on the bucket" >&2; exit 1; }
+  curl -fsS -I --max-time 60 "$storage/atlas/aquamaps_native/${href#./}" > /dev/null || {
+    echo "refusing: $storage/atlas/aquamaps_native/${href#./} is not on the bucket (a HEAD of the storage host)" >&2; exit 1; }
   "$P" "$mode" --cache-control no-cache "$src/collection.json" atlas/aquamaps_native
   exit 0
 fi

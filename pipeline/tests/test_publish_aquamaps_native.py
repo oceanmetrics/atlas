@@ -1,12 +1,14 @@
 """publish.sh --only aquamaps_native: the collection.json alone, repointed at registry/v2, published additively.
 
 Seeded faults the gate must catch: a --delete or a folder publish anywhere (a registry rewrite), a destination outside
-atlas/aquamaps_native, an upload before the registry file it names is confirmed on the bucket.
+atlas/aquamaps_native, an upload before the registry file it names is confirmed on the bucket (a HEAD of the storage
+host: the script names no S3 bucket and never calls aws).
 """
 
 import json
 
-from publish_fakes import BUCKET, run_publish
+from atlas_pipeline import storage
+from publish_fakes import STORAGE, run_publish
 
 PREFIX = "atlas/aquamaps_native"
 
@@ -40,9 +42,19 @@ def test_really_publishes_the_one_collection_file_and_no_registry(tmp_path):
 
 def test_the_registry_the_collection_names_is_checked_on_the_bucket_first(tmp_path):
   d = stage_native(tmp_path)
-  r, calls, aws = run_publish(tmp_path, d.parent, "--only", "aquamaps_native", "--really")
-  assert aws == [f"s3api head-object --bucket {BUCKET} --key atlas/aquamaps_native/registry/v2/registry.parquet"]
+  r, calls, reads = run_publish(tmp_path, d.parent, "--only", "aquamaps_native", "--really")
+  assert reads == [f"curl -fsS -I --max-time 60 {STORAGE}/atlas/aquamaps_native/registry/v2/registry.parquet"]
   assert len(calls) == 1
+
+
+def test_the_registry_is_checked_on_the_storage_host_of_the_pipeline_never_with_aws(tmp_path):
+  """REGRESSION (the S3 freeze): the read was `aws s3api head-object` on the S3 bucket. Without ATLAS_STORAGE the
+  script asks atlas_pipeline/storage.py, the pipeline's one storage rule."""
+  d = stage_native(tmp_path)
+  r, calls, reads = run_publish(tmp_path, d.parent, "--only", "aquamaps_native", storage=None)
+  assert r.returncode == 0, r.stderr
+  assert reads == [f"curl -fsS -I --max-time 60 {storage.STORAGE}/atlas/aquamaps_native/registry/v2/registry.parquet"]
+  assert storage.STORAGE == "https://storage.oceanmetrics.io" and not any(l.startswith("aws") for l in reads)
 
 
 def test_a_registry_that_is_not_on_the_bucket_publishes_nothing(tmp_path):

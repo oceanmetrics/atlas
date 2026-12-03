@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from . import biotrack as bt
-from . import sdm
+from . import sdm, storage
 
 STAC_VERSION = "1.1.0"
 
@@ -428,7 +428,7 @@ def indicator_items(bbox: list[float], value_ranges: dict[str, tuple[float, floa
 
 # ---- biotrack_species (restricted) ----
 
-HEX_PUBLIC_HREF = "https://storage.oceanmetrics.io/atlas/biotrack_indicators/hex.pmtiles"
+HEX_PUBLIC_HREF = storage.store("atlas/biotrack_indicators/hex.pmtiles")
 
 
 def species_collection(bbox: list[float], taxa_rows: list[dict], n_hex: int, cell_rows: int,
@@ -669,15 +669,16 @@ def cce_density_rescale(row: dict) -> list[float]:
   return [0, hi]
 CCE_COLORMAP = {"density": "viridis", "cv": "magma"}
 COG_T = "image/tiff; application=geotiff; profile=cloud-optimized"
-S3_PATH_STYLE = "https://s3.us-east-1.amazonaws.com"
 
 
-def restricted_base_url(prefix: str, coll_id: str, bucket: str = "oceanmetrics.io-public") -> str:
-  """the absolute, path-style S3 URL of a restricted collection's folder (titiler reads it; the storage host's
-  302 lacks CORS); ends with '/'."""
+def restricted_base_url(prefix: str, coll_id: str) -> str:
+  """the absolute URL of a restricted collection's folder, as its Items name their files (titiler and the browser
+  read them by it); ends with '/'. It is on `storage.RESTRICTED_HOST`, the one address the pipeline writes that is
+  not the storage host: the storage host serves `atlas-restricted/` only with `?key=`, which no reader passes yet
+  (`storage.py` says what has to happen before the bucket is deleted)."""
   if not prefix or "/" in prefix:
     raise ValueError(f"bad restricted prefix {prefix!r}")
-  return f"{S3_PATH_STYLE}/{bucket}/atlas-restricted/{prefix}/{coll_id}/"
+  return storage.restricted(f"atlas-restricted/{prefix}/{coll_id}/")
 
 
 def cce_label(row: dict) -> str:
@@ -1147,7 +1148,7 @@ def declared(doc: dict) -> dict:
 EOV_TITLE = "AquaMaps EOV share"
 
 # the catalog as it is published, on the public storage host: the copy other writers add their links to
-PUBLISHED_CATALOG = "https://storage.oceanmetrics.io/atlas/catalog.json"
+PUBLISHED_CATALOG = storage.store("atlas/catalog.json")
 
 # ---- the community catalog (optional, off by default) ----
 # community models are published by the hosted publish Worker (platform: workers/publish) into a store of its own,
@@ -1242,15 +1243,16 @@ def _root_catalog(external_children: list[dict]) -> dict:
 
 
 # the obis-h3 STAC collection (h3 profile 1.1): one stable url, rewritten by each obis-h3 refresh after latest.json
-OBIS_H3_COLLECTION = "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/obis-h3/collection.json"
+OBIS_H3_COLLECTION = storage.store("obis-h3/collection.json")
 OBIS_CHILDREN = [
   {"href": OBIS_H3_COLLECTION, "title": "OBIS biodiversity indicators on H3", "group": "obis"},
 ]
 
 MST_STAC = "https://file.marinesensitivity.org/stac"
-# where the children this pipeline links by absolute href live (MarineSensitivity, the OceanMetrics public stores)
-MANAGED_BASES = (MST_STAC + "/", "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/",
-                 "https://storage.oceanmetrics.io/")
+# where the children this pipeline links by absolute href live: MarineSensitivity and the OceanMetrics storage host,
+# and the hosts the bucket answered on before the freeze (a published catalog that still names one of them for a
+# child this pipeline writes holds a stale link, not another writer's: it is replaced, never kept beside the new one)
+MANAGED_BASES = (MST_STAC + "/", storage.STORAGE + "/", *(h + "/" for h in storage.LEGACY_HOSTS))
 # the v7 collections are linked one by one (ids msens-v7-<key>, titles as the MST STAC states them), not through the v7
 # parent: the parent also lists `am_0.05`, the USA-clipped AquaMaps downscale that `aquamaps_native` replaces with the
 # global v8 one. Checked against https://file.marinesensitivity.org/stac/v7/collection.json on 2026-10-15.

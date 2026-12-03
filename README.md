@@ -22,9 +22,9 @@ npm run test:faults        # seeded-fault suite (tests/GATES.md)
 
 ## Where data lives
 
-- **Catalog and collections**: `https://storage.oceanmetrics.io/atlas/` = `s3://oceanmetrics.io-public/atlas/`
-  (read path-style at `https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/atlas/` until the
-  storage host answers CORS). Built by the Python pipeline in `pipeline/`. The one place the origin
+- **Catalog and collections**: `https://storage.oceanmetrics.io/atlas/` (Cloudflare R2 behind the storage
+  Worker; the AWS S3 bucket is retired and nothing reads it: `tests/no-s3.test.ts`,
+  `pipeline/tests/test_no_s3.py`). Built by the Python pipeline in `pipeline/`. The one place the origin
   is formed is `src/lib/catalog/base.ts`; override it with `?catalog=<https url>` or `VITE_CATALOG_BASE`. `?collection=<https url of a
 collection.json>` adds one unlisted collection to the picker (a private preview link).
 - **MarineSensitivity collections** are read by reference from `https://file.marinesensitivity.org/stac/`;

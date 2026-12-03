@@ -132,8 +132,11 @@ To republish the 16 published Items (and `collection.json`, which only changes i
 
 ```sh
 stage=$(mktemp -d)
-aws s3 cp s3://oceanmetrics.io-public/atlas/aquamaps_eov/collection.json "$stage/aquamaps_eov/collection.json"
-aws s3 sync s3://oceanmetrics.io-public/atlas/aquamaps_eov/items "$stage/aquamaps_eov/items"
+base=https://storage.oceanmetrics.io/atlas/aquamaps_eov; mkdir -p "$stage/aquamaps_eov/items"
+curl -fsS "$base/collection.json" -o "$stage/aquamaps_eov/collection.json"
+# the Worker's folder listing (one folder per request): the keys of the published Items
+curl -fsS "$base/items/?format=json" | python3 -c 'import json,sys; print("\n".join(o["key"] for o in json.load(sys.stdin)["objects"]))' |
+  while read -r key; do curl -fsS "https://storage.oceanmetrics.io/$key" -o "$stage/aquamaps_eov/items/${key##*/}"; done
 uv run pipeline/build.py sdm-conform "$stage"/aquamaps_eov/items/*.json "$stage/aquamaps_eov/collection.json"
 ATLAS_STAGE="$stage" pipeline/publish.sh --only aquamaps_eov            # dry run: the Items and collection.json (no COG is staged)
 ATLAS_STAGE="$stage" pipeline/publish.sh --only aquamaps_eov --really
@@ -209,7 +212,7 @@ for (m in c("risk", "share")) {
 It writes `score_<metric>_3857.tif` beside each COG and rewrites each Item in place with the `cog_3857` asset (href
 `../score_<metric>_3857.tif`), `proj:code` on both assets and the Item, and per band statistics and histograms, and
 as stac-sdm 1.1.0 asks (`sdm.conform`, above); it refuses an Item that then fails the `cog` profile or the stac-sdm
-schema. The upload chunk's `aws s3 sync` carries the `_3857.tif` files with
+schema. The upload chunk (through `om-publish.sh`) carries the `_3857.tif` files with
 the rest (`image/tiff`, from the extension). The `density` assets (roles `["reference"]`) take the same call with `--key density`: the copy goes under
 `density_3857` (roles `["reference", "visual"]`, so `pickCogAssets` never draws it in place of `cog_3857`), and an empty
 band of a reference asset gets only `valid_percent` 0. Done for the published `density_risk.tif` and `density_share.tif`
@@ -273,8 +276,9 @@ hash skips the other groups by their statistics and the other pages by the colum
 `<out>/<ver>/cog_3857_errors.jsonl` and are retried by the next run (exit 1 while any remain). Publish, additive:
 
 ```sh
-aws s3 sync <out>/<ver>/cog_3857 s3://oceanmetrics.io-public/marine-atlas/<ver>/cog_3857/ --content-type image/tiff
-aws s3 cp <out>/<ver>/tables/cog_3857.parquet s3://oceanmetrics.io-public/marine-atlas/<ver>/tables/cog_3857.parquet
+# platform's scripts/om-publish.sh: a dry run unless --really, never deletes, the store(s) by its own $OM_STORE
+om-publish.sh --really <out>/<ver>/cog_3857 marine-atlas/<ver>/cog_3857
+om-publish.sh --really <out>/<ver>/tables/cog_3857.parquet marine-atlas/<ver>/tables
 ```
 
 ### The shared pool (`cog-3857-batch --pool`)
@@ -294,17 +298,29 @@ uv run pipeline/build.py cog-3857-batch --pool --release v7b --release v7c --reg
 - the shared table `<dir>/shared/tables/cog_3857.parquet`: the union of the pointer release's rows, as they are (their
   `cog_3857_key` stays `marine-atlas/v7/cog_3857/...`: v7's copies are not uploaded again), and the pool's own;
 - each registry's next version, additive: `<dir>/om/<registry>/registry/v2/registry.parquet`, the current
-  `registry.parquet`'s rows and columns as they are plus `cog_3857_url` and `cog_3857_url_005` (path-style, null where
+  `registry.parquet`'s rows and columns as they are plus `cog_3857_url` and `cog_3857_url_005` (on the storage host, like every URL column of the new version; null where
   there is no copy). The collection's `registry` asset names `./registry.parquet` until the collection is repointed
   (next section).
 
 Publish, additive (never `--delete`, never an original):
 
 ```sh
-aws s3 sync <dir>/shared/cog_3857 s3://oceanmetrics.io-public/marine-atlas/cog_3857/ --content-type image/tiff
-aws s3 cp <dir>/shared/tables/cog_3857.parquet s3://oceanmetrics.io-public/marine-atlas/tables/cog_3857.parquet
-aws s3 cp <dir>/om/aquamaps_native/registry/v2/registry.parquet \
-  s3://oceanmetrics.io-public/atlas/aquamaps_native/registry/v2/registry.parquet
+om-publish.sh --really <dir>/shared/cog_3857 marine-atlas/cog_3857
+om-publish.sh --really <dir>/shared/tables/cog_3857.parquet marine-atlas/tables
+om-publish.sh --really <dir>/om/aquamaps_native/registry/v2/registry.parquet atlas/aquamaps_native/registry/v2
+```
+
+A table published before the S3 freeze names the S3 bucket in its URL columns (the registry's `cog_url` and
+`cog_url_005`, a side table's `url`). Every reader moves them onto the storage host at read (`storage.on_storage` here,
+`onStorage()` in the app), so nothing breaks; `build.py storage-rebase <in.parquet> <out.parquet>` writes the repaired
+copy (same rows, columns and layout, no S3 URL) for a republish under a NEW version folder (a versioned `.parquet` is
+immutable on the storage host: `om-publish.sh` refuses to overwrite it with different bytes):
+
+```sh
+curl -fsS https://storage.oceanmetrics.io/atlas/aquamaps_native/registry/v2/registry.parquet -o /tmp/registry_v2.parquet
+uv run pipeline/build.py storage-rebase /tmp/registry_v2.parquet <dir>/registry/v3/registry.parquet
+om-publish.sh --really <dir>/registry/v3/registry.parquet atlas/aquamaps_native/registry/v3
+uv run pipeline/build.py aquamaps-registry <dir>/registry/v3/registry.parquet --version v3 && pipeline/publish.sh --only aquamaps_native --really
 ```
 
 ### The collection points at registry v2 (`aquamaps-registry`, `publish.sh --only aquamaps_native`)

@@ -32,12 +32,12 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from . import docs, sdm, stac, thumbs
+from . import docs, sdm, stac, storage, thumbs
 
 COLLECTION_ID = "aquamaps_native"
 TITLE         = "AquaMaps habitat suitability (native 0.5° and global 0.05°)"
-V8_TABLES     = "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/marine-atlas/v8/tables"
-V7_TABLES     = "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/marine-atlas/v7/tables"
+V8_TABLES     = storage.store("marine-atlas/v8/tables")   # read on the storage host (storage.py), like every bucket URL
+V7_TABLES     = storage.store("marine-atlas/v7/tables")
 TABLE_NAMES   = ["model", "taxon_model", "taxon", "native_asset"]   # v8, in the order they are read
 V8_COLLECTION = "https://file.marinesensitivity.org/stac/v8/am/collection.json"
 V8_COLLECTION_TITLE = "MarineSensitivity v8 AquaMaps, 0.05 degree global downscale"
@@ -172,7 +172,9 @@ def build_registry(tables: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame, dict]
   """one row per am model that has BOTH a native 0.5 degree COG and a global 0.05 degree COG, sorted by scientific
   name. A model with only one of the two is excluded and counted (stats['native_only'], stats['only_005'],
   listed in stats['one_rep_sp_keys']); a model with neither is counted in stats['no_cog']. A model without a taxon
-  match keeps the name from the model table and null ids (stats['n_unmatched'])."""
+  match keeps the name from the model table and null ids (stats['n_unmatched']). `cog_url` and `cog_url_005` are the
+  release table's `asset_url` on the storage host (`storage.on_storage`: a row that still names the S3 bucket is
+  moved, so a registry written here never names it)."""
   model = tables["model"].drop_duplicates("mdl_key")
   na = tables["native_asset"]
   cols = ["mdl_key", "asset_url", "rescale_min", "rescale_max", "colormap", "xmin", "ymin", "xmax", "ymax"]
@@ -206,9 +208,9 @@ def build_registry(tables: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame, dict]
     "common_name":     _none_if_na(common).to_numpy(),
     "sp_cat":          _none_if_na(d["sp_cat"].where(d["tx_name"].notna())).to_numpy(),
     "redlist_code":    _none_if_na(d["iucn_code"].where(d["tx_name"].notna())).to_numpy(),
-    "cog_url":         d["n_asset_url"].astype(str).to_numpy(),
+    "cog_url":         d["n_asset_url"].astype(str).map(storage.on_storage).to_numpy(),
     "bbox_native":     nbox,
-    "cog_url_005":     d["d_asset_url"].astype(str).to_numpy(),
+    "cog_url_005":     d["d_asset_url"].astype(str).map(storage.on_storage).to_numpy(),
     "bbox_005":        dbox,
     "rescale_min":     pd.array(d["n_rescale_min"].to_numpy(), dtype="Int32"),
     "rescale_max":     pd.array(d["n_rescale_max"].to_numpy(), dtype="Int32"),
@@ -474,7 +476,7 @@ def check_collection(coll_dir: Path, coll: dict) -> list[str]:
 
 # ---- registry version 2: the collection points at it, additively ----
 
-COLLECTION_URL = "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/atlas/aquamaps_native/collection.json"
+COLLECTION_URL = storage.store("atlas/aquamaps_native/collection.json")
 COPY_COLUMNS   = ["cog_3857_url", "cog_3857_url_005"]
 
 
@@ -530,10 +532,11 @@ def registry_version_collection(live: dict, registry: Path, version: str = "v2",
 # ---- thumbnail ----
 
 def read_cog_panel(url: str):
-  """(masked array, (west, south, east, north)) of a native COG read over HTTP; nodata 0 is masked."""
+  """(masked array, (west, south, east, north)) of a native COG read over HTTP, on the storage host whatever host the
+  registry row names (`storage.on_storage`); nodata 0 is masked."""
   import rasterio
   with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="3"):
-    with rasterio.open(url) as src:
+    with rasterio.open(storage.on_storage(url)) as src:
       return src.read(1, masked=True), tuple(src.bounds)
 
 

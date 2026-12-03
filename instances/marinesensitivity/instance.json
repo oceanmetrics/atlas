@@ -23,7 +23,7 @@
     "credits": "Prepared by Ben Best of Ocean Metrics LLC and Timothy White of MMA."
   },
   "catalog": {
-    "base": "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/marine-atlas/",
+    "base": "https://storage.oceanmetrics.io/marine-atlas/",
     "groups": [
       { "id": "oceanmetrics", "label": "MarineSensitivity" },
       { "id": "mst-v7", "label": "MarineSensitivity v7" },
@@ -45,7 +45,7 @@
   },
   "titiler": { "host": "https://titiler-v8.marinesensitivity.org" },
   "release": {
-    "registry": "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/marine-atlas/",
+    "registry": "https://storage.oceanmetrics.io/marine-atlas/",
     "preview": "https://preview.marinesensitivity.org",
     "access": "gate",
     "docs": "https://marinesensitivity.org/docs/"

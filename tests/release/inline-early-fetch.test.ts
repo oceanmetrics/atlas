@@ -453,8 +453,9 @@ describe("%release.registry% is filled through the storage rule", () => {
     expect(dataBaseOf({}, STORAGE_REGISTRY)).toBe(STORAGE_REGISTRY);
   });
 
-  it("VITE_OM_STORAGE=s3 (the rollback) writes path-style S3", () => {
-    expect(dataBaseOf({ VITE_OM_STORAGE: "s3" }, STORAGE_REGISTRY)).toBe(S3_REGISTRY);
+  it("REGRESSION (the S3 freeze): VITE_OM_STORAGE=s3 is not followed, the storage host is written", () => {
+    expect(dataBaseOf({ VITE_OM_STORAGE: "s3" }, STORAGE_REGISTRY)).toBe(STORAGE_REGISTRY);
+    expect(dataBaseOf({ VITE_OM_STORAGE: "s3-virtual" }, S3_REGISTRY)).toBe(STORAGE_REGISTRY);
   });
 
   it("REGRESSION: a registry on another host is written as it is, on either storage setting", () => {

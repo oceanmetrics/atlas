@@ -6,7 +6,7 @@
 // `composite`/`score`/`pct_covered`/`coverage` on each row, and NONE of those exist in a real
 // release's `boot.json` -- every Program-Area row was reading undefined fields and falling back to
 // "not analysed yet" forever, even though the composite is right there, published. The real shape
-// (verified live, `s3://.../marine-atlas/v7/app/boot.json`, `zones.programarea[0]`):
+// (verified live, `marine-atlas/v7/app/boot.json` on the bucket, `zones.programarea[0]`):
 //   { key: "ALA", n_cells: 45790, area_km2: 875225.03, n_taxa: 2503,
 //     metrics: { ..., score_extriskspcat_primprod_ecoregionrescaled_equalweights: 28.28, ... },
 //     coverage: null }
