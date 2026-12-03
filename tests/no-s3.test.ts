@@ -33,7 +33,8 @@ function findS3(files: string[], read: (f: string) => string, allow = ALLOW): st
     read(f)
       .split("\n")
       .forEach((line, i) => {
-        if (S3_RE.test(line) && !allow[f]?.[0].test(line)) hits.push(`${f}:${i + 1}: ${line.trim().slice(0, 120)}`);
+        if (S3_RE.test(line) && !allow[f]?.[0].test(line))
+          hits.push(`${f}:${i + 1}: ${line.trim().slice(0, 120)}`);
       });
   }
   return hits;
@@ -43,14 +44,30 @@ describe("no executed code names the S3 host or the bucket", () => {
   const s3 = `https://s3.us-east-1.${AWS}.com/${BUCKET}`;
 
   it("the pattern: every form of the bucket address, s3:// and the aws cli; not the storage host", () => {
-    for (const s of [`${s3}/atlas/`, `https://${BUCKET}.s3.${AWS}.com/a`, "s3" + "://b/k", "aws s3 ls", BUCKET])
+    for (const s of [
+      `${s3}/atlas/`,
+      `https://${BUCKET}.s3.${AWS}.com/a`,
+      "s3" + "://b/k",
+      "aws s3 ls",
+      BUCKET,
+    ])
       expect(S3_RE.test(s), s).toBe(true);
-    for (const s of ["https://storage.oceanmetrics.io/atlas/catalog.json", "oceanmetrics-io-public-enam", "css3"])
+    for (const s of [
+      "https://storage.oceanmetrics.io/atlas/catalog.json",
+      "oceanmetrics-io-public-enam",
+      "css3",
+    ])
       expect(S3_RE.test(s), s).toBe(false);
   });
 
   it("the scan finds a reader in a scanned folder and skips tests, e2e and docs", () => {
-    const files = ["src/lib/x.ts", "instances/a/instance.json", "tests/x.test.ts", "e2e/hermetic.ts", "README.md"];
+    const files = [
+      "src/lib/x.ts",
+      "instances/a/instance.json",
+      "tests/x.test.ts",
+      "e2e/hermetic.ts",
+      "README.md",
+    ];
     expect(findS3(files, () => `const a = 1;\nfetch("${s3}/atlas/catalog.json");`)).toEqual([
       `src/lib/x.ts:2: fetch("${s3}/atlas/catalog.json");`,
       `instances/a/instance.json:2: fetch("${s3}/atlas/catalog.json");`,
@@ -59,7 +76,9 @@ describe("no executed code names the S3 host or the bucket", () => {
   });
 
   it("the tracked files of the app, its scripts, instances, public files and workflows", () => {
-    const files = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" }).split("\0").filter(Boolean);
+    const files = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" })
+      .split("\0")
+      .filter(Boolean);
     expect(files.filter((f) => SCANNED.test(f)).length).toBeGreaterThan(200);
     expect(findS3(files, (f) => readFileSync(join(ROOT, f), "utf8"))).toEqual([]);
     for (const [, why] of Object.values(ALLOW)) expect(why.length).toBeGreaterThan(20);

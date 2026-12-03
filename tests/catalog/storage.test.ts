@@ -45,7 +45,9 @@ describe("onStorage: a url on a storage host moves onto the build's storage host
       expect(onStorage(`${S3_VIRTUAL}/${KEY}`)).toBe(`${STORAGE_HOST}/${KEY}`);
       // the page attribute wins over the build setting, and is held to the same rule
       expect(readHost("s3", "preview")).toBe(STORAGE_HOST);
-      expect(readHost(undefined, "nope", "preview")).toBe("https://om-gazetteer.ben-f07.workers.dev");
+      expect(readHost(undefined, "nope", "preview")).toBe(
+        "https://om-gazetteer.ben-f07.workers.dev",
+      );
       expect(readHost()).toBe(STORAGE_HOST);
     }
   });
