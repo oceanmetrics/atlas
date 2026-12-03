@@ -5,6 +5,8 @@ from __future__ import annotations
 import datetime
 import hashlib
 import json
+import os
+import re
 from pathlib import Path
 
 from . import biotrack as bt
@@ -1147,30 +1149,57 @@ EOV_TITLE = "AquaMaps EOV share"
 # the catalog as it is published, on the public storage host: the copy other writers add their links to
 PUBLISHED_CATALOG = "https://storage.oceanmetrics.io/atlas/catalog.json"
 
-# collections under atlas/ that another writer owns and links from the root catalog itself. `community_reviewed` is
-# the hosted publish Worker's (platform: workers/publish): at each approval it appends
-#   {"rel": "child", "href": "./community_reviewed/collection.json", "type": "application/json",
-#    "title": "Community models (reviewed)"}
-FOREIGN_SLUGS = ("community_reviewed",)
+# ---- the community catalog (optional, off by default) ----
+# community models are published by the hosted publish Worker (platform: workers/publish) into a store of its own,
+# behind its own public address, with its own root catalog.json: nothing of it lives under atlas/, and the Worker
+# does not write to the Atlas root. The Atlas root links that catalog with ONE `child` link, written by this
+# pipeline, and only when the address is configured: the environment variable ATLAS_COMMUNITY_CATALOG, the https
+# address of the community catalog.json. Unset or empty (the default): no link is written. No address is built in.
+COMMUNITY_ENV = "ATLAS_COMMUNITY_CATALOG"
+COMMUNITY_TITLE = "Community models"
+# the link field that marks the community link as this pipeline's own, so that a rebuild replaces it (the address
+# changed) or drops it (the setting unset) and never carries the old one over as another writer's
+COMMUNITY_MARK = "atlas:community"
+_HTTPS_RE = re.compile(r"^https://[A-Za-z0-9.-]+(:\d+)?/\S+$")
+
+
+def community_catalog(env=None) -> str | None:
+  """the address of the community catalog, from the setting `ATLAS_COMMUNITY_CATALOG` (`env`: a mapping, default the
+  process environment), or None when it is unset or empty. Raises ValueError on a value that is not the https
+  address of a JSON file: a mistyped setting stops the build, it does not write a broken link."""
+  v = (os.environ if env is None else env).get(COMMUNITY_ENV, "").strip()
+  if not v:
+    return None
+  if not _HTTPS_RE.match(v) or not v.endswith(".json"):
+    raise ValueError(f"{COMMUNITY_ENV}={v!r}: not the https address of a catalog.json")
+  return v
+
+
+def community_link(href: str) -> dict:
+  """the one `child` link from the Atlas root to the community catalog at `href`."""
+  return {"rel": "child", "href": href, "type": JSON_T, "title": COMMUNITY_TITLE, COMMUNITY_MARK: True}
 
 
 def is_foreign_child(link: dict) -> bool:
-  """a `child` link of the published root catalog that this pipeline does not own, and so must not drop: the
-  collection of a foreign slug (relative, or absolute wherever it is served), or an absolute href outside the stores
-  this pipeline links (`MANAGED_BASES`). Every other child is the pipeline's: `root_catalog` writes it or it is stale."""
+  """a `child` link of the published root catalog that this pipeline did not write, and so must not drop: an absolute
+  href outside the stores this pipeline links (`MANAGED_BASES`) that is not its own community link (`COMMUNITY_MARK`).
+  Every other child is the pipeline's: `root_catalog` writes it or it is stale."""
   h = link.get("href")
-  if link.get("rel") != "child" or not isinstance(h, str):
+  if link.get("rel") != "child" or not isinstance(h, str) or link.get(COMMUNITY_MARK):
     return False
-  if h.endswith("/collection.json") and h.split("/")[-2] in FOREIGN_SLUGS:
-    return True
   return h.startswith(("http://", "https://")) and not h.startswith(MANAGED_BASES)
 
 
-def root_catalog(external_children: list[dict], published: dict | None = None) -> dict:
-  """OceanMetrics Atlas root; the restricted species collection is deliberately absent. `published` is the catalog
-  as it is published now: its child links of other writers (`is_foreign_child`) are carried over as they are, after
-  the pipeline's own, once each."""
+def root_catalog(external_children: list[dict], published: dict | None = None, community: str | None = None) -> dict:
+  """OceanMetrics Atlas root; the restricted species collection is deliberately absent. `community` is the address
+  of the community catalog (`community_catalog()`; None: not linked): one child link, after the pipeline's other
+  children. `published` is the catalog as it is published now: its child links of other writers (`is_foreign_child`)
+  are carried over as they are, after the pipeline's own, once each."""
   cat = _root_catalog(external_children)
+  if community:
+    if any(l["rel"] == "child" and l["href"] == community for l in cat["links"]):
+      raise ValueError(f"{COMMUNITY_ENV}={community!r}: already a child of the Atlas root")
+    cat["links"].append(community_link(community))
   seen = {l["href"] for l in cat["links"] if l["rel"] == "child"}
   for l in (published or {}).get("links") or []:
     if isinstance(l, dict) and is_foreign_child(l) and l["href"] not in seen:

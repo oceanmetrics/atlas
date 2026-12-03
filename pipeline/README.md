@@ -24,6 +24,35 @@ this repo): both stores, R2 then S3, never a delete; dry run is `--dry-run`, a r
 storage Worker caches it for a year): re-publishing `atlas/aquamaps_native/registry/v<N>/` with other bytes exits 3 by design (a dry run too);
 publish a new `registry/v<N+1>/` and repoint `collection.json` with `--only aquamaps_native`.
 
+## The root catalog and the community catalog (`ATLAS_COMMUNITY_CATALOG`)
+
+`build.py build --collection catalog` writes the Atlas root, `catalog.json`: the pipeline's own children first (the
+app opens on the first one), then the child links another writer added to the published catalog, which a rebuild
+never drops (`stac.is_foreign_child`: an absolute href outside the stores the pipeline links; the published catalog
+is read first, and offline the build says so and keeps the links of the catalog already staged). Under `atlas/` every
+child is the pipeline's: one it does not write is stale and is removed.
+
+Community models are not under `atlas/`. The publish Worker (`oceanmetrics/platform` `workers/publish`) writes them to
+a store of its own, behind its own public address, with its own root `catalog.json`, and does not write to the Atlas
+root. The Atlas root links that catalog with one `child` link, which this pipeline writes itself, only when the
+setting holds the address:
+
+| setting                   | value                                             | default                   |
+| ------------------------- | ------------------------------------------------- | ------------------------- |
+| `ATLAS_COMMUNITY_CATALOG` | the https address of the community `catalog.json` | unset: no link is written |
+
+```sh
+ATLAS_COMMUNITY_CATALOG=https://<the community host>/catalog.json uv run pipeline/build.py build --collection catalog
+pipeline/publish.sh --only catalog            # dry run; --really to publish
+```
+
+It is an environment variable of the shell that runs the build; no address is built into the pipeline (the production
+one is not confirmed), and a value that is not an https address of a `.json` file stops the build. The link is
+`{"rel": "child", "href": <address>, "type": "application/json", "title": "Community models", "atlas:community": true}`,
+after the pipeline's other children. `atlas:community` marks it as the pipeline's own: a rebuild with another address
+replaces it, and a rebuild with the setting unset removes it, so set the variable at every build of the root once the
+link is published. The build log says which happened (`community catalog: linked ...` or `not linked`).
+
 ## stac-sdm 1.1.0 (`atlas_pipeline/sdm.py`)
 
 Every Item and Collection the pipeline writes names the stac-sdm 1.1.0 identifier,
@@ -95,9 +124,9 @@ one cell of that cube, `atlas:dims`). `sdm.conform` repairs a document in place 
 `cog-assets` now does this to every Item it rewrites and refuses one that then fails the stac-sdm schema, so the next
 run of `aquamaps_eov.qmd` writes valid Items. `sdm-conform` does only this, to Items and Collections, with no COG at
 hand: all or nothing, every document must validate afterwards (`--offline`: the bundled schemas only) or none is
-written. `R/eov_share.R` itself is not changed by this: until it is (its lines that write `sdm:env_datetime`, the
-1.0.0 identifier and the datacube declaration of an Item), an upload of its Items that skips `cog-assets` brings the
-defects back.
+written. The writer itself is fixed on the branch `feat/stac-sdm-1.1` of `oceanmetrics/workflows` (`stac_item_eov`
+and `stac_collection_eov` write what `sdm.conform` makes of the old output, tested with `stacsdm4r`): until that
+branch is merged, an upload of the Items of `main` that skips `cog-assets` brings the defects back.
 
 To republish the 16 published Items (and `collection.json`, which only changes identifier) without the workflow:
 

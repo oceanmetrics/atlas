@@ -288,18 +288,23 @@ def read_published_catalog(src: str = stac.PUBLISHED_CATALOG, reader=None) -> tu
 
 def build_catalog(out: Path = STAGING, fetch_titles: bool = True, published: str | dict | None = stac.PUBLISHED_CATALOG,
                   say=log) -> Path:
-  """write the root catalog. The publish Worker links the reviewed community collection from the published catalog,
-  so that catalog is read first (`published`: a URL or path, a catalog, or None not to) and the child links this
-  pipeline does not own are kept (`stac.root_catalog`). Offline it says so and keeps those of the catalog already
-  staged at `out`, if there is one: a catalog built offline may lack a link the published one has."""
+  """write the root catalog. A rebuild never drops a child link another writer added to the published catalog: that
+  catalog is read first (`published`: a URL or path, a catalog, or None not to) and the child links this pipeline
+  did not write are kept (`stac.root_catalog`). Offline it says so and keeps those of the catalog already staged at
+  `out`, if there is one: a catalog built offline may lack a link the published one has. The community catalog
+  (the publish Worker's, in a store of its own) is linked by this pipeline itself, with one child link, only when
+  the setting `ATLAS_COMMUNITY_CATALOG` holds its address (`stac.community_catalog`); unset, no link is written."""
   children = fetch_external_titles(stac.EXTERNAL_CHILDREN) if fetch_titles else stac.EXTERNAL_CHILDREN
+  community = stac.community_catalog()
   path = out / "catalog.json"
   if isinstance(published, str):
     published, note = read_published_catalog(published)
     if published is None and note.startswith("OFFLINE") and path.exists():
       published = load_json(path)
     say(note)
-  cat = stac.root_catalog(children, published)
+  cat = stac.root_catalog(children, published, community)
+  say(f"community catalog: linked {community} ({stac.COMMUNITY_ENV})" if community
+      else f"community catalog: not linked ({stac.COMMUNITY_ENV} is unset)")
   kept = [l["href"] for l in cat["links"] if stac.is_foreign_child(l)]
   say(f"kept {len(kept)} child link(s) of other writers: {', '.join(kept)}" if kept
       else "no child link of another writer to keep")

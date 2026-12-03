@@ -70,7 +70,14 @@
   asks (`sdm.conform`: the 1.1.0 identifier, `sdm:env_datetime` as `[start, end]`, no datacube declaration on
   a document without dimensions) and refuses one that fails the stac-sdm schema;
   `build.py sdm-conform <json>...` does the same to Items and Collections without a COG, for the republish (`pipeline/README.md`).
-  The published Items change only once that republish is run; `R/eov_share.R` is not changed.
+  The published Items change only once that republish is run. The writer itself is fixed on the branch
+  `feat/stac-sdm-1.1` of `oceanmetrics/workflows`.
+- Pipeline: the root catalog links the community catalog itself, with one `child` link, when the setting
+  `ATLAS_COMMUNITY_CATALOG` (an environment variable: the https address of the community `catalog.json`) is set; unset,
+  the default, no link is written, and no address is built in. The publish Worker now has a store and a root catalog of
+  its own, so the pipeline no longer expects it to append `./community_reviewed/collection.json` to the Atlas root
+  (`stac.FOREIGN_SLUGS` is gone: under `atlas/` a child the pipeline does not write is stale). A rebuild still never
+  drops a child link another writer added (an absolute href outside the pipeline's stores).
 
 ## 0.6.2 (2026-11-12)
 

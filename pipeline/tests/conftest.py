@@ -5,6 +5,13 @@ import pytest
 import shapely
 
 
+@pytest.fixture(autouse=True)
+def no_community_catalog(monkeypatch):
+  """the setting that links the community catalog from the root is unset in every test (its default), whatever
+  the shell that runs the suite holds; a test that wants it sets it."""
+  monkeypatch.delenv("ATLAS_COMMUNITY_CATALOG", raising=False)
+
+
 def hexagon(cx: float, cy: float, r: float = 0.05):
   """flat-ish hexagon polygon with circumradius r degrees."""
   import math

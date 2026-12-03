@@ -36,6 +36,7 @@ pipeline/publish.sh --only swfsc_cce_becker2020b [--really]       # that collect
 uv run pipeline/build.py aquamaps-registry <registry/v2/registry.parquet>   # stage aquamaps_native/collection.json at that registry version
 pipeline/publish.sh --only aquamaps_native [--really]              # that collection.json alone (additive: no registry rewrite, no --delete)
 uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only catalog [--really]   # the root catalog.json alone (additive, no-cache)
+ATLAS_COMMUNITY_CATALOG=https://<host>/catalog.json uv run pipeline/build.py build --collection catalog   # the root with ONE child link to the community catalog (the publish Worker's own store); unset = no link (pipeline/README.md)
 uv run pipeline/build.py check --validate                          # the staged tree: the offline checks, then stac-sdm, STAC core and extensions (stacsdm4py)
 uv run pipeline/build.py sdm-conform <item.json>... [collection.json]   # Items written elsewhere (workflows R/eov_share.R) as stac-sdm 1.1.0 asks, in place
 ```

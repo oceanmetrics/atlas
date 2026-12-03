@@ -166,15 +166,20 @@ def test_sdm_value_columns_goes_by_each_items_own_identifier():
   assert out["old"]["assets"] == asset() and out["none"]["assets"] == asset()
 
 
-# ---- child links of other writers (the publish Worker's reviewed community collection) ----
+# ---- child links of other writers, and the community catalog ----
 
-# exactly what the Worker writes (platform workers/publish: review.ts, ensureCatalogChild)
+# a link another writer added to the published root: an absolute href outside the stores the pipeline links
+OTHER = {"rel": "child", "href": "https://example.org/sdm/cod/collection.json", "type": "application/json",
+         "title": "Another writer's"}
+# what the publish Worker used to append to the Atlas root (platform workers/publish before its own store)
 REVIEWED = {"rel": "child", "href": "./community_reviewed/collection.json", "type": "application/json",
             "title": "Community models (reviewed)"}
+# an address for the tests only: the production one is a setting, never a default
+COMMUNITY = "https://community.example.org/catalog.json"
 
 
-def published_with(*links):
-  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN)
+def published_with(*links, community=None):
+  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN, community=community)
   cat["links"] += [dict(l) for l in links]
   return cat
 
@@ -183,27 +188,22 @@ def children(cat):
   return [l["href"] for l in cat["links"] if l["rel"] == "child"]
 
 
-def test_the_reviewed_community_link_of_the_published_catalog_is_kept_as_written_and_last():
+def test_a_link_another_writer_added_to_the_published_catalog_is_kept_as_written_and_last():
   own = stac.root_catalog(stac.EXTERNAL_CHILDREN)
-  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN, published_with(REVIEWED))
-  assert cat["links"][-1] == REVIEWED and cat["links"][:-1] == own["links"]
+  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN, published_with(OTHER))
+  assert cat["links"][-1] == OTHER and cat["links"][:-1] == own["links"]
   assert children(cat)[0] == "./aquamaps_eov/collection.json"   # the app still opens on the first child
   assert stac.root_catalog(stac.EXTERNAL_CHILDREN, None) == own == stac.root_catalog(stac.EXTERNAL_CHILDREN, {})
-
-
-def test_an_absolute_form_of_a_foreign_link_is_kept_too():
-  # the community content in a bucket of its own, the same slug on the public host, and another node altogether
-  moved = {**REVIEWED, "href": "https://community.example.org/atlas/community_reviewed/collection.json"}
-  same_host = {**REVIEWED, "href": "https://storage.oceanmetrics.io/atlas/community_reviewed/collection.json"}
-  other = {"rel": "child", "href": "https://example.org/sdm/cod/collection.json", "title": "Another writer's"}
-  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN, published_with(moved, same_host, other))
-  assert cat["links"][-3:] == [moved, same_host, other]
+  # any absolute href outside the pipeline's stores, a catalog as well as a collection
+  catalog = {"rel": "child", "href": "https://example.net/stac/catalog.json"}
+  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN, published_with(OTHER, catalog))
+  assert cat["links"][-2:] == [OTHER, catalog]
 
 
 def test_a_kept_link_is_not_duplicated():
   # twice in the published catalog, and a rebuild from a catalog that already carries it
-  once = stac.root_catalog(stac.EXTERNAL_CHILDREN, published_with(REVIEWED, REVIEWED))
-  assert children(once).count(REVIEWED["href"]) == 1
+  once = stac.root_catalog(stac.EXTERNAL_CHILDREN, published_with(OTHER, OTHER))
+  assert children(once).count(OTHER["href"]) == 1
   again = stac.root_catalog(stac.EXTERNAL_CHILDREN, once)
   assert again["links"] == once["links"]
   # the pipeline's own children are not taken from the published catalog a second time
@@ -217,32 +217,127 @@ def test_a_stale_link_of_the_pipeline_is_still_removed():
     {"rel": "child", "href": "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/obis-h3/v1/collection.json"},
     {"rel": "child", "href": "https://storage.oceanmetrics.io/atlas/aquamaps_old/collection.json"},
     {"rel": "child", "href": "./biotrack_species/collection.json", "title": "restricted: never linked"},
-    {"rel": "item", "href": "./community_reviewed/collection.json"},   # not a child link
-    {"rel": "child"},                                                  # no href
+    {"rel": "item", "href": OTHER["href"]},   # not a child link
+    {"rel": "child"},                         # no href
   ]
-  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN, published_with(*stale, REVIEWED))
-  assert children(cat) == children(stac.root_catalog(stac.EXTERNAL_CHILDREN)) + [REVIEWED["href"]]
-  assert not any(stac.is_foreign_child(l) for l in stale) and stac.is_foreign_child(REVIEWED)
+  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN, published_with(*stale, OTHER))
+  assert children(cat) == children(stac.root_catalog(stac.EXTERNAL_CHILDREN)) + [OTHER["href"]]
+  assert not any(stac.is_foreign_child(l) for l in stale) and stac.is_foreign_child(OTHER)
   # a title or other field the published catalog gives one of the pipeline's own links does not come back either
   published = published_with()
   published["links"][4]["title"] = "an old title"
   assert stac.root_catalog(stac.EXTERNAL_CHILDREN, published)["links"] == stac.root_catalog(stac.EXTERNAL_CHILDREN)["links"]
 
 
+def test_regression_no_community_collection_is_expected_under_the_atlas_prefix():
+  """the publish Worker has a store and a root catalog of its own: it no longer appends
+  ./community_reviewed/collection.json to the Atlas root, and the pipeline keeps no slug of it."""
+  assert not hasattr(stac, "FOREIGN_SLUGS")
+  absolute = {**REVIEWED, "href": "https://storage.oceanmetrics.io/atlas/community_reviewed/collection.json"}
+  assert not stac.is_foreign_child(REVIEWED) and not stac.is_foreign_child(absolute)
+  # under atlas/ every child is the pipeline's: one it does not write is stale, whatever its folder is called
+  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN, published_with(REVIEWED, absolute))
+  assert children(cat) == children(stac.root_catalog(stac.EXTERNAL_CHILDREN))
+
+
+def test_the_community_catalog_is_not_linked_unless_its_address_is_set(monkeypatch):
+  assert stac.COMMUNITY_ENV == "ATLAS_COMMUNITY_CATALOG"
+  assert stac.community_catalog() is None                       # unset (conftest): the default
+  assert stac.community_catalog({}) is None and stac.community_catalog({stac.COMMUNITY_ENV: "  "}) is None
+  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN)
+  assert not any(stac.COMMUNITY_MARK in l for l in cat["links"])
+  assert all(h.startswith("./") or h.startswith(stac.MANAGED_BASES) for h in children(cat))
+  monkeypatch.setenv(stac.COMMUNITY_ENV, COMMUNITY)
+  assert stac.community_catalog() == COMMUNITY
+
+
+def test_no_community_address_is_built_into_the_pipeline():
+  """the production address is not confirmed: it is a setting, and no source file may carry one as a default."""
+  import re
+  from pathlib import Path
+  src = Path(stac.__file__).parent
+  for p in [*src.glob("*.py"), src.parent / "build.py", src.parent / "publish.sh"]:
+    text = p.read_text()
+    assert "sdm.oceanmetrics.io" not in text, p.name
+    assert not re.search(r"ATLAS_COMMUNITY_CATALOG[\"']?\s*,\s*[\"']http", text), p.name
+
+
+def test_the_community_catalog_is_one_child_link_after_the_pipelines_other_children():
+  own = stac.root_catalog(stac.EXTERNAL_CHILDREN)
+  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN, community=COMMUNITY)
+  link = {"rel": "child", "href": COMMUNITY, "type": "application/json", "title": "Community models",
+          "atlas:community": True}
+  assert cat["links"] == own["links"] + [link] == own["links"] + [stac.community_link(COMMUNITY)]
+  assert children(cat)[0] == "./aquamaps_eov/collection.json"   # the app still opens on the first child
+  # another writer's links follow it, and a rebuild over the catalog it published writes it once
+  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN, published_with(OTHER, community=COMMUNITY), COMMUNITY)
+  assert cat["links"] == own["links"] + [link, OTHER]
+  assert stac.root_catalog(stac.EXTERNAL_CHILDREN, cat, COMMUNITY)["links"] == cat["links"]
+  # an address that is already a child is refused, not written twice
+  with pytest.raises(ValueError, match="already a child"):
+    stac.root_catalog(stac.EXTERNAL_CHILDREN, community=stac.OBIS_H3_COLLECTION)
+
+
+def test_a_changed_or_unset_community_address_leaves_no_old_link_behind():
+  published = published_with(OTHER, community=COMMUNITY)
+  assert not stac.is_foreign_child(stac.community_link(COMMUNITY))   # the pipeline's own, although outside its stores
+  moved = "https://models.example.org/community/catalog.json"
+  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN, published, moved)
+  assert [l["href"] for l in cat["links"] if l.get(stac.COMMUNITY_MARK)] == [moved] and COMMUNITY not in children(cat)
+  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN, published)   # the setting unset again
+  assert children(cat) == children(stac.root_catalog(stac.EXTERNAL_CHILDREN)) + [OTHER["href"]]
+
+
+@pytest.mark.parametrize("value", [
+  "http://community.example.org/catalog.json",    # not https
+  "community.example.org/catalog.json",           # no scheme
+  "https://community.example.org",                # no file
+  "https://community.example.org/",               # a folder
+  "https://community.example.org/cat alog.json",  # a space
+  "./community/catalog.json",                     # relative: nothing of it is under atlas/
+])
+def test_a_mistyped_community_address_stops_the_build(value, tmp_path, monkeypatch):
+  with pytest.raises(ValueError, match="ATLAS_COMMUNITY_CATALOG"):
+    stac.community_catalog({stac.COMMUNITY_ENV: value})
+  monkeypatch.setenv(stac.COMMUNITY_ENV, value)
+  with pytest.raises(ValueError, match="not the https address of a catalog.json"):
+    cli.build_catalog(tmp_path / "out", fetch_titles=False, published=None, say=lambda m: None)
+  assert not (tmp_path / "out" / "catalog.json").exists()
+
+
+def test_build_catalog_links_the_community_catalog_from_the_setting_and_says_so(tmp_path, monkeypatch):
+  said = []
+  path = cli.build_catalog(tmp_path / "out", fetch_titles=False, published=None, say=said.append)
+  assert not any(stac.COMMUNITY_MARK in l for l in json.loads(path.read_text())["links"])
+  assert said == ["community catalog: not linked (ATLAS_COMMUNITY_CATALOG is unset)",
+                  "no child link of another writer to keep"]
+  monkeypatch.setenv(stac.COMMUNITY_ENV, COMMUNITY)
+  said.clear()
+  path = cli.build_catalog(tmp_path / "out", fetch_titles=False, published=None, say=said.append)
+  cat = json.loads(path.read_text())
+  assert cat["links"][-1] == stac.community_link(COMMUNITY)
+  assert said == [f"community catalog: linked {COMMUNITY} (ATLAS_COMMUNITY_CATALOG)",
+                  "no child link of another writer to keep"]
+  assert cli.check_staging(tmp_path / "out") == []
+  assert cli.stac_problems(cat, network=False, unchecked=False) == []   # STAC core: a link may carry the mark
+
+
 def test_build_catalog_reads_the_published_catalog_and_says_what_it_kept(tmp_path):
   src = tmp_path / "published.json"
-  src.write_text(json.dumps(published_with(REVIEWED)))
+  src.write_text(json.dumps(published_with(OTHER)))
   said = []
   path = cli.build_catalog(tmp_path / "out", fetch_titles=False, published=str(src), say=said.append)
-  assert json.loads(path.read_text())["links"][-1] == REVIEWED
+  assert json.loads(path.read_text())["links"][-1] == OTHER
   assert said == [f"read the published catalog {src}",
-                  "kept 1 child link(s) of other writers: ./community_reviewed/collection.json"]
+                  "community catalog: not linked (ATLAS_COMMUNITY_CATALOG is unset)",
+                  f"kept 1 child link(s) of other writers: {OTHER['href']}"]
   assert cli.check_staging(tmp_path / "out") == []
   # nothing published yet (a 404 reads as None): built without, and said
   said.clear()
   path = cli.build_catalog(tmp_path / "new", fetch_titles=False, published=str(tmp_path / "none.json"), say=said.append)
-  assert REVIEWED["href"] not in children(json.loads(path.read_text()))
+  assert OTHER["href"] not in children(json.loads(path.read_text()))
   assert said == [f"no catalog is published at {tmp_path / 'none.json'}: no link to carry over",
+                  "community catalog: not linked (ATLAS_COMMUNITY_CATALOG is unset)",
                   "no child link of another writer to keep"]
 
 
@@ -256,13 +351,14 @@ def test_build_catalog_works_offline_says_so_and_keeps_the_links_of_the_staged_c
   assert children(json.loads(path.read_text())) == children(stac.root_catalog(stac.EXTERNAL_CHILDREN))
   assert said[0].startswith(f"OFFLINE: the published catalog {stac.PUBLISHED_CATALOG} could not be read "
                             "(ConnectionError: no route to host)")
-  assert said[1] == "no child link of another writer to keep"
+  assert said[1:] == ["community catalog: not linked (ATLAS_COMMUNITY_CATALOG is unset)",
+                      "no child link of another writer to keep"]
   # a catalog staged by an earlier, online build has the link: it is kept
-  stac.write_json(path, published_with(REVIEWED))
+  stac.write_json(path, published_with(OTHER))
   said.clear()
   path = cli.build_catalog(tmp_path / "out", fetch_titles=False, say=said.append)
-  assert json.loads(path.read_text())["links"][-1] == REVIEWED
-  assert said[0].startswith("OFFLINE") and said[1].startswith("kept 1 child link(s) of other writers")
+  assert json.loads(path.read_text())["links"][-1] == OTHER
+  assert said[0].startswith("OFFLINE") and said[2].startswith("kept 1 child link(s) of other writers")
 
 
 def test_read_published_catalog_returns_none_and_a_reason_for_no_file_bad_json_and_no_network(tmp_path):
