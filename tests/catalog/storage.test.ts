@@ -1,7 +1,7 @@
 // The storage rule in the app (src/lib/catalog/storage.ts over @oceanmetrics/catalog/storage): the release tables
 // the Species lens reads name COGs on the S3 host; each is moved onto the build's storage host at read (decision D7:
 // rebased at read, never rewritten), every other host untouched. The build's host is chosen by VITE_OM_STORAGE, so
-// the cases run under the default (the storage host since catalog 0.6.0) and under path-style S3 (the rollback), a
+// the cases run under the default (the storage host since catalog 0.6.0) and under a setting naming the retired S3 bucket (refused), a
 // fresh module each.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -36,11 +36,18 @@ describe("onStorage: a url on a storage host moves onto the build's storage host
     expect(onStorage(`${STORAGE_HOST}/${KEY}`)).toBe(`${STORAGE_HOST}/${KEY}`);
   });
 
-  it("VITE_OM_STORAGE=s3 (the rollback): the storage host and the virtual-hosted form read path-style S3", async () => {
-    const { STORAGE, onStorage } = await load("s3");
-    expect(STORAGE).toBe(S3);
-    expect(onStorage(`${STORAGE_HOST}/${KEY}`)).toBe(`${S3}/${KEY}`);
-    expect(onStorage(`${S3_VIRTUAL}/${KEY}`)).toBe(`${S3}/${KEY}`);
+  it("REGRESSION (the S3 freeze): a setting that names the retired bucket is not followed, the storage host is read", async () => {
+    for (const setting of ["s3", "s3-virtual", "S3_PATH_STYLE", S3, `${S3_VIRTUAL}/`]) {
+      const { STORAGE, onStorage, readHost, RETIRED_HOSTS } = await load(setting);
+      expect(STORAGE, setting).toBe(STORAGE_HOST);
+      expect(RETIRED_HOSTS).toEqual([S3, S3_VIRTUAL]);
+      expect(onStorage(`${S3}/${KEY}`)).toBe(`${STORAGE_HOST}/${KEY}`);
+      expect(onStorage(`${S3_VIRTUAL}/${KEY}`)).toBe(`${STORAGE_HOST}/${KEY}`);
+      // the page attribute wins over the build setting, and is held to the same rule
+      expect(readHost("s3", "preview")).toBe(STORAGE_HOST);
+      expect(readHost(undefined, "nope", "preview")).toBe("https://om-gazetteer.ben-f07.workers.dev");
+      expect(readHost()).toBe(STORAGE_HOST);
+    }
   });
 
   it("VITE_OM_STORAGE=storage: a path-style S3 url reads storage.oceanmetrics.io, path and query kept", async () => {

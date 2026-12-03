@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 from . import biotrack as bt
+from . import storage
 
 STAC_VERSION = "1.1.0"
 
@@ -396,7 +397,7 @@ def indicator_items(bbox: list[float], value_ranges: dict[str, tuple[float, floa
 
 # ---- biotrack_species (restricted) ----
 
-HEX_PUBLIC_HREF = "https://storage.oceanmetrics.io/atlas/biotrack_indicators/hex.pmtiles"
+HEX_PUBLIC_HREF = storage.store("atlas/biotrack_indicators/hex.pmtiles")
 
 
 def species_collection(bbox: list[float], taxa_rows: list[dict], n_hex: int, cell_rows: int,
@@ -622,15 +623,16 @@ def cce_density_rescale(row: dict) -> list[float]:
   return [0, hi]
 CCE_COLORMAP = {"density": "viridis", "cv": "magma"}
 COG_T = "image/tiff; application=geotiff; profile=cloud-optimized"
-S3_PATH_STYLE = "https://s3.us-east-1.amazonaws.com"
 
 
-def restricted_base_url(prefix: str, coll_id: str, bucket: str = "oceanmetrics.io-public") -> str:
-  """the absolute, path-style S3 URL of a restricted collection's folder (titiler reads it; the storage host's
-  302 lacks CORS); ends with '/'."""
+def restricted_base_url(prefix: str, coll_id: str) -> str:
+  """the absolute URL of a restricted collection's folder, as its Items name their files (titiler and the browser
+  read them by it); ends with '/'. It is on `storage.RESTRICTED_HOST`, the one address the pipeline writes that is
+  not the storage host: the storage host serves `atlas-restricted/` only with `?key=`, which no reader passes yet
+  (`storage.py` says what has to happen before the bucket is deleted)."""
   if not prefix or "/" in prefix:
     raise ValueError(f"bad restricted prefix {prefix!r}")
-  return f"{S3_PATH_STYLE}/{bucket}/atlas-restricted/{prefix}/{coll_id}/"
+  return storage.restricted(f"atlas-restricted/{prefix}/{coll_id}/")
 
 
 def cce_label(row: dict) -> str:
@@ -1090,9 +1092,8 @@ def root_catalog(external_children: list[dict]) -> dict:
   }
 
 
-# the obis-h3 STAC collection (h3 profile 1.1): one stable url, rewritten by each obis-h3 refresh after latest.json.
-# the storage host, as the collection's own `self` link says; the S3 url here lagged the live catalog after the R2 migration
-OBIS_H3_COLLECTION = "https://storage.oceanmetrics.io/obis-h3/collection.json"
+# the obis-h3 STAC collection (h3 profile 1.1): one stable url, rewritten by each obis-h3 refresh after latest.json
+OBIS_H3_COLLECTION = storage.store("obis-h3/collection.json")
 OBIS_CHILDREN = [
   {"href": OBIS_H3_COLLECTION, "title": "OBIS biodiversity indicators on H3", "group": "obis"},
 ]

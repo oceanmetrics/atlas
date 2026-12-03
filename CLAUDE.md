@@ -9,8 +9,10 @@ Brand: "OceanMetrics Atlas", supported by MMA and MBON (Neil's BioTrack collecti
 ## Where things are
 
 - App: https://oceanmetrics.io/atlas/ (GitHub Pages, `pages.yml`). Catalog + data:
-  https://storage.oceanmetrics.io/atlas/ = `s3://oceanmetrics.io-public/atlas/` (read path-style
-  `https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/atlas/` while the storage host's 302 lacks CORS).
+  https://storage.oceanmetrics.io/atlas/ (R2 behind the storage Worker). The AWS S3 bucket is retired: no executed
+  code names it (`tests/no-s3.test.ts`, `pipeline/tests/test_no_s3.py`, each with a reasoned allow-list); the app
+  (`src/lib/catalog/storage.ts`) and the pipeline (`pipeline/atlas_pipeline/storage.py`) each have ONE storage rule,
+  and a URL read out of a published table is moved onto the storage host at read (`onStorage()`, `on_storage()`).
 - `pipeline/`: Python (uv) build of the atlas catalog: raw inputs -> GeoParquet + PMTiles + STAC (`stac-sdm`
   extension) staged under `catalog/staging/<collection>/` (git-ignored), published by `pipeline/publish.sh`.
   One pytest per rule, synthetic fixtures. Mirrors `oceanmetrics/places`.

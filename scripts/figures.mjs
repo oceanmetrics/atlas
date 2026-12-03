@@ -23,6 +23,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { STORAGE_HOST, storageUrl } from "@oceanmetrics/catalog/storage";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -30,8 +31,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const ATLAS_ORIGIN = "https://oceanmetrics.io/atlas/";
 export const VIEWPORT = { width: 1512, height: 798 };
 /** the obis-h3 release's collection (the stable one), as e2e/obis.spec.ts links it */
-export const OBIS_COLLECTION_URL =
-  "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/obis-h3/collection.json";
+export const OBIS_COLLECTION_URL = storageUrl("obis-h3/collection.json", { host: STORAGE_HOST });
 
 /** the live catalog with the OBIS collection linked in the group `obis`, when it does not link it yet (the layer is
  * built but not activated in the published catalog.json: e2e/obis.spec.ts links it the same way). Pure. */
