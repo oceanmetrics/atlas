@@ -1,10 +1,10 @@
 diff --git a/src/lens/collection/CollectionLens.svelte b/src/lens/collection/CollectionLens.svelte
-index 999151be..6dfa3c6f 100644
+index 49bcfff8..24dd06f4 100644
 --- a/src/lens/collection/CollectionLens.svelte
 +++ b/src/lens/collection/CollectionLens.svelte
 @@ -22,6 +22,8 @@
    import { hookSpec } from "../../lib/catalog/hooks";
-   import { hasDiagnostics } from "../../lib/sdm/diagnostics";
+   import { hasDiagnostics, hasModelContext } from "../../lib/sdm/diagnostics";
    import ProfileView from "./ProfileView.svelte";
 +  // SEEDED FAULT (tests/faults/diagnostics-panel-static-import.patch): the panel is bound statically.
 +  import DiagnosticsPanelStatic from "./diagnostics/DiagnosticsPanel.svelte";

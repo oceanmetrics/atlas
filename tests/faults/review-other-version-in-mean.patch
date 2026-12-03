@@ -1,0 +1,14 @@
+diff --git a/src/lib/sdm/reviews.ts b/src/lib/sdm/reviews.ts
+index 0f154410..e4c1b173 100644
+--- a/src/lib/sdm/reviews.ts
++++ b/src/lib/sdm/reviews.ts
+@@ -162,7 +162,8 @@ export interface Reviews {
+ 
+ /** the summary of a list of parsed reviews: the mean of the current ratings, and the counts beside it. */
+ export function summarize(list: readonly Review[]): ReviewSummary {
+-  const current = list.filter((r) => r.current);
++  // SEEDED FAULT (tests/faults/review-other-version-in-mean.patch): every review counts, whatever its version.
++  const current = list.filter((r) => r.current || !r.current);
+   const ratings = current.flatMap((r) => (r.rating === null ? [] : [r.rating]));
+   return {
+     mean: ratings.length > 0 ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null,

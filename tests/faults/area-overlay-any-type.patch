@@ -1,0 +1,14 @@
+diff --git a/src/lib/sdm/areas.ts b/src/lib/sdm/areas.ts
+index 7f906623..db79171a 100644
+--- a/src/lib/sdm/areas.ts
++++ b/src/lib/sdm/areas.ts
+@@ -185,7 +185,8 @@ function assetOf(
+ /** the overlay of an area's asset, when the app can draw it: a PMTiles archive that names its vector layer, under
+  * a key that can be a URL token. */
+ export function areaOverlayOf(key: string, asset: StacAsset, url: string): AreaOverlay | null {
+-  if (!COV_ID_RE.test(key) || asset.type !== PMTILES_TYPE) return null;
++  // SEEDED FAULT (tests/faults/area-overlay-any-type.patch): the asset's media type is not checked.
++  if (!COV_ID_RE.test(key)) return null;
+   const layers = (asset as Record<string, unknown>)["pmtiles:layers"];
+   const sourceLayer = Array.isArray(layers) ? str(layers[0]) : undefined;
+   return sourceLayer ? { key, url, sourceLayer } : null;

@@ -1,0 +1,13 @@
+diff --git a/src/lib/map/layers/areaOverlays.ts b/src/lib/map/layers/areaOverlays.ts
+index 6ff264cf..0237457b 100644
+--- a/src/lib/map/layers/areaOverlays.ts
++++ b/src/lib/map/layers/areaOverlays.ts
+@@ -73,6 +73,7 @@ export function mergeOverlayParts(
+   if (!under || !over) return under ?? over;
+   return {
+     sources: { ...under.sources, ...over.sources },
+-    layers: [...under.layers, ...over.layers],
++    // SEEDED FAULT (tests/faults/area-outline-over-overlays.patch): the areas are emitted last, so on top.
++    layers: [...over.layers, ...under.layers],
+   };
+ }

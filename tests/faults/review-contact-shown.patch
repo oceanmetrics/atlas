@@ -1,0 +1,14 @@
+diff --git a/src/lib/sdm/reviews.ts b/src/lib/sdm/reviews.ts
+index 0f154410..e33dc3e4 100644
+--- a/src/lib/sdm/reviews.ts
++++ b/src/lib/sdm/reviews.ts
+@@ -40,7 +40,8 @@ const EMAIL_RE = /[^\s<>()[\],;:"']+@[^\s<>()[\],;:"']+/g;
+ 
+ /** true when `text` holds something that looks like a contact detail: an `@`, or a telephone number. */
+ export function looksLikeContact(text: string): boolean {
+-  return text.includes("@") || PHONE_RE.test(text);
++  // SEEDED FAULT (tests/faults/review-contact-shown.patch): an `@` no longer marks a contact detail.
++  return PHONE_RE.test(text);
+ }
+ 
+ /** a name or an affiliation as it may be shown: trimmed, or undefined when it is empty or looks like a contact. */

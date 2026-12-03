@@ -1441,6 +1441,63 @@ export const FAULTS = [
       "REGRESSION",
     ],
   },
+  // --- stac-sdm 1.1.0: expert reviews and limiting areas (sdm:reviews, sdm:areas) -----------------------
+  {
+    id: "review-contact-shown",
+    patch: "tests/faults/review-contact-shown.patch",
+    describe:
+      "an @ no longer marks a contact detail -- a review whose name or affiliation is an email address has it shown in the Expert review block",
+    gate: ["npx", "vitest", "run", "tests/catalog/sdm/reviews.test.ts", "-t", "NO CONTACT DETAIL"],
+  },
+  {
+    id: "review-other-version-in-mean",
+    patch: "tests/faults/review-other-version-in-mean.patch",
+    describe:
+      "summarize() counts every review whatever its version -- a review of an earlier run of the model moves the mean rating of the surface on screen",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/catalog/sdm/reviews.test.ts",
+      "-t",
+      "LEFT OUT OF THE MEAN",
+    ],
+  },
+  {
+    id: "area-overlay-any-type",
+    patch: "tests/faults/area-overlay-any-type.patch",
+    describe:
+      "areaOverlayOf() stops checking the asset's media type -- 'Show on map' is offered for a GeoJSON or Parquet asset and hands MapLibre a file that is not a PMTiles archive",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/catalog/sdm/areas.test.ts",
+      "-t",
+      "NOT a PMTILES overlay",
+    ],
+  },
+  {
+    id: "area-outline-over-overlays",
+    patch: "tests/faults/area-outline-over-overlays.patch",
+    describe:
+      "mergeOverlayParts() emits the limiting areas after the collection's own overlays -- a boundary is drawn over the sightings and tracklines it should sit under",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/map/areaOverlays.test.ts",
+      "-t",
+      "UNDER the collection's own overlays",
+    ],
+  },
+  {
+    id: "model-context-static-import",
+    patch: "tests/faults/model-context-static-import.patch",
+    describe:
+      "the lens imports the reviews and areas block statically -- every collection, with or without sdm:reviews or sdm:areas, pays for it on first load",
+    gate: ["npx", "vitest", "run", "tests/lens/collection/diagnosticsLazy.wiring.test.ts"],
+  },
 ];
 
 /** usability B1: a fault whose gate boots a real DuckDB-WASM needs the gitignored extension mirror
