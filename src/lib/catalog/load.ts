@@ -17,6 +17,7 @@
 // collection is opened (`loadItems`), a few at a time, and cached per collection.
 import { INSTANCE } from "../brand/instance";
 import { catalogUrl, resolveHref, resolveCatalogBase } from "./base";
+import { docOnStorage, onStorage } from "./storage";
 import { mstTitle } from "./mst/kinds";
 import type { StacAsset, StacCatalog, StacCollection, StacItem, StacLink } from "./types";
 
@@ -155,7 +156,10 @@ async function fetchJson(url: string, opts: LoadOptions): Promise<Loaded<unknown
   } catch {
     return fail("parse", url, "the response is not valid JSON");
   }
-  return { ok: true, value: raw };
+  // every url a document names on a storage host (an absolute asset href written before the S3 freeze:
+  // the COG of a restricted collection's Item) is moved onto the build's storage host before anything
+  // reads it, so no href of a loaded document sends a request to the retired S3 bucket
+  return { ok: true, value: docOnStorage(raw) };
 }
 
 /** one cached request: the SAME promise for the same key, so two callers never fetch twice. */
@@ -356,7 +360,9 @@ export async function loadCatalog(opts: LoadOptions = {}): Promise<Loaded<AtlasC
   );
   const entries = groups.flat();
   const seen = new Set(entries.map((e) => e.id));
-  for (const extraUrl of opts.extraCollections ?? []) {
+  for (const given of opts.extraCollections ?? []) {
+    // already moved by `validateCollectionUrl`; moved here too, so no caller can make the loader ask S3
+    const extraUrl = onStorage(given);
     const link: StacLink = { rel: "child", href: extraUrl };
     for (const e of await loadEntries(link, extraUrl, "unlisted", base, 0, opts, cache)) {
       if (seen.has(e.id)) continue;

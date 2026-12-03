@@ -77,6 +77,8 @@ publish_restricted() {   # publish_restricted <source folder> <key prefix>
   fi
   "$P" "$mode" --cache-control no-cache "$1/collection.json" "$2"
   echo "restricted collection: $2/collection.json (do not share publicly)"
+  # the link a reviewer opens: the Atlas app with ?collection=<this collection.json on the storage host> (storage.share_link)
+  echo "review link (for the reviewers only): $(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from atlas_pipeline import storage; print(storage.share_link(sys.argv[2]))' "$here" "$2/collection.json")"
 }
 
 # ---- --only aquamaps_eov: the score and density COGs, their _3857 copies, the Items and collection.json of the PUBLIC EOV collection ----

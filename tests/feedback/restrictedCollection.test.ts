@@ -35,8 +35,11 @@ import {
 } from "../../src/lib/feedback/postFeedback";
 import { FIXTURE_BASE, fakeFetch, jsonResponse } from "../catalog/support";
 
-const SHARE =
-  "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/atlas-restricted/01TESTPREFIX/swfsc_cce_becker2020b/collection.json";
+// a share link as emailed before the S3 freeze, and the same collection as the app reads it since: on the
+// storage host (`validateCollectionUrl` moves the link; tests/catalog/shareLinkStorage.test.ts)
+const KEY = "atlas-restricted/01TESTPREFIX/swfsc_cce_becker2020b/collection.json";
+const SHARE = `https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/${KEY}`;
+const SHARE_ON_STORAGE = `https://storage.oceanmetrics.io/${KEY}`;
 const SEARCH = `?lens=collection&collection=${encodeURIComponent(SHARE)}&map=3/-120/35`;
 
 const unlisted: AccessEntry = { group: "unlisted", collection: {} };
@@ -82,21 +85,25 @@ describe("regression 0.3.4: a report from an unlisted (shared-by-link) collectio
       extent: { spatial: { bbox: [[-131, 30, -117, 49]] }, temporal: { interval: [[null, null]] } },
       links: [],
     };
-    const f = fakeFetch((u) => (u === SHARE ? jsonResponse(coll) : undefined));
-    const cache: CatalogCache = new Map();
-    const res = await loadCatalog({
-      base: FIXTURE_BASE,
-      fetchImpl: f.fetch,
-      cache,
-      extraCollections: [SHARE],
-    });
-    if (!res.ok) throw new Error("catalog failed");
-    const entry = res.value.entries.find((e) => e.id === "swfsc_cce_becker2020b")!;
-    expect(entry.group).toBe("unlisted");
-    expect(collectionAccess(entry)).toBe("restricted");
-    // and every listed fixture collection stays public
-    for (const e of res.value.entries.filter((x) => x.group !== "unlisted"))
-      expect(collectionAccess(e)).toBe("public");
+    // the old link and the storage-host link open the same collection, read from the storage host
+    for (const link of [SHARE, SHARE_ON_STORAGE]) {
+      const f = fakeFetch((u) => (u === SHARE_ON_STORAGE ? jsonResponse(coll) : undefined));
+      const cache: CatalogCache = new Map();
+      const res = await loadCatalog({
+        base: FIXTURE_BASE,
+        fetchImpl: f.fetch,
+        cache,
+        extraCollections: [link],
+      });
+      if (!res.ok) throw new Error("catalog failed");
+      const entry = res.value.entries.find((e) => e.id === "swfsc_cce_becker2020b")!;
+      expect(entry).toMatchObject({ group: "unlisted", status: "ok", href: SHARE_ON_STORAGE });
+      expect(collectionAccess(entry)).toBe("restricted");
+      expect(f.calls).not.toContain(SHARE);
+      // and every listed fixture collection stays public
+      for (const e of res.value.entries.filter((x) => x.group !== "unlisted"))
+        expect(collectionAccess(e)).toBe("public");
+    }
   });
 });
 
@@ -110,10 +117,12 @@ describe("collectionAccess / viewAccess: what counts as restricted", () => {
     expect(collectionAccess({ group: "oceanmetrics", collection: null })).toBe("public");
   });
   it("a ?collection= or ?catalog= in the URL makes the view restricted in either lens", () => {
-    expect(viewAccess({ lens: "collection", collectionParam: SHARE, entry: listedPublic })).toBe(
-      "restricted",
-    );
-    expect(viewAccess({ lens: "species", collectionParam: SHARE })).toBe("restricted");
+    for (const link of [SHARE, SHARE_ON_STORAGE]) {
+      expect(viewAccess({ lens: "collection", collectionParam: link, entry: listedPublic })).toBe(
+        "restricted",
+      );
+      expect(viewAccess({ lens: "species", collectionParam: link })).toBe("restricted");
+    }
     expect(viewAccess({ lens: "species", catalogParam: "https://staging.test/atlas/" })).toBe(
       "restricted",
     );
@@ -152,6 +161,16 @@ describe("searchForAccess: a restricted view's page link never carries the share
   });
   it("returns an empty string when nothing is left", () => {
     expect(searchForAccess(`?collection=${encodeURIComponent(SHARE)}`, "restricted")).toBe("");
+  });
+  it("the storage-host form of the share link is dropped the same way, escaped or as the address bar writes it", () => {
+    for (const written of [encodeURIComponent(SHARE_ON_STORAGE), SHARE_ON_STORAGE]) {
+      const out = searchForAccess(
+        `?c=swfsc_cce_becker2020b&collection=${written}&cov=a`,
+        "restricted",
+      );
+      expect(out).toBe("?c=swfsc_cce_becker2020b&cov=a");
+      expect(searchForAccess(`?collection=${written}`, "restricted")).toBe("");
+    }
   });
 });
 

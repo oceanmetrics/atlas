@@ -1,0 +1,15 @@
+diff --git a/src/lib/state/sel.svelte.ts b/src/lib/state/sel.svelte.ts
+index c91c1bec..390bc103 100644
+--- a/src/lib/state/sel.svelte.ts
++++ b/src/lib/state/sel.svelte.ts
+@@ -34,7 +34,9 @@ export function createSelStore(loc: UrlLike & { pathname: string }, alias?: Alia
+   // say so in the address bar now, touching nothing else of the url, so a link copied before the first
+   // state change is already the one that keeps working
+   const moved = searchWithCollection(loc.search, state.collection);
+-  if (moved !== null && typeof history !== "undefined") {
++  // SEEDED FAULT (tests/faults/share-link-address-bar-not-rewritten.patch): never written at start, so
++  // Share (which copies the page url) hands out the old S3 link until some state change rewrites it.
++  if (moved === undefined && typeof history !== "undefined") {
+     history.replaceState(history.state, "", `${loc.pathname}${moved}${loc.hash}`);
+   }
+ 
