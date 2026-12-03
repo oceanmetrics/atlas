@@ -195,6 +195,7 @@ def test_collection_cube_default_view_version_links_and_profiles():
   _, layers = values_fixture()
   assets = {o["id"]: {"href": f"./{o['id']}.pmtiles", "type": stac.PMTILES, "roles": ["overlay"],
                       "pmtiles:layers": [o["id"]]} for o in sefsc_gm.OVERLAYS}
+  assets["hex"] = {"href": "./hex.pmtiles", "type": stac.PMTILES, "roles": ["data"], "pmtiles:layers": ["hex"]}
   ov = sefsc_gm.overlays_block(_fields())
   c = stac.sefsc_collection(MODELS, layers, [-98, 18, -80, 31], ("2003-01-01T00:00:00Z", "2024-12-31T23:59:59Z"), assets, ov)
   dims = c["cube:dimensions"]

@@ -37,10 +37,11 @@ markers = [
 [tool.uv]
 package = false
 
-# stacsdm4py comes from its git repository, pinned to a commit (it has no release tag yet), so that this resolves the
-# same way from any checkout or worktree. The repository is private until the package is released: `uv sync` and
-# `uv run` need git credentials that can read it (the git credential helper on a workstation; a machine with none,
-# such as a CI runner, has to be given a token first). To move the pin, change `rev` and run `uv lock`.
+# stacsdm4py (https://github.com/oceanmetrics/stacsdm4py, a public repository; 0.2.0 = stac-sdm 1.1.0 as released,
+# with sdm:areas and sdm:reviews) comes from its git repository, pinned to a commit, so that this resolves the same
+# way from any checkout or worktree. To move the pin, change `rev` here AND the same commit in the inline metadata at
+# the top of build.py (`uv run pipeline/build.py` runs in that script's own environment, not this project's;
+# tests/test_sdm.py keeps the two the same), then run `uv lock`.
 #
 # to work against a checkout of stacsdm4py instead (uv 0.10; `sources` is refused in a `uv.toml`, and there is no
 # environment variable for it), either layer it over the locked environment for one command:
@@ -48,4 +49,4 @@ package = false
 # or install it into .venv and stop uv from putting the pinned commit back:
 #   uv pip install -e <path to stacsdm4py> && UV_NO_SYNC=1 uv run pytest -q
 [tool.uv.sources]
-stacsdm4py = { git = "https://github.com/oceanmetrics/stacsdm4py", rev = "93e2fecad2e2232019d044e19ea2df452596ff3d" }
+stacsdm4py = { git = "https://github.com/oceanmetrics/stacsdm4py", rev = "c15471d4afc900f4e9402d24c39b2bdafc9007dd" }

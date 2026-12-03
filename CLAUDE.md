@@ -36,6 +36,8 @@ pipeline/publish.sh --only swfsc_cce_becker2020b [--really]       # that collect
 uv run pipeline/build.py aquamaps-registry <registry/v2/registry.parquet>   # stage aquamaps_native/collection.json at that registry version
 pipeline/publish.sh --only aquamaps_native [--really]              # that collection.json alone (additive: no registry rewrite, no --delete)
 uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only catalog [--really]   # the root catalog.json alone (additive, no-cache)
+uv run pipeline/build.py check --validate                          # the staged tree: the offline checks, then stac-sdm, STAC core and extensions (stacsdm4py)
+uv run pipeline/build.py sdm-conform <item.json>... [collection.json]   # Items written elsewhere (workflows R/eov_share.R) as stac-sdm 1.1.0 asks, in place
 ```
 
 ## CI notes
@@ -67,7 +69,10 @@ uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only 
 
 ## Catalog contract (what pipeline writes and the app reads)
 
-- STAC 1.1 Collections with `stac-sdm` v1.0.0 fields, `sci:citation`/`sci:doi`, `contacts` (PIs, roles),
+- STAC 1.1 Collections with `stac-sdm` v1.1.0 fields (every Item and Collection the pipeline writes names
+  `https://oceanmetrics.io/stac-sdm/v1.1.0/schema.json`; `sdm:areas` where the inputs record the area that limited the
+  models, `sdm:reviews` when a collection declares one: `stac.SDM_DECLARED`, checked by `stacsdm4py`,
+  `pipeline/README.md`), `sci:citation`/`sci:doi`, `contacts` (PIs, roles),
   `providers` (producer, licensor, processor, host), `license`, `atlas:funders` (list), `describedby` -> README.md
   (methods). `cube:dimensions` lists the selectable dimensions; each Item carries `atlas:dims` (one value per
   dimension) and `atlas:metric` where `sdm:response_type` is `mixed` (multi-species products).

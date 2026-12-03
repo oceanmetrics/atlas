@@ -108,7 +108,7 @@ def test_collection_and_items_pass_the_stac_sdm_schema_offline():
   c, items = collection_and_items()
   for doc in [c, *items.values()]:
     res = validate(doc, core=False, advice=False)
-    assert res.schemas == ["sdm-1.0.0"] and res.ok, res.summary()
+    assert res.schemas == ["sdm-1.1.0"] and res.ok, res.summary()
 
 
 def test_items_pass_stac_core_and_keep_a_null_datetime():

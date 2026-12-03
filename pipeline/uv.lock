@@ -84,7 +84,7 @@ requires-dist = [
     { name = "rasterio", specifier = ">=1.4" },
     { name = "requests", specifier = ">=2.31" },
     { name = "shapely", specifier = ">=2.1" },
-    { name = "stacsdm4py", git = "https://github.com/oceanmetrics/stacsdm4py?rev=93e2fecad2e2232019d044e19ea2df452596ff3d" },
+    { name = "stacsdm4py", git = "https://github.com/oceanmetrics/stacsdm4py?rev=c15471d4afc900f4e9402d24c39b2bdafc9007dd" },
 ]
 
 [package.metadata.requires-dev]
@@ -2249,8 +2249,8 @@ wheels = [
 
 [[package]]
 name = "stacsdm4py"
-version = "0.1.0"
-source = { git = "https://github.com/oceanmetrics/stacsdm4py?rev=93e2fecad2e2232019d044e19ea2df452596ff3d#93e2fecad2e2232019d044e19ea2df452596ff3d" }
+version = "0.2.0"
+source = { git = "https://github.com/oceanmetrics/stacsdm4py?rev=c15471d4afc900f4e9402d24c39b2bdafc9007dd#c15471d4afc900f4e9402d24c39b2bdafc9007dd" }
 dependencies = [
     { name = "httpx" },
     { name = "jsonschema" },

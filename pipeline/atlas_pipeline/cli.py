@@ -1,4 +1,4 @@
-"""command line: `build --collection <slug>`, `check`, `cog-assets <item.json>... <tif>` and
+"""command line: `build --collection <slug>`, `check`, `cog-assets <item.json>... <tif>`, `sdm-conform <json>...` and
 `cog-3857-batch --release <ver> --out <dir>` (see pipeline/build.py)."""
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from . import biotrack as bt
-from . import aquamaps, cog, cog3857, docs, grid, profiles, sefsc_gm, stac, swfsc_cce, taxa, thumbs
+from . import aquamaps, cog, cog3857, docs, grid, profiles, sdm, sefsc_gm, stac, swfsc_cce, taxa, thumbs
 
 PIPE_DIR   = Path(__file__).resolve().parent.parent
 REPO_DIR   = PIPE_DIR.parent
@@ -389,23 +389,56 @@ def check_staging(out: Path = STAGING) -> list[str]:
   return bad
 
 
-def validate_stac(out: Path = STAGING, network: bool = True) -> list[str]:
-  """every STAC document under `out`, judged by `stacsdm4py.validate`: the stac-sdm schema of the identifier the
-  document names (bundled with the package, so this part never needs the network and is never skipped), then STAC
-  core and the other declared extensions (the schemas pystac bundles; `network` fetches the rest). A check that
-  could not be run is reported as a failure, not dropped."""
+def stac_problems(doc: dict, network: bool = True, core: bool = True, unchecked: bool = True) -> list[str]:
+  """the problems of one STAC document, judged by `stacsdm4py.validate`: the stac-sdm schema of the identifier the
+  document names (bundled with the package, so this part never needs the network and is never skipped), then, with
+  `core`, STAC core and the other declared extensions (the schemas pystac bundles; `network` fetches the rest). A
+  check that could not be run is reported as a problem ("not checked"), not dropped, unless the caller asked for
+  fewer checks and says so (`unchecked=False`)."""
   from stacsdm4py import validate
+  res = validate(doc, core=core, network=network, advice=False)
+  stage = {"schema": "sdm schema", "core": "stac core", "extension": "extension schema"}
+  bad = [f"{stage.get(e.stage, e.stage)}{f' ({e.schema})' if e.schema else ''}: {e.pointer or '(document)'}: "
+         f"{e.message[:200]}" for e in res.errors]
+  return bad + [f"not checked: {s[:300]}" for s in res.skipped if unchecked and not s.startswith("stac-sdm:")]
+
+
+def validate_stac(out: Path = STAGING, network: bool = True) -> list[str]:
+  """every STAC document under `out`, judged by `stac_problems` (stacsdm4py): the stac-sdm schema, STAC core and the
+  other declared extensions. A check that could not be run is reported as a failure, not dropped."""
   bad = []
   for p in sorted(out.rglob("*.json")):
     if p.parent.name == "styles" or p.name in ("provenance.json", "registry_index.json"):
       continue
-    res = validate(load_json(p), network=network, advice=False)
-    rel = p.relative_to(out)
-    stage = {"schema": "sdm schema", "core": "stac core", "extension": "extension schema"}
-    bad += [f"{rel}: {stage.get(e.stage, e.stage)}{f' ({e.schema})' if e.schema else ''}: {e.pointer or '(document)'}: "
-            f"{e.message[:200]}" for e in res.errors]
-    bad += [f"{rel}: not checked: {s[:300]}" for s in res.skipped if not s.startswith("stac-sdm:")]
+    doc = load_json(p)
+    if p.name == "items.json" and isinstance(doc, dict) and doc.get("type") == "FeatureCollection":
+      continue   # the item index (rel=items): the same objects as items/*.json, each validated there
+    bad += [f"{p.relative_to(out)}: {m}" for m in stac_problems(doc, network)]
   return bad
+
+
+# ---- sdm-conform: STAC documents another repo writes (workflows/R/eov_share.R), brought to stac-sdm 1.1.0 ----
+
+def sdm_conform(paths: list[Path], network: bool = True) -> dict[str, list[str]]:
+  """rewrite each STAC Item or Collection JSON in place as `sdm.conform` leaves it (the stac-sdm 1.1.0 identifier,
+  `sdm:env_datetime` as [start, end], no datacube declaration without `cube:dimensions`). All or nothing: every
+  document must then pass `stac_problems` (offline, `network=False`, only the bundled schemas are required: stac-sdm
+  and STAC core), or none is written and ValueError lists the problems. Returns {path: the changes made} (an empty
+  list: the file already conformed and is left untouched)."""
+  docs_, report, bad = {}, {}, []
+  for p in map(Path, paths):
+    doc = load_json(p)
+    if not isinstance(doc, dict) or doc.get("type") not in ("Feature", "Collection"):
+      raise ValueError(f"{p}: not a STAC Item or Collection")
+    report[str(p)] = sdm.conform(doc)
+    docs_[p] = doc
+    bad += [f"{p.name}: {m}" for m in stac_problems(doc, network, unchecked=network)]
+  if bad:
+    raise ValueError("after sdm-conform: " + "; ".join(bad))
+  for p, doc in docs_.items():
+    if report[str(p)]:
+      stac.write_json(p, doc)
+  return report
 
 
 # ---- cog-assets: the browser COG assets of Items another repo writes (workflows/R/eov_share.R) ----
@@ -414,7 +447,10 @@ def cog_assets(item_paths: list[Path], tif: Path, staging_dir: Path | None = Non
                resampling: str = "nearest", copy_key: str | None = None) -> dict:
   """rewrite each Item JSON in place with the two data assets of `tif` (`cog.publish_cog_item`): the original's
   overviews rebuilt, its `<stem>_3857.tif` written beside it (or in `staging_dir`) once, the band statistics and
-  histograms read once and shared by every Item; each Item must pass the `cog` profile. Returns the report."""
+  histograms read once and shared by every Item; each Item must pass the `cog` profile. An Item is also written as
+  stac-sdm 1.1.0 asks (`sdm.conform`: the Items of workflows/R/eov_share.R name 1.0.0, write `sdm:env_datetime` as
+  one date and declare the datacube extension without `cube:dimensions`) and must pass the stac-sdm schema it names.
+  Returns the report."""
   t0 = time.perf_counter()
   summaries, rep, first = None, None, None
   bad = []
@@ -424,10 +460,13 @@ def cog_assets(item_paths: list[Path], tif: Path, staging_dir: Path | None = Non
                                      summaries=summaries, log=log, copy_key=copy_key)
     first = first or rep   # the first Item's run did the work (the rebuild, the warp, the summaries)
     summaries = rep["summaries"]
+    sdm.conform(item)
     bad += [f"{Path(p).name}: {m}" for m in profiles.check_cog_assets(item)]
+    # the stac-sdm schema alone (bundled, offline); STAC core and the other extensions are `check --validate`'s
+    bad += [f"{Path(p).name}: {m}" for m in stac_problems(item, network=False, core=False, unchecked=False)]
     stac.write_json(Path(p), item)
   if bad:
-    raise ValueError("cog profile: " + "; ".join(bad))
+    raise ValueError("cog profile or stac-sdm schema: " + "; ".join(bad))
   return {**(first or {}), "items": len(item_paths), "total_seconds": round(time.perf_counter() - t0, 1)}
 
 
@@ -453,6 +492,12 @@ def main(argv=None) -> int:
   g.add_argument("--key", default=None, help="the data asset key (default: the one whose href names the COG)")
   g.add_argument("--resampling", choices=sorted(cog.RESAMPLING), default="nearest", help="overviews: nearest, or mode for classes")
   g.add_argument("--copy-key", default=None, help="the copy's asset key (default: cog_3857 for a data asset, <key>_3857 otherwise)")
+  s = sub.add_parser("sdm-conform", help="rewrite STAC Items/Collections written elsewhere (workflows/R/eov_share.R) in place as "
+                     "stac-sdm 1.1.0 asks: its identifier, sdm:env_datetime as [start, end], no datacube declaration without "
+                     "cube:dimensions; every document must then validate (stacsdm4py) or none is written")
+  s.add_argument("docs", type=Path, nargs="+", help="Item or Collection JSON file(s), rewritten in place")
+  s.add_argument("--offline", action="store_true", help="validate with the bundled schemas only (stac-sdm, STAC core); "
+                 "the other declared extensions are then not checked")
   m = sub.add_parser("cog-3857-batch", help="the EPSG:3857 copies + side table (cog_3857.parquet) of a MST release's COGs")
   m.add_argument("--release", action="append", default=[], help="the MST release label (v7, v7b, ...); with --pool, repeatable")
   m.add_argument("--pool", action="store_true", help="the shared pool marine-atlas/cog_3857/<hash>_3857.tif + tables/cog_3857.parquet: "
@@ -500,6 +545,20 @@ def main(argv=None) -> int:
     log(f"done: {r}")
     log(f"side table: {cog3857.table_path(a.out, ver)} ({r['rows']:,} rows)")
     return 1 if r["failed"] else 0
+
+  if a.cmd == "sdm-conform":
+    try:
+      rep = sdm_conform(a.docs, network=not a.offline)
+    except ValueError as e:
+      print("PROBLEM:", e)
+      return 1
+    for path, changes in rep.items():
+      for c in changes:
+        log(f"{Path(path).name}: {c}")
+    n = sum(1 for c in rep.values() if c)
+    log(f"done: {n} of {len(rep)} document(s) rewritten, all valid"
+        + (" (offline: stac-sdm and STAC core only)" if a.offline else ""))
+    return 0
 
   if a.cmd == "cog-assets":
     r = cog_assets(a.items, a.tif, a.staging_dir, a.key, a.resampling, a.copy_key)

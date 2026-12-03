@@ -48,6 +48,29 @@
   `cov-filter-partial-token`, `cov-draw-order-unreversed`, `overlay-popup-unescaped`,
   `overlay-point-query-plain-object`, `item-index-resolves-against-index-url`, `feature-filter-range-exclusive`. The e2e spec runs in CI with the
   OBIS one (`pages.yml` e2e-obis).
+- Pipeline: every Item and Collection names stac-sdm 1.1.0, released 2026-12-03
+  (`https://oceanmetrics.io/stac-sdm/v1.1.0/schema.json`; `stacsdm4py` 0.2.0 pinned at `c15471d` in
+  `pipeline/pyproject.toml` and, new, in the inline metadata of `pipeline/build.py`, without which
+  `uv run pipeline/build.py check --validate` raised `ModuleNotFoundError`). Fixes the `sefsc_gm` Items a harvest of
+  the published catalog found invalid: `sdm:temporal_interval: annual` and `sdm:response_type: uncertainty`
+  are 1.1.0 values and were written under the 1.0.0 identifier. `aquamaps-registry` writes the 1.1.0
+  identifier too, whatever the published `collection.json` names. `check --validate` no longer judges the item
+  index (`items.json`) as a diagnostics bundle.
+- Pipeline: `sdm:areas` (stac-sdm 1.1.0) where the inputs record the area that limited the models, each with
+  role `mask` and scheme `prediction_grid`: the 10 km hexagon grid of `biotrack_indicators` and
+  `biotrack_species` and the 40 km² model hexagons of `sefsc_gm` (asset `hex`, which gets the role `area`; a
+  `sefsc_gm` Item lists the collection's `hex.pmtiles` as its own `hex` asset), and the prediction cells of
+  `swfsc_cce_becker2020b` (no geometry in the inputs: `href` InPort 64349). `aquamaps_native` is global and
+  has none; no gazetteer place is named. A collection's config declares `areas` and `reviews` in
+  `stac.SDM_DECLARED`, built and checked by `stacsdm4py` (`pipeline/atlas_pipeline/sdm.py`,
+  `pipeline/README.md`).
+- Pipeline: the `aquamaps_eov` Items, written by `oceanmetrics/workflows` `R/eov_share.R` and rewritten here
+  by `build.py cog-assets`, were published invalid (16 Items: `sdm:env_datetime` the string `"2019-10"`, the
+  datacube extension declared without `cube:dimensions`). `cog-assets` now writes each Item as stac-sdm 1.1.0
+  asks (`sdm.conform`: the 1.1.0 identifier, `sdm:env_datetime` as `[start, end]`, no datacube declaration on
+  a document without dimensions) and refuses one that fails the stac-sdm schema;
+  `build.py sdm-conform <json>...` does the same to Items and Collections without a COG, for the republish (`pipeline/README.md`).
+  The published Items change only once that republish is run; `R/eov_share.R` is not changed.
 
 ## 0.6.2 (2026-11-12)
 

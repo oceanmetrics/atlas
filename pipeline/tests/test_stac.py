@@ -137,20 +137,13 @@ def table_items():
   return {**stac.indicator_items(BBOX, ranges()), **stac.species_items(BBOX, rows, rng)}
 
 
-def test_a_1_0_0_document_gets_no_sdm_value_column():
-  assert stac.EXT["sdm"].endswith("/stac-sdm/v1.0.0/schema.json")   # what the pipeline writes today
-  for item in table_items().values():
-    assert stac.EXT["sdm"] in item["stac_extensions"]
-    assert any("atlas:value_column" in a for a in item["assets"].values())
-    assert not any("sdm:value_column" in a for a in item["assets"].values())
-
-
-def test_a_1_1_0_document_names_the_value_column_of_each_table_asset_in_sdm_value_column(monkeypatch):
-  monkeypatch.setitem(stac.EXT, "sdm", stac.SDM_1_1_0)
+def test_every_table_asset_names_its_value_column_in_sdm_value_column():
+  """every Item names stac-sdm 1.1.0 (released 2026-12-03), the version that has the field."""
+  assert stac.EXT["sdm"] == "https://oceanmetrics.io/stac-sdm/v1.1.0/schema.json"
   items = table_items()
   assert len(items) > 24
   for item in items.values():
-    assert stac.SDM_1_1_0 in item["stac_extensions"]
+    assert stac.EXT["sdm"] in item["stac_extensions"]
     for key, a in item["assets"].items():
       if "atlas:value_column" in a:   # the table assets: the same column under both names
         assert a["sdm:value_column"] == a["atlas:value_column"]
@@ -162,8 +155,9 @@ def test_a_1_1_0_document_names_the_value_column_of_each_table_asset_in_sdm_valu
 def test_sdm_value_columns_goes_by_each_items_own_identifier():
   asset = lambda: {"values": {"href": "../values.parquet", "atlas:value_column": "density"},
                    "hex": {"href": "../hex.pmtiles"}}
-  items = {"old": {"stac_extensions": [stac.EXT["sdm"]], "assets": asset()},
-           "new": {"stac_extensions": [stac.SDM_1_1_0, stac.EXT["table"]], "assets": asset()},
+  old = "https://marinesensitivity.github.io/stac-sdm/v1.0.0/schema.json"   # its schema refuses the 1.1.0 field
+  items = {"old": {"stac_extensions": [old], "assets": asset()},
+           "new": {"stac_extensions": [stac.EXT["sdm"], stac.EXT["table"]], "assets": asset()},
            "none": {"assets": asset()}}
   out = stac.sdm_value_columns(items)
   assert out is items and out["new"]["assets"]["values"]["sdm:value_column"] == "density"

@@ -32,7 +32,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from . import docs, stac, thumbs
+from . import docs, sdm, stac, thumbs
 
 COLLECTION_ID = "aquamaps_native"
 TITLE         = "AquaMaps habitat suitability (native 0.5° and global 0.05°)"
@@ -351,7 +351,7 @@ def collection(stats: dict, registry_bytes: int | None = None, index_bytes: int 
   if index_bytes:
     registry["index_asset"] = "registry_index"
   by_cat = stats["by_sp_cat"]
-  return {
+  return stac.declared({
     "type": "Collection",
     "stac_version": stac.STAC_VERSION,
     "stac_extensions": [stac.EXT["sdm"], stac.EXT["scientific"], stac.EXT["table"], stac.EXT["version"],
@@ -434,7 +434,7 @@ def collection(stats: dict, registry_bytes: int | None = None, index_bytes: int 
       {"rel": "related", "href": V8_COLLECTION, "type": stac.JSON_T, "title": V8_COLLECTION_TITLE},
       {"rel": "license", "href": LICENSE_URL, "type": "text/html", "title": LICENSE_TITLE},
     ],
-  }
+  })
 
 
 # ---- check ----
@@ -493,9 +493,11 @@ def registry_version_collection(live: dict, registry: Path, version: str = "v2",
   """the live collection.json repointed at the registry version file `registry`: `version` bumped, `updated`, the
   `registry` asset's href (`./registry/<version>/registry.parquet`), `file:size`, `file:checksum` and `table:columns`
   (the file's columns, each keeping its description, the new ones described), and the item template listing the copy
-  assets. Everything else is the live document as it is (additive: no field removed, no other asset touched).
+  assets. Everything else is the live document as it is (additive: no field removed, no other asset touched), but
+  for the stac-sdm identifier: a live document that still names 1.0.0 is written with the 1.1.0 one (`sdm.conform`).
   Raises ValueError when the file is not the registry the collection describes (a missing column, another row count)."""
   coll = json.loads(json.dumps(live))
+  sdm.conform(coll)
   asset = coll["assets"]["registry"]
   meta, names = pq.read_metadata(registry), pq.read_schema(registry).names
   missing = [c for c in REGISTRY_COLUMNS + COPY_COLUMNS if c not in names]

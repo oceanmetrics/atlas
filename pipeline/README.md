@@ -9,7 +9,9 @@ cd pipeline && uv run --group dev pytest -q                       # one test per
 uv run pipeline/build.py build --collection swfsc_cce_becker2020b   # from the repo root
 uv run pipeline/build.py build --collection sefsc_gm                # from the repo root; input = workflows ingest_sefsc_gm-surveys.qmd
 uv run pipeline/build.py check
+uv run pipeline/build.py check --validate                         # and every STAC document: stac-sdm, STAC core, its extensions (network)
 uv run pipeline/build.py cog-assets <item.json>... <tif>          # the browser COG assets of Items written elsewhere
+uv run pipeline/build.py sdm-conform <item.json>... [collection.json]   # Items written elsewhere, as stac-sdm 1.1.0 asks, in place
 uv run pipeline/build.py cog-3857-batch --release v7 --out <dir>  # the 3857 copies + side table of a MST release
 uv run --project pipeline pipeline/scripts/sweep_3857.py          # the gate counter: COGs referenced without a copy
 pipeline/publish.sh [--only <collection>] [--really]              # dry run unless --really
@@ -21,6 +23,96 @@ this repo): both stores, R2 then S3, never a delete; dry run is `--dry-run`, a r
 `atlas-restricted/<ULID>/<name>` behind the ULID guard, `collection.json` last. `atlas/<collection>/**/v<N>/**` is edge-immutable (the
 storage Worker caches it for a year): re-publishing `atlas/aquamaps_native/registry/v<N>/` with other bytes exits 3 by design (a dry run too);
 publish a new `registry/v<N+1>/` and repoint `collection.json` with `--only aquamaps_native`.
+
+## stac-sdm 1.1.0 (`atlas_pipeline/sdm.py`)
+
+Every Item and Collection the pipeline writes names the stac-sdm 1.1.0 identifier,
+`https://oceanmetrics.io/stac-sdm/v1.1.0/schema.json` (`stac.EXT["sdm"]`; 1.1.0 was released on 2026-12-03, and no
+document names 1.0.0 any more: `annual`, `uncertainty` and `sdm:value_column` are 1.1.0's). The specification is
+<https://oceanmetrics.io/stac-sdm/>; its schemas, and the validator, come with the package
+[`stacsdm4py`](https://github.com/oceanmetrics/stacsdm4py), pinned to one commit in `pyproject.toml` and in the inline
+metadata of `build.py` (the same commit in both: `uv run pipeline/build.py` runs in the script's own environment).
+`build.py check --validate` judges every staged STAC document with it (`cli.validate_stac`): the stac-sdm schema of
+the identifier the document names and STAC core, both bundled, then every other declared extension (fetched; one
+that could not be fetched is a failure, never a silent skip). The item index `items.json` is not judged on its own:
+its features are the `items/*.json` objects.
+
+### `sdm:areas` and `sdm:reviews`
+
+`sdm:areas` says which area limited a model, so that "no value here" is not read as "not suitable here";
+`sdm:reviews` records that someone who knows the taxon or the region looked at a surface. A collection declares them
+in its config, `stac.SDM_DECLARED`, and `stac.declared` writes them into the Collection and each of its Items:
+
+```python
+SDM_DECLARED = {
+  "<collection id>": {
+    "areas": [      # each: the arguments of stacsdm4py.area()
+      {"roles": ["mask"], "title": "...", "description": "...", "scheme": "...", "asset": "hex"},
+    ],
+    "reviews": [    # each: the arguments of stacsdm4py.review(); `date` is required (a build never dates one today)
+      {"reviewer": {"name": "...", "id": "https://orcid.org/...", "affiliation": "..."}, "date": "2026-12-01",
+       "rating": 4, "comment": "...", "version": "2", "items": ["<item id>"]},
+    ],
+  },
+}
+```
+
+- Both keys are optional, and a collection without an entry gets neither field. An area takes `roles`, `title`,
+  `description`, `scheme`, `gazetteer`, `ids`, `asset`, `href`, `citation`; a review `reviewer`, `date`, `rating`
+  (1 to 5), `comment`, `version`. Either may add `items`, a list of Item ids: it is then written to those Items only
+  (not to the Collection); without it, to the Collection and every Item.
+- Each object is built by `stacsdm4py.area()` / `review()` and appended by `add_area()` / `add_review()`, which check
+  it against the 1.1.0 schema: an unknown key, a rating of 6 or an `@` in a reviewer field (no contact details: the
+  record is public) fails the build (`sdm.declare`).
+- The geometry of an area, in the order the specification prefers: `gazetteer` `https://oceanmetrics.io/places` with
+  `ids`, only when the ids are real place ids of that gazetteer; else `asset`, the key of an asset the Collection
+  and each Item hold (it is given the role `area`); else `href`, the dataset the area comes from.
+- Declare an area only where the inputs record it. What is declared today, each with the role `mask` (the surface
+  holds values inside it only) and the scheme `prediction_grid`:
+
+| collection                                | area                                                                                  | recorded by                                                                                              | geometry                                                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `biotrack_indicators`, `biotrack_species` | the 10 km hexagon grid over the US Atlantic, the Gulf of Mexico and the Caribbean     | the grid input `fid.geojson` and the method description (`docs.METHODS`); `stac.BIOTRACK_AREA`           | asset `hex` (Collection and Items)                                                       |
+| `sefsc_gm`                                | the 40 km² hexagons of the density models (NCEI 0256800 v2.2)                         | the input `hexagons.parquet`, on which every values column is keyed; `stac.SEFSC_AREA`                   | asset `hex` (the Collection's; each Item now lists the same file as its own `hex` asset) |
+| `swfsc_cce_becker2020b`                   | the prediction cells of the models in the California Current Ecosystem (InPort 64349) | the delivered COGs, nodata outside those cells (`swfsc_cce.valid_bbox`), and the README; `stac.CCE_AREA` | none in the inputs: `href` InPort 64349, `citation`                                      |
+| `aquamaps_native`                         | none: the surfaces are global                                                         |                                                                                                          |                                                                                          |
+
+No collection names a place of the gazetteer (no input holds a place id), and none has a review yet.
+
+### Items another repository writes (`sdm-conform`, `cog-assets`)
+
+The `aquamaps_eov` Items are written by `oceanmetrics/workflows` `R/eov_share.R` (`stac_item_eov`), rewritten here by
+`cog-assets` and published by `publish.sh --only aquamaps_eov`. The harvest of the published catalog on 2026-12-03
+found all 16 invalid: `sdm:env_datetime` is the string `"2019-10"` where the specification asks for `[start, end]`,
+and the datacube extension is declared by an Item that has no `cube:dimensions` (the Collection has them; an Item is
+one cell of that cube, `atlas:dims`). `sdm.conform` repairs a document in place and says what it changed:
+
+- the stac-sdm 1.0.0 identifier becomes the 1.1.0 one (1.1.0 is additive);
+- an `sdm:env_datetime` given as one date becomes the interval of that period (`sdm.env_interval`: `"2019-10"` gives
+  `["2019-10-01T00:00:00Z", "2019-10-31T23:59:59Z"]`; a text it cannot read is refused, not guessed);
+- the datacube extension is no longer declared by a document without `cube:dimensions`.
+
+`cog-assets` now does this to every Item it rewrites and refuses one that then fails the stac-sdm schema, so the next
+run of `aquamaps_eov.qmd` writes valid Items. `sdm-conform` does only this, to Items and Collections, with no COG at
+hand: all or nothing, every document must validate afterwards (`--offline`: the bundled schemas only) or none is
+written. `R/eov_share.R` itself is not changed by this: until it is (its lines that write `sdm:env_datetime`, the
+1.0.0 identifier and the datacube declaration of an Item), an upload of its Items that skips `cog-assets` brings the
+defects back.
+
+To republish the 16 published Items (and `collection.json`, which only changes identifier) without the workflow:
+
+```sh
+stage=$(mktemp -d)
+aws s3 cp s3://oceanmetrics.io-public/atlas/aquamaps_eov/collection.json "$stage/aquamaps_eov/collection.json"
+aws s3 sync s3://oceanmetrics.io-public/atlas/aquamaps_eov/items "$stage/aquamaps_eov/items"
+uv run pipeline/build.py sdm-conform "$stage"/aquamaps_eov/items/*.json "$stage/aquamaps_eov/collection.json"
+ATLAS_STAGE="$stage" pipeline/publish.sh --only aquamaps_eov            # dry run: the Items and collection.json (no COG is staged)
+ATLAS_STAGE="$stage" pipeline/publish.sh --only aquamaps_eov --really
+```
+
+Checked on copies of the 16 published Items and the collection on 2026-12-03 (nothing published): each Item changes
+in those three places only and then passes stac-sdm 1.1.0, STAC core and every extension it declares; every file
+changes size, so `--size-only` skips none.
 
 ## `sefsc_gm` version 2 (restricted): Gulf surveys and density models on one hexagon grid
 
@@ -37,7 +129,8 @@ stage while the notebook's `DONE` is missing, older than a file, or lists a file
   booleans stay MVT booleans), and refuses a PMTiles that lost a field;
 - writes `atlas:overlays` (`OVERLAYS` + `overlays_block`, the contract the app implements: array order = panel and draw
   order, first on top; `fields` = popup order; `filter_field` = the `|token|` property a density-model Item's
-  `atlas:overlay_filter` matches), one Item per values column (`stac.sefsc_items`), the collection (`stac.sefsc_collection`,
+  `atlas:overlay_filter` matches), one Item per values column (`stac.sefsc_items`: the `values` asset and, as the
+  geometry of its `sdm:areas`, the hexagon tiles as a `hex` asset of role `area`), the collection (`stac.sefsc_collection`,
   `version: "2"`, a `predecessor-version` link to v1 `?c=msens-v8-gm` and no successor link anywhere public), the
   GeoParquet downloads, the tables, `README.md` (`docs.sefsc_readme`) and a thumbnail.
 
@@ -85,8 +178,9 @@ for (m in c("risk", "share")) {
 ```
 
 It writes `score_<metric>_3857.tif` beside each COG and rewrites each Item in place with the `cog_3857` asset (href
-`../score_<metric>_3857.tif`), `proj:code` on both assets and the Item, and per band statistics and histograms; it
-refuses an Item that then fails the `cog` profile. The upload chunk's `aws s3 sync` carries the `_3857.tif` files with
+`../score_<metric>_3857.tif`), `proj:code` on both assets and the Item, and per band statistics and histograms, and
+as stac-sdm 1.1.0 asks (`sdm.conform`, above); it refuses an Item that then fails the `cog` profile or the stac-sdm
+schema. The upload chunk's `aws s3 sync` carries the `_3857.tif` files with
 the rest (`image/tiff`, from the extension). The `density` assets (roles `["reference"]`) take the same call with `--key density`: the copy goes under
 `density_3857` (roles `["reference", "visual"]`, so `pickCogAssets` never draws it in place of `cog_3857`), and an empty
 band of a reference asset gets only `valid_percent` 0. Done for the published `density_risk.tif` and `density_share.tif`

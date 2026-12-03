@@ -1,4 +1,4 @@
-"""STAC 1.1 writers for the atlas catalog: collections, items and the root catalog (stac-sdm v1.0.0)."""
+"""STAC 1.1 writers for the atlas catalog: collections, items and the root catalog (stac-sdm v1.1.0)."""
 
 from __future__ import annotations
 
@@ -8,11 +8,13 @@ import json
 from pathlib import Path
 
 from . import biotrack as bt
+from . import sdm
 
 STAC_VERSION = "1.1.0"
 
 EXT = {
-  "sdm":        "https://marinesensitivity.github.io/stac-sdm/v1.0.0/schema.json",
+  # stac-sdm 1.1.0, https://oceanmetrics.io/stac-sdm/v1.1.0/schema.json: every Item and Collection names it
+  "sdm":        sdm.IDENTIFIER,
   "scientific": "https://stac-extensions.github.io/scientific/v1.0.0/schema.json",
   "table":      "https://stac-extensions.github.io/table/v1.2.0/schema.json",
   "datacube":   "https://stac-extensions.github.io/datacube/v2.2.0/schema.json",
@@ -80,6 +82,20 @@ INDICATOR_METHOD = (
   "(the public uncertainty metric). Groups: all, fish, ray, redlisted, shark, turtle.")
 SPECIES_METHOD = "integrated spatial occupancy model, spOccupancy"
 
+# sdm:areas of both BioTrack collections: the hexagon grid is the models' study area (fid.geojson, T. Couto's method
+# description: "10-km hexagonal cells covering the US Atlantic, the Gulf of Mexico, and the Caribbean"), and every
+# surface holds values on its cells only. The cells are the `hex` asset of the Collection and of each Item.
+BIOTRACK_AREA = {
+  "roles": ["mask"],
+  "title": "MBON BioTrack model grid: 10 km hexagons over the US Atlantic, the Gulf of Mexico and the Caribbean",
+  "description": (
+    "Detection histories were built and the occupancy models fitted across this grid of 10-km hexagonal cells; "
+    "every surface holds values on these cells only, so a place outside the grid was not modelled, which is not "
+    "the same as unsuitable. The cells are the `hex` asset (PMTiles, layer `hex`, feature id `FID`)."),
+  "scheme": "prediction_grid",
+  "asset": "hex",
+}
+
 GROUP_TITLES = {"all": "all species", "fish": "fish", "ray": "rays", "redlisted": "red-listed species",
                 "shark": "sharks", "turtle": "turtles"}
 
@@ -107,16 +123,13 @@ def write_json(path: Path, obj: dict) -> None:
   path.write_text(json.dumps(obj, indent=2, ensure_ascii=False) + "\n")
 
 
-# the stac-sdm version that has `sdm:value_column`; `EXT["sdm"]` is the one the documents name
-SDM_1_1_0 = "https://oceanmetrics.io/stac-sdm/v1.1.0/schema.json"
-
-
 def sdm_value_columns(items: dict[str, dict]) -> dict[str, dict]:
   """the Items given, each table asset with `atlas:value_column` also naming that column in `sdm:value_column`
-  when the Item names the stac-sdm 1.1.0 identifier, the version that added the field. A 1.0.0 document is left
-  as it is: its schema refuses an `sdm:` key it does not know. `atlas:value_column` stays, the app reads it."""
+  when the Item names the stac-sdm 1.1.0 identifier (`EXT["sdm"]`, which every Item of this pipeline does), the
+  version that added the field. A document that names 1.0.0 is left as it is: its schema refuses an `sdm:` key it
+  does not know. `atlas:value_column` stays, the app reads it."""
   for item in items.values():
-    if SDM_1_1_0 not in item.get("stac_extensions", []):
+    if EXT["sdm"] not in item.get("stac_extensions", []):
       continue
     for a in item.get("assets", {}).values():
       if "atlas:value_column" in a:
@@ -227,7 +240,7 @@ def indicators_collection(bbox: list[float], values_columns: list[str], dtypes: 
         "table:columns": species_table_columns(),
       },
     }
-  return {
+  return declared({
     "type": "Collection",
     "stac_version": STAC_VERSION,
     "stac_extensions": [EXT["sdm"], EXT["scientific"], EXT["table"], EXT["datacube"], EXT["web_map"],
@@ -327,7 +340,7 @@ def indicators_collection(bbox: list[float], values_columns: list[str], dtypes: 
       {"rel": "license", "href": "https://creativecommons.org/licenses/by/4.0/", "type": "text/html",
        "title": "CC-BY-4.0"},
     ],
-  }
+  })
 
 
 def now_rfc3339() -> str:
@@ -408,7 +421,7 @@ def indicator_items(bbox: list[float], value_ranges: dict[str, tuple[float, floa
           },
           "collection": "biotrack_indicators",
         }
-  return sdm_value_columns(items)
+  return sdm_value_columns({k: declared(v) for k, v in items.items()})
 
 
 # ---- biotrack_species (restricted) ----
@@ -439,7 +452,7 @@ def species_collection(bbox: list[float], taxa_rows: list[dict], n_hex: int, cel
     assets[key] = {"href": f"./{key}.parquet", "type": PARQUET, "roles": ["data"],
                    "title": info["title"], "atlas:key_column": "FID", "table:row_count": n_hex,
                    "table:columns": info["columns"]}
-  return {
+  return declared({
     "type": "Collection",
     "stac_version": STAC_VERSION,
     "stac_extensions": [EXT["sdm"], EXT["scientific"], EXT["table"], EXT["datacube"], EXT["web_map"],
@@ -489,7 +502,7 @@ def species_collection(bbox: list[float], taxa_rows: list[dict], n_hex: int, cel
       {"rel": "license", "href": "https://creativecommons.org/licenses/by/4.0/", "type": "text/html",
        "title": "CC-BY-4.0"},
     ],
-  }
+  })
 
 
 def species_items(bbox: list[float], taxa_rows: list[dict], value_ranges: dict[tuple[int, str], tuple[float, float]]) -> dict[str, dict]:
@@ -548,7 +561,7 @@ def species_items(bbox: list[float], taxa_rows: list[dict], value_ranges: dict[t
         },
         "collection": "biotrack_species",
       }
-  return sdm_value_columns(items)
+  return sdm_value_columns({k: declared(v) for k, v in items.items()})
 
 
 # ---- swfsc_cce_becker2020b (restricted) ----
@@ -612,6 +625,21 @@ CCE_METHOD_DETAIL = (
   "Ecosystem) fit to NOAA SWFSC ship surveys 1991-2018 (Becker et al. 2020); Summer-Fall (July-November) density "
   "in animals per km2 and its coefficient of variation, as delivered, area-weighted onto the 0.05 degree global "
   "grid by Ocean Metrics.")
+# sdm:areas: the delivered predictions cover the models' prediction cells in the California Current Ecosystem and a
+# COG is nodata everywhere else (swfsc_cce.valid_bbox reads each Item's bbox from it). The ingest keeps no polygon of
+# the study area, so the area names the dataset it comes from (InPort 64349), not a geometry.
+CCE_AREA = {
+  "roles": ["mask"],
+  "title": "California Current Ecosystem: the prediction cells of the SWFSC models (Becker et al. 2020)",
+  "description": (
+    "Density and its coefficient of variation are delivered for the models' prediction cells in the California "
+    "Current Ecosystem (InPort 64349, 0.1 degree cells) and area-weighted onto the 0.05 degree grid; every other "
+    "cell of a COG is nodata, which means not modelled, not zero density. No polygon of the study area is "
+    "published with this collection: an Item's bbox is the extent of its valid cells."),
+  "scheme": "prediction_grid",
+  "href": CCE_INPORT,
+  "citation": CCE_CITATION,
+}
 CCE_VARIABLES = ["density", "cv"]
 CCE_VARIABLE_LABELS = {"density": "Density (animals per km²)", "cv": "Coefficient of variation"}
 CCE_UNITS = {"density": "animals/km2", "cv": "unitless"}
@@ -699,7 +727,7 @@ def cce_collection(rows: list[dict], bbox: list[float], base_url: str, assets: d
   if len(set(ids)) != len(ids):
     raise ValueError("duplicate worms_id in models.csv")
   n = len(rows)
-  return {
+  return declared({
     "type": "Collection",
     "stac_version": STAC_VERSION,
     "stac_extensions": [EXT["sdm"], EXT["scientific"], EXT["datacube"], EXT["contacts"], EXT["raster"], EXT["file"]],
@@ -753,7 +781,7 @@ def cce_collection(rows: list[dict], bbox: list[float], base_url: str, assets: d
       {"rel": "license", "href": CCE_INPORT, "type": "text/html",
        "title": "NOAA Fisheries use constraints (No Warranty), InPort 64349"},
     ],
-  }
+  })
 
 
 def cce_items(rows: list[dict], bbox: list[float] | dict[int, list[float]], base_url: str,
@@ -832,7 +860,7 @@ def cce_items(rows: list[dict], bbox: list[float] | dict[int, list[float]], base
         },
         "collection": CCE_ID,
       }
-  return items
+  return {k: declared(v) for k, v in items.items()}
 
 
 # ---- sefsc_gm v2 (restricted): Gulf line-transect surveys + density models on one hexagon grid ----
@@ -899,6 +927,21 @@ SEFSC_METHOD_DETAIL = (
   "day-weighted mean of the twelve months, an unmodelled month counting as 0. Survey layers: on-effort length, "
   "sightings and individuals per hexagon and month from the delivered effort segments and sightings.")
 
+# sdm:areas: the density models are predicted per hexagon of their own 40 km2 grid (hexagons.parquet, as delivered
+# with NCEI 0256800 v2.2) and the survey layers are tallied on the same hexagons; a surface holds values on them
+# only. The hexagons are the `hex` asset of the Collection and of each Item.
+SEFSC_AREA = {
+  "roles": ["mask"],
+  "title": "Gulf model hexagons (40 km²) of the NOAA SEFSC density models (NCEI 0256800 v2.2)",
+  "description": (
+    "The density models are predicted per hexagon of this grid, as delivered, and the survey layers are tallied "
+    "on the same hexagons; every surface holds values on these hexagons only, so a place outside the grid was "
+    "not modelled, which is not the same as zero density. The hexagons are the `hex` asset (PMTiles, layer "
+    "`hex`, feature id `FID` = HEXID)."),
+  "scheme": "prediction_grid",
+  "asset": "hex",
+}
+
 
 def sefsc_layer_order(models: list[dict]) -> list[str]:
   """the layer dimension: the three survey layers, then the models alphabetically by their label."""
@@ -943,7 +986,7 @@ def sefsc_collection(models: list[dict], layers: list[dict], bbox: list[float], 
   for o in overlays:
     if o["asset"] not in assets:
       raise ValueError(f"overlay {o['id']}: asset {o['asset']} is not a collection asset")
-  return {
+  return declared({
     "type": "Collection",
     "stac_version": STAC_VERSION,
     "stac_extensions": [EXT["sdm"], EXT["scientific"], EXT["table"], EXT["datacube"], EXT["contacts"],
@@ -1006,7 +1049,7 @@ def sefsc_collection(models: list[dict], layers: list[dict], bbox: list[float], 
       {"rel": "describedby", "href": SEFSC_NCEI_ISO, "type": "text/html", "title": "NCEI 0256800 metadata (ISO 19115-2)"},
       {"rel": "license", "href": CCE_LICENSE_URL, "type": "text/html", "title": SEFSC_LICENSE_TITLE},
     ],
-  }
+  })
 
 
 def sefsc_items(models: list[dict], layers: list[dict], bbox: list[float],
@@ -1062,10 +1105,37 @@ def sefsc_items(models: list[dict], layers: list[dict], bbox: list[float],
         "values": {"href": "../values.parquet", "type": PARQUET, "roles": ["data"], "title": f"{col} by FID",
                    "atlas:key_column": "FID", "atlas:value_column": col,
                    "table:columns": [{"name": "FID", "type": "int64"}, {"name": col, "type": "double"}]},
+        # the collection's hexagon tiles, here as the geometry of the Item's sdm:areas (role `area`); the app draws
+        # an Item's own `hex` asset as it draws the collection's (the same file, layer and id field)
+        "hex": {"href": "../hex.pmtiles", "type": PMTILES, "roles": ["area"],
+                "title": "40 km² model hexagons (geometry + FID = HEXID only)", "pmtiles:layers": ["hex"],
+                "atlas:id_field": "FID"},
       },
       "collection": SEFSC_ID,
     }
-  return sdm_value_columns(items)
+  return sdm_value_columns({k: declared(v) for k, v in items.items()})
+
+
+# ---- sdm:areas and sdm:reviews (optional, per collection) ----
+# what limited a collection's models, and who reviewed its surfaces: {<collection id>: {"areas": [...], "reviews":
+# [...]}}, both optional, written by `declared` into the Collection and each of its Items and checked against the
+# stac-sdm 1.1.0 schema by stacsdm4py (the keys and the rules: `sdm.declare`, pipeline/README.md "sdm:areas and
+# sdm:reviews"). An area is declared only where the inputs record it: a collection whose models were not limited to
+# an area has no entry (aquamaps_native is global), and a place of the gazetteer is named (`gazetteer`
+# https://oceanmetrics.io/places with `ids`) only by an id the gazetteer really holds.
+SDM_DECLARED: dict[str, dict[str, list[dict]]] = {
+  "biotrack_indicators": {"areas": [BIOTRACK_AREA]},
+  "biotrack_species":    {"areas": [BIOTRACK_AREA]},
+  CCE_ID:                {"areas": [CCE_AREA]},
+  SEFSC_ID:              {"areas": [SEFSC_AREA]},
+}
+
+
+def declared(doc: dict) -> dict:
+  """`doc`, a Collection or an Item of this pipeline, with the `sdm:areas` and `sdm:reviews` its collection declares
+  in `SDM_DECLARED` (none: left as it is), each checked by stacsdm4py (`sdm.declare`)."""
+  cid = doc.get("id") if doc.get("type") == "Collection" else doc.get("collection")
+  return sdm.declare(doc, SDM_DECLARED.get(cid))
 
 
 # ---- root catalog ----
@@ -1200,7 +1270,7 @@ def check_stac_required(obj: dict) -> list[str]:
   if kind == "Feature" or "sdm:response_type" in obj:
     bad += [f"missing {k}" for k in REQUIRED_SDM if k not in src]
     if EXT["sdm"] not in obj.get("stac_extensions", []):
-      bad.append("stac-sdm extension not declared")
+      bad.append("stac-sdm 1.1.0 extension not declared")
   return bad
 
 

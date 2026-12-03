@@ -1,6 +1,10 @@
 # Proposal: stac-sdm v1.1, multi-species products
 
-Status: draft from the OceanMetrics Atlas BioTrack pipeline (2026-10-14). Target: `marinesensitivity/stac-sdm`.
+Status: historical. This is what the OceanMetrics Atlas BioTrack pipeline proposed on 2026-10-14. stac-sdm 1.1.0 was
+released on 2026-12-03 (<https://oceanmetrics.io/stac-sdm/>, identifier
+`https://oceanmetrics.io/stac-sdm/v1.1.0/schema.json`) and is what the pipeline writes; where this text and the
+released specification differ, the specification is right (it has `richness`, `uncertainty`, `sdm:taxa` and
+`sdm:aggregation`; it has no `sdm:taxa_href`). The BioTrack indicators still use the stopgap below (`mixed`).
 
 ## Why
 
