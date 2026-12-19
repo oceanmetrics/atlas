@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { topSearchShown, topSearchPlaceholder } from "./topSearch";
   import Wordmark from "../lib/brand/Wordmark.svelte";
   // The hydrated shell. Reads and writes view state ONLY through src/lib/state (createSelStore ->
   // history.replaceState, never pushState -- CLAUDE.md "URL-is-the-view"; see
@@ -1995,6 +1996,7 @@
     />
   </div>
 
+  {#if topSearchShown(sel.lens)}
   <label class="search-field topbar-desktop-only" data-tour="search" data-control="search">
     <Icon name="search" size={16} />
     {#if sel.lens === "species" && SpeciesPickerComp}
@@ -2021,11 +2023,12 @@
     {:else}
       <input
         type="search"
-        aria-label="Search species and places"
-        placeholder="Search species and places"
+        aria-label={topSearchPlaceholder(sel.lens)}
+        placeholder={topSearchPlaceholder(sel.lens)}
       />
     {/if}
   </label>
+  {/if}
 
   <span class="spacer"></span>
 
@@ -2200,16 +2203,18 @@
        this width) and opens the SAME search content in a modal -- see `openPhoneSearch`'s own
        header comment. Desktop never renders this (`topbar-phone-only`, the same class the ⋯
        trigger itself carries). -->
+  {#if topSearchShown(sel.lens)}
   <button
     type="button"
     class="tool topbar-phone-only"
     data-tour="search-phone"
     data-control="search-phone"
-    aria-label="Search species and places"
+    aria-label={sel.lens === "scores" ? "Search regions" : "Search species"}
     onclick={openPhoneSearch}
   >
     <Icon name="search" size={18} />
   </button>
+  {/if}
   <!-- R2 (docs/usability.md §7): About + Feedback + the phone ⋯ menu -- ONE mount line, per this
        round's own instructions (U5/U6 touch the rail and Report/Help/theme in parallel; see
        TopBarActions.svelte's header for why this stays a separate component). Its "Docs" item
@@ -2796,8 +2801,8 @@
           <input
             type="search"
             class="search-field-phone-input"
-            aria-label="Search species and places"
-            placeholder="Search species and places"
+            aria-label={topSearchPlaceholder(sel.lens)}
+            placeholder={topSearchPlaceholder(sel.lens)}
           />
         {/if}
       </div>
