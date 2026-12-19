@@ -140,7 +140,11 @@ const settle = (check: () => void) =>
   });
 
 beforeEach(async () => {
-  vi.stubGlobal("history", { state: null, replaceState: () => undefined });
+  vi.stubGlobal("history", {
+    state: null,
+    replaceState: () => undefined,
+    pushState: () => undefined,
+  });
   installed.opts = null;
   installed.count = 0;
   onCellClick = vi.fn<() => void>();
