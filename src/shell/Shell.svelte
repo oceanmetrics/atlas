@@ -1997,37 +1997,37 @@
   </div>
 
   {#if topSearchShown(sel.lens)}
-  <label class="search-field topbar-desktop-only" data-tour="search" data-control="search">
-    <Icon name="search" size={16} />
-    {#if sel.lens === "species" && SpeciesPickerComp}
-      {@const Comp = SpeciesPickerComp}
-      <Comp
-        index={speciesLens.taxaIndex}
-        selected={sel.sp}
-        usOnly={sel.us}
-        onSelect={(key: string) => speciesLens.selectSpecies(key)}
-        onSetUsOnly={(enabled: boolean) => speciesLens.setUsOnly(enabled)}
-        onSearchLogged={(query: string) => analytics.track("search_species", { query })}
-        onFocusIndex={() => speciesLens.ensureTaxaIndex()}
-      />
-    {:else if __LENS_SCORES__ && sel.lens === "scores" && ScoresSearchComp && scoresLens}
-      <!-- the Scores lens' Program Area / coordinate / region search: resolves a match into the
+    <label class="search-field topbar-desktop-only" data-tour="search" data-control="search">
+      <Icon name="search" size={16} />
+      {#if sel.lens === "species" && SpeciesPickerComp}
+        {@const Comp = SpeciesPickerComp}
+        <Comp
+          index={speciesLens.taxaIndex}
+          selected={sel.sp}
+          usOnly={sel.us}
+          onSelect={(key: string) => speciesLens.selectSpecies(key)}
+          onSetUsOnly={(enabled: boolean) => speciesLens.setUsOnly(enabled)}
+          onSearchLogged={(query: string) => analytics.track("search_species", { query })}
+          onFocusIndex={() => speciesLens.ensureTaxaIndex()}
+        />
+      {:else if __LENS_SCORES__ && sel.lens === "scores" && ScoresSearchComp && scoresLens}
+        <!-- the Scores lens' Program Area / coordinate / region search: resolves a match into the
            lens' own selectZone / selectCoordinate / selectRegion -->
-      {@const SearchComp = ScoresSearchComp}
-      <SearchComp
-        {boot}
-        onSelectZone={(unit: string, key: string) => scoresLens?.selectZone(unit, key)}
-        onSelectCoord={(lon: number, lat: number) => void scoresLens?.selectCoordinate(lon, lat)}
-        onSelectRegion={(key: string) => scoresLens?.selectRegion(key)}
-      />
-    {:else}
-      <input
-        type="search"
-        aria-label={topSearchPlaceholder(sel.lens)}
-        placeholder={topSearchPlaceholder(sel.lens)}
-      />
-    {/if}
-  </label>
+        {@const SearchComp = ScoresSearchComp}
+        <SearchComp
+          {boot}
+          onSelectZone={(unit: string, key: string) => scoresLens?.selectZone(unit, key)}
+          onSelectCoord={(lon: number, lat: number) => void scoresLens?.selectCoordinate(lon, lat)}
+          onSelectRegion={(key: string) => scoresLens?.selectRegion(key)}
+        />
+      {:else}
+        <input
+          type="search"
+          aria-label={topSearchPlaceholder(sel.lens)}
+          placeholder={topSearchPlaceholder(sel.lens)}
+        />
+      {/if}
+    </label>
   {/if}
 
   <span class="spacer"></span>
@@ -2204,16 +2204,16 @@
        header comment. Desktop never renders this (`topbar-phone-only`, the same class the ⋯
        trigger itself carries). -->
   {#if topSearchShown(sel.lens)}
-  <button
-    type="button"
-    class="tool topbar-phone-only"
-    data-tour="search-phone"
-    data-control="search-phone"
-    aria-label={sel.lens === "scores" ? "Search regions" : "Search species"}
-    onclick={openPhoneSearch}
-  >
-    <Icon name="search" size={18} />
-  </button>
+    <button
+      type="button"
+      class="tool topbar-phone-only"
+      data-tour="search-phone"
+      data-control="search-phone"
+      aria-label={sel.lens === "scores" ? "Search regions" : "Search species"}
+      onclick={openPhoneSearch}
+    >
+      <Icon name="search" size={18} />
+    </button>
   {/if}
   <!-- R2 (docs/usability.md §7): About + Feedback + the phone ⋯ menu -- ONE mount line, per this
        round's own instructions (U5/U6 touch the rail and Report/Help/theme in parallel; see

@@ -9,7 +9,6 @@
 - **The top search box is gone from the Collections view**, where it answered nothing. The Species view's box
   says "Search species".
 
-
 ## 0.7.0 (2026-11-13)
 
 - **A collection's own vector layers** (`atlas:overlays`, for vetting NOAA SEFSC's Gulf surveys with the
