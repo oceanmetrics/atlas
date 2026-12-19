@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Places: a clearer failure for an outline the statistics service refuses.** Rings of fewer than four
+  points (left by coordinate rounding, 94 of them in Florida Keys) are dropped before the request, so that
+  sanctuary now gets its summary; an outline with no area left is not sent. A 4xx answer now reads "the
+  statistics service could not use this outline" instead of blaming the tile server.
+- **The top search box is gone from the Collections view**, where it answered nothing. The Species view's box
+  says "Search species".
+
+
 ## 0.7.0 (2026-11-13)
 
 - **A collection's own vector layers** (`atlas:overlays`, for vetting NOAA SEFSC's Gulf surveys with the
