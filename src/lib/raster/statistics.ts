@@ -15,7 +15,7 @@
 // the polygon clips counts as a fraction), so the pixel count shown is rounded. A transport failure
 // still resolves `{ok: false, error.kind: "network"}` and the UI says so, never a number.
 import type { Feature } from "geojson";
-import type { Loaded } from "../catalog/load";
+import type { LoadError, Loaded } from "../catalog/load";
 import { polygonsOf, type AreaGeometry, type Position, type Ring } from "../geo/types";
 import { encodeUrlReserved } from "./urlEncode";
 import { DEFAULT_TITILER_CONFIG, type TitilerConfig } from "./tiles";
@@ -97,6 +97,57 @@ export function wrapForRaster(geometry: AreaGeometry): AreaGeometry {
     : { type: "MultiPolygon", coordinates: parts };
 }
 
+// --- degenerate rings ------------------------------------------------------------------------------
+
+/** a closed linear ring needs at least four positions (GeoJSON, RFC 7946 3.1.6). */
+const MIN_RING_POSITIONS = 4;
+
+/**
+ * The geometry without the rings the statistics service refuses (HTTP 422): quantising a place to
+ * 10^-3 deg collapses tiny islands and holes to three-point rings. Every ring with fewer than four
+ * positions is dropped; a polygon whose OUTER ring is dropped goes with its holes, and a multipolygon
+ * left with no part is gone too. `null` = nothing usable is left (the outline has no area to send).
+ */
+export function dropDegenerateRings(geometry: AreaGeometry): AreaGeometry | null {
+  const parts: Ring[][] = [];
+  for (const rings of polygonsOf(geometry)) {
+    if (!rings[0] || rings[0].length < MIN_RING_POSITIONS) continue;
+    parts.push(rings.filter((r) => r.length >= MIN_RING_POSITIONS));
+  }
+  if (parts.length === 0) return null;
+  return geometry.type === "Polygon"
+    ? { type: "Polygon", coordinates: parts[0] }
+    : { type: "MultiPolygon", coordinates: parts };
+}
+
+// --- the failures ---------------------------------------------------------------------------------
+
+/** the words for an outline with no usable area (never sent). */
+export const NO_AREA_MESSAGE = "this outline has no usable area for statistics";
+
+/** the words for an outline the statistics service answered with a 4xx. */
+export const REJECTED_MESSAGE = "the statistics service could not use this outline";
+
+/** the HTTP status a transport error carries (`fetchPostJson` sets `status`), else `null`. */
+function statusOf(e: unknown): number | null {
+  const status = (e as { status?: unknown } | null)?.status;
+  return typeof status === "number" ? status : null;
+}
+
+/**
+ * A failed POST as a {@link LoadError}. The server WAS reached on a 4xx, so that is `kind: "http"`
+ * and says the outline was rejected; a transport failure (offline, CORS) or a 5xx is `kind:
+ * "network"`, which the UI words as "the tile server could not be reached".
+ */
+export function statisticsFailure(url: string, e: unknown): LoadError {
+  const status = statusOf(e);
+  if (status !== null && status >= 400 && status < 500) {
+    return { kind: "http", url, status, message: REJECTED_MESSAGE };
+  }
+  const message = e instanceof Error ? e.message : String(e);
+  return { kind: "network", url, message };
+}
+
 // --- the response ---------------------------------------------------------------------------------
 
 function finite(v: unknown): number | null {
@@ -147,17 +198,16 @@ export function createTitilerStatisticsSource(
   return {
     async statistics(req) {
       const url = titilerStatisticsUrl(config, req.cogUrl, req.bidx);
-      const body: Feature = {
-        type: "Feature",
-        properties: {},
-        geometry: wrapForRaster(req.geometry),
-      };
+      const usableGeometry = dropDegenerateRings(wrapForRaster(req.geometry));
+      if (!usableGeometry) {
+        return { ok: false, error: { kind: "schema", url, message: NO_AREA_MESSAGE } };
+      }
+      const body: Feature = { type: "Feature", properties: {}, geometry: usableGeometry };
       let raw: unknown;
       try {
         raw = await postJson(url, body);
       } catch (e) {
-        const message = e instanceof Error ? e.message : String(e);
-        return { ok: false, error: { kind: "network", url, message } };
+        return { ok: false, error: statisticsFailure(url, e) };
       }
       const value = parseStatistics(raw);
       return value
@@ -177,6 +227,6 @@ export const fetchPostJson: PostJson = async (url, body) => {
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
   return res.json();
 };
