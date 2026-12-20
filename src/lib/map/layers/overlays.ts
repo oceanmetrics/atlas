@@ -53,7 +53,10 @@ export function overlayFillLayer(spec: PlaceOverlaySpec): LayerSpecification {
     type: "fill",
     source: overlaySourceId(spec.slug),
     "source-layer": spec.sourceLayer,
-    paint: { "fill-color": spec.fillColor, "fill-opacity": OVERLAY_FILL_OPACITY },
+    paint: {
+      "fill-color": spec.fillPaint ?? spec.fillColor,
+      "fill-opacity": spec.fillOpacity ?? OVERLAY_FILL_OPACITY,
+    },
   });
 }
 
@@ -63,7 +66,7 @@ export function overlayLineLayer(spec: PlaceOverlaySpec): LayerSpecification {
     type: "line",
     source: overlaySourceId(spec.slug),
     "source-layer": spec.sourceLayer,
-    paint: { "line-color": spec.lineColor, "line-width": spec.lineWidth },
+    paint: { "line-color": spec.linePaint ?? spec.lineColor, "line-width": spec.lineWidth },
   });
 }
 
@@ -74,10 +77,10 @@ export function overlayCircleLayer(spec: PlaceOverlaySpec): LayerSpecification {
     source: overlaySourceId(spec.slug),
     "source-layer": spec.sourceLayer,
     paint: {
-      "circle-color": spec.fillColor,
+      "circle-color": spec.fillPaint ?? spec.fillColor,
       "circle-radius": OVERLAY_CIRCLE_RADIUS,
-      "circle-stroke-color": spec.lineColor,
-      "circle-stroke-width": 1,
+      "circle-stroke-color": spec.linePaint ?? spec.lineColor,
+      "circle-stroke-width": spec.lineWidth,
     },
   });
 }

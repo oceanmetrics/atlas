@@ -10,8 +10,11 @@ import { joinCredits } from "../lib/gazetteer/config";
 import type { Layer } from "@oceanmetrics/places";
 import type { TiledLayer } from "../lib/gazetteer/manifest";
 import type { PlaceOverlaySpec } from "../lib/map/types";
+import type { ExpressionSpecification } from "maplibre-gl";
 import type { OvSubsets } from "../lib/gazetteer/overlayUrl";
 import { countWords } from "../lib/placePicker/selection";
+import type { OvStyles } from "../lib/gazetteer/overlayStyleUrl";
+import { rampPlaceColors, resolveStyle, stylePaint } from "./overlayStyle";
 
 export type OverlayKind = PlaceOverlaySpec["kind"];
 
@@ -190,37 +193,50 @@ export function groupOverlays(layers: readonly OverlayLayer[]): OverlayGroup[] {
 
 // --- what the map draws -------------------------------------------------------------------------------
 
+/** a collection's places as its style's ramp orders them (the gazetteer's place list, read when a ramp is chosen). */
+export type OverlayPlaceRows = Readonly<Record<string, readonly { id: string; name: string }[]>>;
+
 /** the composeStyle inputs for the layers that are ON (and listed): unknown slugs are skipped, order
  * follows `on` (so a link's order is the draw order), duplicates once. A collection with a subset (the
  * place picker's choice, `?ovp=` / `?ovx=`) carries it, so only those places are drawn; one without draws
- * every place, as a link from before the picker did. */
+ * every place, as a link from before the picker did. Each is painted in its style (`?ovs=`, `overlayStyle.ts`):
+ * its colours by its draw position when the link says nothing, a ramp's per-place colours once `rows` holds
+ * the collection's places. */
 export function overlaySpecs(
   layers: readonly OverlayLayer[],
   on: readonly string[],
   subsets: OvSubsets = {},
+  styles: OvStyles = {},
+  rows: OverlayPlaceRows = {},
 ): PlaceOverlaySpec[] {
-  const bySlug = new Map(layers.map((l) => [l.slug, l]));
   const out: PlaceOverlaySpec[] = [];
-  const seen = new Set<string>();
-  for (const slug of on) {
-    const l = bySlug.get(slug);
-    if (!l || seen.has(slug)) continue;
-    seen.add(slug);
+  drawnLayers(layers, on).forEach((l, index) => {
+    const slug = l.slug;
+    const r = resolveStyle(l, index, Object.hasOwn(styles, slug) ? styles[slug] : undefined);
+    const ramp = r.ramp && Object.hasOwn(rows, slug) ? rampPlaceColors(r.ramp, rows[slug]) : null;
+    const paint = stylePaint(r, ramp);
     out.push({
-      slug: l.slug,
+      slug,
       title: l.label,
       pmtiles: l.pmtiles,
       sourceLayer: l.sourceLayer,
       kind: l.kind,
-      fillColor: l.fillColor,
-      lineColor: l.lineColor,
-      lineWidth: l.lineWidth,
+      fillColor: r.fill,
+      lineColor: r.line,
+      lineWidth: r.width,
       attribution: l.attribution,
       ...(Object.hasOwn(subsets, slug)
         ? { subset: { mode: subsets[slug].mode, ids: [...subsets[slug].ids] } }
         : {}),
+      ...(typeof paint.fill === "string"
+        ? {}
+        : { fillPaint: paint.fill as ExpressionSpecification }),
+      ...(typeof paint.line === "string"
+        ? {}
+        : { linePaint: paint.line as ExpressionSpecification }),
+      ...(r.fillStep !== 1 ? { fillOpacity: r.fillOpacity } : {}),
     });
-  }
+  });
   return out;
 }
 
