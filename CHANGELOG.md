@@ -6,7 +6,16 @@
   drawing or deleting one), adds a browser history entry; Back and Forward restore the view from the URL.
   Map moves, sliders, typing, layer and boundary toggles and styles, and selecting a feature (a place row, a
   cell, a zone) still replace the entry, so Back does not walk through every tweak or click.
-- **marinesensitivity budget 475 -> 476 KB gzip:** the history and popstate handling of the selection store grew the shared entry under 0.2 KB gzip; CI measured 475.0 KB for main and just over it here.
+
+## 0.11.1 (2026-12-20)
+
+- **Places: a clearer failure for an outline the statistics service refuses.** Rings of fewer than four
+  points (left by coordinate rounding, 94 of them in Florida Keys) are dropped before the request, so that
+  sanctuary now gets its summary; an outline with no area left is not sent. A 4xx answer now reads "the
+  statistics service could not use this outline" instead of blaming the tile server.
+- **The top search box is gone from the Collections view**, where it answered nothing. The Species view's box
+  says "Search species".
+- **marinesensitivity budget 475 -> 476 KB gzip:** the shared shell grew under 0.2 KB gzip (the top search box is shown on two lenses by one function); CI measured 475.0 KB for main and just over it here.
 
 ## 0.11.0 (2026-12-20)
 
