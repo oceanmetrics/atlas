@@ -1,0 +1,15 @@
+diff --git a/src/lib/gazetteer/overlayUrl.ts b/src/lib/gazetteer/overlayUrl.ts
+index 49c1ed69..0ab6cec5 100644
+--- a/src/lib/gazetteer/overlayUrl.ts
++++ b/src/lib/gazetteer/overlayUrl.ts
+@@ -119,7 +119,9 @@ export function formatOvSubsets(subsets: OvSubsets | undefined): {
+     const out = Object.entries(subsets ?? {})
+       .filter(([slug, s]) => SLUG_RE.test(slug) && s.mode === mode && s.ids.length > 0)
+       .sort(([a], [b]) => (a < b ? -1 : 1))
+-      .map(([slug, s]) => `${slug}:${s.ids.slice(0, MAX_SUBSET_IDS).map(escapeId).join(",")}`);
++      // SEEDED FAULT (tests/faults/ov-subset-id-unescaped.patch): ids are written as they are, so an id
++      // holding a comma or a semicolon reads back as two places, or as another collection's pair
++      .map(([slug, s]) => `${slug}:${s.ids.slice(0, MAX_SUBSET_IDS).join(",")}`);
+     return out.length > 0 ? out.join(";") : null;
+   };
+   return { ovp: pairs("only"), ovx: pairs("except") };
