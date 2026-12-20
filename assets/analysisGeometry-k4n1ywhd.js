@@ -1,0 +1,1 @@
+import{f as e,u as t}from"./placeCodec-DY8hpBKl.js";function n(n){return t(e(n))}export{n as t};
