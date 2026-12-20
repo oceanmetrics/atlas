@@ -72,3 +72,15 @@ test("the Layers panel's Boundaries line names Summarize and opens it", async ({
     "true",
   );
 });
+
+// regression (2026-12-20): at 11px "Summarize" needed 58px idle and 63px pressed against the item's 56px and was
+// drawn as "Summa…". a long label takes the item's full width a pixel smaller (RailButton.svelte `.is-long`)
+test("the rail shows the whole word Summarize, idle and pressed", async ({ page }) => {
+  await gotoApp(page, "/?tour=off");
+  const label = page.locator(".railitem", { hasText: "Summarize" }).locator(".railitem-label");
+  const cut = () => label.evaluate((el) => el.scrollWidth > el.clientWidth);
+  await expect(label).toBeVisible();
+  expect(await cut()).toBe(false);
+  await page.locator(".railitem", { hasText: "Summarize" }).click();
+  expect(await cut()).toBe(false);
+});
