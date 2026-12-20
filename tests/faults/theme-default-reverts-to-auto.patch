@@ -7,6 +7,6 @@ diff --git a/instances/oceanmetrics/instance.json b/instances/oceanmetrics/insta
    "lenses": ["collection", "species"],
 -  "defaults": { "lens": "collection", "theme": "dark", "tour": "on", "bathymetry": "on" },
 +  "defaults": { "lens": "collection", "theme": "auto", "tour": "on", "bathymetry": "on" },
-   "tools": ["layers", "details", "table", "places"],
+   "tools": ["layers", "details", "places"],
    "pages": ["index", "catalog"],
    "repo": "oceanmetrics/atlas",

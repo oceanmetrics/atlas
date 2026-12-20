@@ -22,6 +22,13 @@
   used last still wins. MarineSensitivity is unchanged (its rail keeps Table).
 - The loading skeleton's rail has one pill per tool of the instance (`<!--instance:rail-items-->`), so a
   three-tool rail does not shift when it hydrates.
+- The rail shows a long label whole: "Summarize" was drawn as "Summa…" (63 px needed pressed, 56 given). A label
+  of more than 8 characters takes the item's full width a pixel smaller, with the same line box, so the item
+  and its loading skeleton keep their height.
+- **marinesensitivity budget 474 -> 475 KB gzip.** The shared shell grew 0.6 KB gzip (the Places | Table view in
+  the `ui=` token, the old-link rules, the rail label rule) and that instance had 0.3 KB of room: CI measured
+  473.7 KB on 0.8.0 and 474.3 KB here. The oceanmetrics build is at 445 of 450.
+- The seeded fault `theme-default-reverts-to-auto` is rebuilt against the instance file's new `tools` line.
 
 ## 0.8.0 (2026-12-20)
 
