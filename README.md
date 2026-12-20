@@ -29,7 +29,9 @@ npm run test:faults        # seeded-fault suite (tests/GATES.md)
 collection.json>` adds one unlisted collection to the picker (a private preview link).
 - **MarineSensitivity collections** are read by reference from `https://file.marinesensitivity.org/stac/`;
   the Species lens still reads one pinned MST release (`src/lib/release/mst.ts`).
-- **Gazetteer places**: `https://storage.oceanmetrics.io/gazetteer/` (`docs/gazetteer-places.md`).
+- **Gazetteer places**: `https://storage.oceanmetrics.io/gazetteer/` (`docs/gazetteer-places.md`). The Layers
+  panel's Boundaries draw its collections (`ov=`, `ovp=`, `ovx=`), each in a style of its own (`ovs=`, 0.11.0: one
+  colour, a ramp per place, single places, outline and fill; "The style of a collection" there).
 - **Rasters**: an Item whose COG has an EPSG:3857 copy (`cog_3857`) is drawn in the browser by
   `@oceanmetrics/map`'s `cogSlot` through the `cog://` protocol (`src/lib/raster/cog.ts`), with its legend from
   the STAC band `statistics` and `histogram` and its point read (the hover and click value, the flower's

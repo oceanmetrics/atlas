@@ -68,7 +68,9 @@ uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only 
   panel's Boundaries ("Add boundaries" opens its chooser, a boundary's count its places; 0.10.0) and Summarize's "Pick
   from gazetteer". It ends in Draw (`ov=` with `ovp=` only these / `ovx=` all but these, `overlayUrl.ts`) or Summarize
   these (`#pl=`, at most 20), worded by `pickerHost.ts` `pickerActions`; the host's own outcome is primary. The
-  Boundaries section lists only the collections that are on (no list of switches). The rules are plain
+  Boundaries section lists only the collections that are on (no list of switches); each row's swatch opens its style
+  (0.11.0: one colour, a ramp, single places, outline, fill; `ovs=`, `overlayStyleUrl.ts`; rules in
+  `src/places/overlayStyle*.ts` and `overlayLook.ts`, all lazy, never in the first load). The rules are plain
   TypeScript that import nothing outside their folder but MapLibre's types (they are to move to a platform package);
   `PlacePicker.svelte` only wires them and reads no URL and no gazetteer. The Layers panel's group is "Boundaries"
   (display only); the rail's **Summarize** tool (0.9.0; `src/places/SummarizePanel.svelte`) holds the Places list and
