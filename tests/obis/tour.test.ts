@@ -32,8 +32,8 @@ describe("the tour", () => {
       "layers",
       ...H3_TOUR_STEPS.map((s) => s.id),
       "click",
-      "table",
       "places",
+      "table",
     ]);
     expect(tourStepsForLens("collection")).toBe(COLLECTION_TOUR_STEPS);
     expect(tourStepsForLens("species", H3_TOUR_STEPS).map((s) => s.id)).not.toContain("h3-layer");

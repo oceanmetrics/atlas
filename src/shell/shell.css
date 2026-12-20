@@ -1054,3 +1054,10 @@ button.chip {
    "theme.x drifted 159px" catches, atlas-8-style: measured, not assumed). The ⋯ overflow trigger
    (phone-only) is `.tool.topbar-phone-only` for the identical reason -- see index.html's markup
    for all three; nothing below this comment styles them specially any more. */
+
+/* the species lens' Details: the Inputs section (the old Table tool, folded in) sits under the card */
+.species-inputs {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--divider);
+}
