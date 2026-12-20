@@ -92,6 +92,10 @@ test("a full interaction walk never calls history.pushState, and never grows his
   const panel = page.locator("#panel-region");
   await panel.locator('[data-panel-control="collapse"]').click();
   await panel.locator("button.panel-pill").click();
+  // the desktop search field and the phone-search trigger button (CSS-hidden here, still in the DOM)
+  // share the label; the role picks the field
+  await page.getByRole("searchbox", { name: /Search species and places/ }).click();
+  await page.keyboard.type("leatherback");
 
   const pushStateCalls = await page.evaluate(
     () => (window as unknown as { __pushStateCalls: unknown[] }).__pushStateCalls,

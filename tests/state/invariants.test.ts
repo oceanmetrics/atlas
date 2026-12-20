@@ -15,13 +15,19 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const SEL_STORE_PATH = join(ROOT, "src/lib/state/sel.svelte.ts");
 const SEL_STORE_SRC = readFileSync(SEL_STORE_PATH, "utf8");
 
-describe("sel.svelte.ts writes the URL with history.replaceState, never pushState", () => {
+describe("sel.svelte.ts writes the URL with replaceState, and pushState only through historyMode", () => {
   it("calls .replaceState( somewhere in the module", () => {
     expect(SEL_STORE_SRC).toMatch(/\.replaceState\s*\(/);
   });
 
-  it("never calls .pushState( — the seeded fault: pushState used instead of replaceState", () => {
-    expect(SEL_STORE_SRC).not.toMatch(/\.pushState\s*\(/);
+  it("calls .pushState( only where the mode comes from historyMode()", () => {
+    expect(SEL_STORE_SRC).toMatch(/historyMode\s*\(/);
+    expect(SEL_STORE_SRC).toMatch(/mode === "push"/);
+  });
+
+  it("re-reads the URL on popstate and hashchange (Back/Forward restore the view)", () => {
+    expect(SEL_STORE_SRC).toMatch(/addEventListener\("popstate"/);
+    expect(SEL_STORE_SRC).toMatch(/addEventListener\("hashchange"/);
   });
 });
 

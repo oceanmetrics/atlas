@@ -85,7 +85,11 @@ const READY: SubtreeOutcome = {
 };
 
 function layerAt(search: string, runner: (r: SubtreeRequest) => Promise<SubtreeOutcome>) {
-  vi.stubGlobal("history", { state: null, replaceState: () => undefined });
+  vi.stubGlobal("history", {
+    state: null,
+    replaceState: () => undefined,
+    pushState: () => undefined,
+  });
   vi.stubGlobal("document", {
     addEventListener: () => undefined,
     removeEventListener: () => undefined,

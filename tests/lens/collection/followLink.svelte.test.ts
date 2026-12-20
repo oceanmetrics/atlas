@@ -95,7 +95,11 @@ function click(value: number | null) {
 }
 
 beforeEach(async () => {
-  vi.stubGlobal("history", { state: null, replaceState: () => undefined });
+  vi.stubGlobal("history", {
+    state: null,
+    replaceState: () => undefined,
+    pushState: () => undefined,
+  });
   flyTo = vi.fn();
   flyToBounds = vi.fn();
   pointValue = vi.fn<ValueSource["pointValue"]>(async () => 42);

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0 (2026-12-20)
+
+- **Back works.** Changing the collection, or adding or removing a place (picking one in the place picker,
+  drawing or deleting one), adds a browser history entry; Back and Forward restore the view from the URL.
+  Map moves, sliders, typing, layer and boundary toggles and styles, and selecting a feature (a place row, a
+  cell, a zone) still replace the entry, so Back does not walk through every tweak or click.
+
 ## 0.11.1 (2026-12-20)
 
 - **Places: a clearer failure for an outline the statistics service refuses.** Rings of fewer than four

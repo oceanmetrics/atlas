@@ -48,7 +48,7 @@ uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only 
 ## Rules carried over from the MST atlas (still enforced by tests and scripts)
 
 - Relative base (`base: "./"`); never an absolute `/assets/` URL. URL is the view: every view state lives in the
-  query string or hash, written with `replaceState`. Places use the `g1` codec in the hash; gazetteer places by
+  query string or hash, written with `replaceState`, except a change of collection or of the places list (`src/lib/state/historyMode.ts`), which pushes an entry so Back returns to it; `popstate`/`hashchange` re-read the URL into the store. Places use the `g1` codec in the hash; gazetteer places by
   reference use the `p.` token (`docs/gazetteer-places.md`).
 - Data origins are formed in exactly one place (`src/lib/catalog/base.ts`), absolute, on the storage host chosen once in `src/lib/catalog/storage.ts` (`onStorage()` moves any storage-host url read from a release table onto it; other hosts pass through).
 - Numbers never come from the tile server: values come from Parquet (DuckDB-WASM or hyparquet); a raster Item with

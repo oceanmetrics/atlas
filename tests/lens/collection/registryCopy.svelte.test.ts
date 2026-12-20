@@ -67,7 +67,11 @@ const settle = (check: () => void) =>
 const drawnAsset = () => src.items[0]?.assets.cog_3857;
 
 beforeEach(async () => {
-  vi.stubGlobal("history", { state: null, replaceState: () => undefined });
+  vi.stubGlobal("history", {
+    state: null,
+    replaceState: () => undefined,
+    pushState: () => undefined,
+  });
   answers = new Map();
   readSide = vi.fn(
     (hash: string) => new Promise<Cog3857Row | null>((res) => answers.set(hash, res)),

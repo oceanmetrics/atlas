@@ -451,7 +451,8 @@ test("Summarize: Pick from gazetteer opens the chooser of areas; Summarize these
   await expect(list.nth(0)).toContainText("Keys Reef Area");
   await expect(list.nth(1)).toContainText("First Lease Block");
   await expect(open).toBeFocused();
-  expect(await page.evaluate(() => (window as unknown as Seams).__pushes())).toBe(0);
+  // the places added are one history entry (ATL-07: Back returns to the list before them)
+  expect(await page.evaluate(() => (window as unknown as Seams).__pushes())).toBe(1);
 
   // reopened, the places of the list are ticked; unticking one takes it out of the list
   await open.click();
