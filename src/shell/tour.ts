@@ -70,7 +70,7 @@ export const COLLECTION_TOUR_STEPS: TourStep[] = [
     side: "right",
     title: "Layers",
     description:
-      "Choose the collection and its dimensions, such as group, season and metric. Add boundaries, such as sanctuaries, to outline places on the map.",
+      "Choose the collection and its dimensions, such as group, season and metric. Add boundaries, such as sanctuaries, to outline places on the map, and use a boundary's swatch to change its colours.",
     before: (a) => a.selectTool("layers"),
   },
   {

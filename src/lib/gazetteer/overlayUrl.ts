@@ -12,7 +12,7 @@
 export const DEFAULT_OVERLAYS: readonly string[] = [];
 
 export const MAX_OVERLAYS = 40;
-const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+export const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 /** `ov=` value -> list; `null` (key absent) -> `undefined` meaning "the default set". */
 export function parseOv(v: string | null): string[] | undefined {
@@ -77,9 +77,9 @@ export type OvSubsets = Readonly<Record<string, OvSubset>>;
 export const MAX_SUBSET_IDS = 100;
 const MAX_ID_LENGTH = 200;
 
-const escapeId = (id: string): string =>
+export const escapeId = (id: string): string =>
   id.replace(/%/g, "%25").replace(/,/g, "%2C").replace(/;/g, "%3B");
-const unescapeId = (id: string): string =>
+export const unescapeId = (id: string): string =>
   id.replace(/%(25|2C|3B)/gi, (_, h: string) =>
     h === "25" ? "%" : h.toUpperCase() === "2C" ? "," : ";",
   );

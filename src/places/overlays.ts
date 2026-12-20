@@ -12,6 +12,8 @@ import type { TiledLayer } from "../lib/gazetteer/manifest";
 import type { PlaceOverlaySpec } from "../lib/map/types";
 import type { OvSubsets } from "../lib/gazetteer/overlayUrl";
 import { countWords } from "../lib/placePicker/selection";
+import type { OvStyles } from "../lib/gazetteer/overlayStyleUrl";
+import type { styledSpec } from "./overlayStyleRuntime";
 
 export type OverlayKind = PlaceOverlaySpec["kind"];
 
@@ -190,24 +192,38 @@ export function groupOverlays(layers: readonly OverlayLayer[]): OverlayGroup[] {
 
 // --- what the map draws -------------------------------------------------------------------------------
 
+/** the style rules `overlaySpecs` paints with (`overlayStyleRuntime.ts`, a dynamic import loaded with the manifest,
+ * so none of it is on the first load). */
+export interface OverlayStyleRules {
+  styledSpec: typeof styledSpec;
+}
+
+/** each place's colour along a collection's ramp (`overlayLook.ts#rampPlaceColors`, made once its place list is
+ * read), with the ramp it was made for: a stale entry (another ramp) is not used. */
+export type OverlayRampColors = Readonly<
+  Record<string, { ramp: string; colors: ReadonlyMap<string, string> }>
+>;
+
 /** the composeStyle inputs for the layers that are ON (and listed): unknown slugs are skipped, order
  * follows `on` (so a link's order is the draw order), duplicates once. A collection with a subset (the
  * place picker's choice, `?ovp=` / `?ovx=`) carries it, so only those places are drawn; one without draws
- * every place, as a link from before the picker did. */
+ * every place, as a link from before the picker did. With `rules` each is painted in its style (`?ovs=`,
+ * `overlayStyle.ts`): its colours by its draw position when the link says nothing, a ramp's per-place colours once
+ * `ramps` holds them for that ramp (until then its places are drawn in its one colour); without, in its published
+ * colours (the credits need no more). */
 export function overlaySpecs(
   layers: readonly OverlayLayer[],
   on: readonly string[],
   subsets: OvSubsets = {},
+  styles: OvStyles = {},
+  ramps: OverlayRampColors = {},
+  rules: OverlayStyleRules | null = null,
 ): PlaceOverlaySpec[] {
-  const bySlug = new Map(layers.map((l) => [l.slug, l]));
   const out: PlaceOverlaySpec[] = [];
-  const seen = new Set<string>();
-  for (const slug of on) {
-    const l = bySlug.get(slug);
-    if (!l || seen.has(slug)) continue;
-    seen.add(slug);
-    out.push({
-      slug: l.slug,
+  drawnLayers(layers, on).forEach((l, index) => {
+    const slug = l.slug;
+    const spec: PlaceOverlaySpec = {
+      slug,
       title: l.label,
       pmtiles: l.pmtiles,
       sourceLayer: l.sourceLayer,
@@ -219,8 +235,9 @@ export function overlaySpecs(
       ...(Object.hasOwn(subsets, slug)
         ? { subset: { mode: subsets[slug].mode, ids: [...subsets[slug].ids] } }
         : {}),
-    });
-  }
+    };
+    out.push(rules ? rules.styledSpec(spec, l, index, styles, ramps) : spec);
+  });
   return out;
 }
 

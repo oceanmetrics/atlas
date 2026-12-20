@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.11.0 (2026-12-20)
+
+- **Boundaries: each drawn collection has a style.** The colour swatch on its row is now a button ("Style of
+  <collection>: <the style in words>. Change style") that opens a small panel. **One colour** (the default): the
+  first collection keeps its published colours, each one added after it takes the next colour of the Okabe-Ito
+  palette (colour-blind safe), so two collections never look alike; pick one of the seven swatches or any colour
+  (the browser's colour input). **From a ramp**: every place of the collection its own colour from Distinct
+  colours (Okabe-Ito, repeated), Viridis, Cividis, Magma or Spectral, by A to Z order of the places' names over the
+  whole collection, so a place keeps its colour whatever is ticked. Only for collections of at most 1,000 places:
+  past that the choice is off and says why (the colours are one entry each in the map's paint; `protectedseas_mpa`
+  has 13,061). **Single places**: on top of either, up to 20 places a collection in a colour of their own (search
+  by name, a colour input and Remove each); at 20 the search is off and says so. **Outline** thin, medium or thick;
+  **Fill** none, faint or medium (areas only). "Back to the default style" clears it.
+- The row's swatch shows the style: the colour, the ramp as a strip, a dot when single places have their own
+  colour. The map legend does not list boundaries, so the swatch is the only key.
+- **Links: one new key, `ovs=`**, written only for a collection whose style is not the default:
+  `ovs=fx_other:c56b4e9,w3;fx_picker:rviridis,pd55e00FXP:GULF` (`c` a colour, `r` a ramp, `w2|w3` the outline,
+  `f0|f2` the fill, `p<colour><id>` a place; entries by slug, `;` between; ids escaped as in `ovp`). An optional
+  `v1;` leads; another version, a malformed entry or token is ignored, the first of a repeat wins, at most 40
+  collections and 4,000 characters. A link without `ovs` draws as before, except that a second and later
+  collection now take palette colours rather than all sharing the published orange.
+- The style rules, the grammar and the ramps load beside the gazetteer manifest and the editor on first open, so
+  the first load grows by 0.4 KB gzip (oceanmetrics 443.9 of 450 KB, marinesensitivity 473.5 of 475 KB).
+- A popover capped to the room below its trigger keeps the 8 px gap to the panel's edge (`Popover.svelte`).
+- Points of a styled collection take its outline width as their stroke.
+
 ## 0.10.0 (2026-12-20)
 
 - **Layers: the Boundaries section lists only what is drawn.** The 41 switches are gone. Each collection that is

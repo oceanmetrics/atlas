@@ -16,6 +16,8 @@ import {
   type OvSubsets,
 } from "../lib/gazetteer/overlayUrl";
 import { fetchLayersManifest } from "../lib/gazetteer/manifest";
+import type { OvStyle, OvStyles } from "../lib/gazetteer/overlayStyleUrl";
+import type { ResolvedStyle } from "./overlayStyle";
 import { overlayHitLayerIds } from "../lib/map/layers/overlays";
 import type { MapHandle } from "../lib/map/map";
 import type { PlaceOverlaySpec } from "../lib/map/types";
@@ -31,7 +33,9 @@ import {
   overlayCreditsFor,
   overlayLayersFrom,
   overlaySpecs,
+  drawnLayers,
   type OverlayCredit,
+  type OverlayRampColors,
   type OverlayGroup,
   type OverlayLayer,
 } from "./overlays";
@@ -62,6 +66,13 @@ export interface PlaceOverlays {
   subsetOf(slug: string): OvSubset | null;
   /** what a collection's row says beside its name: "18", or "3 of 18" with a subset. */
   countWords(layer: Pick<OverlayLayer, "slug" | "n">): string;
+  /** each collection's style as the link says it (`?ovs=`); a collection without an entry has the default. */
+  readonly styles: OvStyles;
+  /** a drawn collection's style with its defaults filled in (its colour by its draw position); `null` when it
+   * is not drawn. */
+  resolvedStyle(slug: string): ResolvedStyle | null;
+  /** a collection's new style, in one url write (`null` or a default style: back to the default). */
+  setStyle(slug: string, style: OvStyle | null): void;
   /**
    * The place picker's answer for one collection, in ONE url write: `"all"` switches it on with every place,
    * `"none"` switches it off, a subset switches it on with only those places drawn.
@@ -98,6 +109,8 @@ export function createPlaceOverlays(deps: PlaceOverlaysDeps): PlaceOverlays {
   let layers = $state.raw<readonly OverlayLayer[]>([]);
   let rows = $state.raw<readonly TiledLayer[]>([]);
   let tick = $state(0);
+  let rules = $state.raw<typeof import("./overlayStyleRuntime") | null>(null);
+  let rulesRead: Promise<typeof import("./overlayStyleRuntime")> | null = null;
 
   // the manifest: once, and again on `reload()` (a failed read keeps the URL's set; nothing is lost)
   let token = 0;
@@ -108,9 +121,17 @@ export function createPlaceOverlays(deps: PlaceOverlaysDeps): PlaceOverlays {
       phase = "loading";
       error = null;
     });
-    fetchManifest().then(
-      (fetched) => {
+    // the style rules (`overlayStyleRuntime.ts`) load beside the manifest: off the first load, never a draw later
+    Promise.all([
+      fetchManifest(),
+      (rulesRead ??= import("./overlayStyleRuntime").catch((e: unknown) => {
+        rulesRead = null;
+        throw e;
+      })),
+    ]).then(
+      ([fetched, loaded]) => {
         if (mine !== token) return;
+        rules = loaded;
         rows = fetched;
         layers = overlayLayersFrom(fetched);
         phase = "ready";
@@ -126,7 +147,25 @@ export function createPlaceOverlays(deps: PlaceOverlaysDeps): PlaceOverlays {
   const on = $derived(effectiveOv(selStore.sel.ov));
   const enabled = $derived(deps.enabled?.() ?? true);
   const subsets = $derived<OvSubsets>(selStore.sel.ovs ?? {});
-  const specs = $derived(enabled ? overlaySpecs(layers, on, subsets) : []);
+  // the link's styles, read once the style rules are loaded (until then nothing is drawn)
+  const styles = $derived<OvStyles>(rules?.parseOvStyles(selStore.sel.ovStyle ?? null) ?? {});
+  const drawn = $derived(drawnLayers(layers, on));
+
+  // each place's colour along the ramp of each drawn collection that has one, made once its places are read:
+  // until then the collection draws in its one colour
+  let rampColors = $state.raw<OverlayRampColors>({});
+  $effect(() => {
+    rules?.watchRamps(
+      drawn,
+      styles,
+      untrack(() => rampColors),
+      (slug, entry) => (rampColors = { ...untrack(() => rampColors), [slug]: entry }),
+      () => notify("A boundary's places could not be read: it is drawn in one colour."),
+    );
+  });
+  const specs = $derived(
+    enabled ? overlaySpecs(layers, on, subsets, styles, rampColors, rules) : [],
+  );
   const credits = $derived(enabled ? overlayCreditsFor(layers, on) : []);
   const creditLine = $derived(overlayCreditLine(credits));
   const groups = $derived(groupOverlays(listedOverlays(layers, on)));
@@ -206,6 +245,13 @@ export function createPlaceOverlays(deps: PlaceOverlaysDeps): PlaceOverlays {
     toggle,
     subsetOf: (slug) => (Object.hasOwn(subsets, slug) ? subsets[slug] : null),
     countWords: (layer) => overlayCountWords(layer, subsets),
+    get styles() {
+      return styles;
+    },
+    resolvedStyle: (slug) => rules?.styleOf(drawn, styles, slug) ?? null,
+    setStyle(slug, style) {
+      if (rules) selStore.set({ ovStyle: rules.withStyle(styles, slug, style) });
+    },
     choose,
     clear() {
       selStore.set({ ov: [] });

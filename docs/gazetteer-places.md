@@ -115,6 +115,18 @@ A failed fetch never removes the token: the place stays in the link and the list
   read from `ovp`; at most `MAX_SUBSET_IDS` (100) ids a collection. The overlay's layers then carry one
   filter on `place_id` (`lib/map/layers/overlays.ts` `overlayFilter`); a link without the keys has no
   filter, so it draws as before. A subset is kept while its collection is off.
+- **The style of a collection** (0.11.0). `ovs=[v1;]<slug>:<token>,<token>;...` (`Sel.ovStyle`, carried raw by the
+  codec; parsed and written by `src/lib/gazetteer/overlayStyleUrl.ts`, a lazy module): `c<hex6>` one colour,
+  `r<okabe|viridis|cividis|magma|spectral_r>` a ramp, `w2|w3` medium or thick outline, `f0|f2` no or medium fill,
+  `p<hex6><escaped id>` a place in its own colour (at most `MAX_PLACE_COLORS`, 20). The rules are plain TypeScript:
+  `src/places/overlayStyle.ts` (`resolveStyle`, `defaultColorAt`, the paint expressions, `RAMP_MAX_PLACES` 1,000),
+  `overlayLook.ts` (ramp colours by A to Z name over the whole collection, read with `listCollectionPlaces`; words,
+  swatches, refusals), `overlayStyleEdit.ts` (the editor's gestures); `overlayStyleRuntime.ts` is the lazy chunk
+  `overlays.svelte.ts` loads with the manifest, and `OverlayStyleEditor.svelte` opens from the row's swatch. The
+  first collection drawn keeps the manifest's colours; later ones take the Okabe-Ito palette by position
+  (`src/lib/raster/categorical.ts`, exempt from the ramp wiring gate by path). Per-place colours are a `match` on
+  `place_id`, the only id the tiles carry (`place_id`, `name`, `place_type`, `status`, `status_date`, `source_id`,
+  `component`; no numeric feature id), which is why both caps exist.
 - **Search.** `searchGazetteer()` (`resolve.ts`, lazy) wraps the client's `search()`: areas only,
   one hit per place_id. A `p.` token carries the id alone, so an id that lives in two collections
   resolves to the first by authority order (the same lease in both BOEM layers: the same polygon).

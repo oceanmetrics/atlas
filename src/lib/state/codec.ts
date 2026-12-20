@@ -76,6 +76,15 @@ function cleanString(v: string | null): string | undefined {
   return t.length > 0 ? t : undefined;
 }
 
+/** `ovs=` (the boundaries' styles) is carried as written, up to `OVS_MAX_CHARS`: its grammar is read by the lazy
+ * `gazetteer/overlayStyleUrl.ts` when the boundaries draw (a malformed part is ignored there), and the style
+ * control writes it back normalized. Nothing of it is on the first load. */
+const OVS_MAX_CHARS = 4000;
+function parseOvsToken(v: string | null): string | undefined {
+  const t = cleanString(v);
+  return t !== undefined && t.length <= OVS_MAX_CHARS ? t : undefined;
+}
+
 function parseEnum<T extends string>(v: string | null, allowed: readonly T[], fallback: T): T {
   return v !== null && (allowed as readonly string[]).includes(v) ? (v as T) : fallback;
 }
@@ -247,6 +256,7 @@ function parseSelUnsafe(loc: UrlLike, alias: AliasLookup): Sel {
     collection: validateCollectionUrl(params.get("collection")) ?? undefined,
     ov: parseOv(params.get("ov")),
     ovs: parseOvSubsets(params.get("ovp"), params.get("ovx")),
+    ovStyle: parseOvsToken(params.get("ovs")),
     cov: parseCov(coll("cov")),
     covf: coll("covf") === "1" ? true : undefined,
     cff: parseCff(coll("cff")),
@@ -337,6 +347,8 @@ export function formatSel(input: Sel): { search: string; hash: string } {
   const ovSubsets = formatOvSubsets(sel.ovs);
   if (ovSubsets.ovp !== null) params.set("ovp", ovSubsets.ovp);
   if (ovSubsets.ovx !== null) params.set("ovx", ovSubsets.ovx);
+  const ovStyleToken = parseOvsToken(sel.ovStyle ?? null);
+  if (ovStyleToken !== undefined) params.set("ovs", ovStyleToken);
   const covToken = COLLECTION_KEYS ? formatCov(sel.cov) : null;
   if (covToken !== null) params.set("cov", covToken);
   if (COLLECTION_KEYS && sel.covf === true) params.set("covf", "1");

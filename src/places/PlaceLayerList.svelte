@@ -9,6 +9,8 @@
   import { tick } from "svelte";
   import type { PlaceOverlays } from "./overlays.svelte";
   import { drawnLayers, rowCountWords, swatchColor, type OverlayLayer } from "./overlays";
+  import { styleWords, swatchBackground } from "./overlayLook";
+  import Popover from "../lib/ui/Popover.svelte";
   import { loadPickerKit, loadPickerRows, type PickerKit } from "./pickerKit";
   import Icon from "../lib/ui/Icon.svelte";
   import { notify } from "../lib/ui/announcer";
@@ -27,6 +29,28 @@
   let { overlays, selStore, onOpenSummarize }: Props = $props();
 
   const drawn = $derived(drawnLayers(overlays.layers, overlays.on));
+
+  // ---- the style control: one popover per row, its editor a lazy chunk loaded on the first open ----
+  let styleSlug = $state<string | null>(null);
+  type Editor = typeof import("./OverlayStyleEditor.svelte").default;
+  let StyleEditor = $state.raw<Editor | null>(null);
+  async function toggleStyle(slug: string, open: boolean) {
+    if (!open) {
+      if (styleSlug === slug) styleSlug = null;
+      return;
+    }
+    // the editor first, then open: the popover measures where it fits with its content in it
+    try {
+      StyleEditor ??= (await import("./OverlayStyleEditor.svelte")).default;
+      // the row to the top of its panel or sheet, so the popover opens below it with the most room
+      document
+        .querySelector(`[data-testid="boundary-row"][data-slug="${CSS.escape(slug)}"]`)
+        ?.scrollIntoView({ block: "start" });
+      styleSlug = slug;
+    } catch {
+      notify("The style control could not be loaded. Try again.");
+    }
+  }
 
   // the layer whose info dialog is open (one dialog, re-pointed per layer; created on first use)
   let infoSlug = $state<string | null>(null);
@@ -113,13 +137,38 @@
   {:else}
     {#if drawn.length}
       <ul class="rows" aria-label="Boundaries on the map">
-        {#each drawn as layer (layer.slug)}
+        {#each drawn as layer, index (layer.slug)}
           {@const count = rowCountWords(layer, overlays.subsets)}
+          {@const style = overlays.resolvedStyle(layer.slug)}
           <li class="row" data-testid="boundary-row" data-slug={layer.slug}>
-            <!-- step 3 (style: one colour, per place, ramps) puts its control in this slot: the swatch
-                 becomes the button that opens it -->
-            <span class="style-slot">
-              <span class="swatch" style:background={swatchColor(layer)} aria-hidden="true"></span>
+            <!-- the swatch is the button that opens the style control (0.11.0): one colour, a ramp's
+                 gradient, and a mark when single places have their own colour -->
+            <span class="style-slot" data-testid="boundary-style">
+              <Popover
+                label={`Style of ${layer.label}: ${style ? styleWords(style) : "one colour"}. Change style`}
+                triggerClass="style-trigger"
+                bind:open={() => styleSlug === layer.slug, (v) => void toggleStyle(layer.slug, v)}
+              >
+                {#snippet trigger()}
+                  <span
+                    class="swatch"
+                    style:background={style ? swatchBackground(style) : swatchColor(layer)}
+                    aria-hidden="true"
+                  ></span>
+                  {#if style && Object.keys(style.places).length}
+                    <span class="mark" aria-hidden="true" data-testid="boundary-style-mark"></span>
+                  {/if}
+                {/snippet}
+                {#if styleSlug === layer.slug && StyleEditor && style}
+                  <StyleEditor
+                    {layer}
+                    {index}
+                    resolved={style}
+                    style={overlays.styles[layer.slug]}
+                    onchange={(next) => overlays.setStyle(layer.slug, next)}
+                  />
+                {/if}
+              </Popover>
             </span>
             <span class="label">{layer.label}</span>
             <button
@@ -286,14 +335,41 @@
     flex: none;
     display: inline-grid;
     place-items: center;
-    width: 22px;
-    height: 22px;
+    width: 26px;
+    height: 26px;
+  }
+  .style-slot :global(.style-trigger) {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-color: transparent;
+    border-radius: var(--radius-control);
+  }
+  .style-slot :global(.style-trigger:hover) {
+    border-color: var(--border-control);
+    background: var(--fill-control);
   }
   .swatch {
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
     border-radius: 3px;
     border: 1px solid var(--border-control);
+  }
+  /* single places in their own colour: a small dot on the swatch's corner (the name says so in words) */
+  .mark {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-primary);
+    border: 1.5px solid var(--surface-raised);
+  }
+  .place-layers .style-slot :global(.popover) {
+    width: min(288px, calc(100vw - 40px));
   }
   .label {
     flex: 1 1 auto;
