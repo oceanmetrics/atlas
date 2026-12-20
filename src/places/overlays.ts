@@ -10,11 +10,10 @@ import { joinCredits } from "../lib/gazetteer/config";
 import type { Layer } from "@oceanmetrics/places";
 import type { TiledLayer } from "../lib/gazetteer/manifest";
 import type { PlaceOverlaySpec } from "../lib/map/types";
-import type { ExpressionSpecification } from "maplibre-gl";
 import type { OvSubsets } from "../lib/gazetteer/overlayUrl";
 import { countWords } from "../lib/placePicker/selection";
 import type { OvStyles } from "../lib/gazetteer/overlayStyleUrl";
-import { rampPlaceColors, resolveStyle, stylePaint } from "./overlayStyle";
+import type { styledSpec } from "./overlayStyleRuntime";
 
 export type OverlayKind = PlaceOverlaySpec["kind"];
 
@@ -193,49 +192,51 @@ export function groupOverlays(layers: readonly OverlayLayer[]): OverlayGroup[] {
 
 // --- what the map draws -------------------------------------------------------------------------------
 
-/** a collection's places as its style's ramp orders them (the gazetteer's place list, read when a ramp is chosen). */
-export type OverlayPlaceRows = Readonly<Record<string, readonly { id: string; name: string }[]>>;
+/** the style rules `overlaySpecs` paints with (`overlayStyleRuntime.ts`, a dynamic import loaded with the manifest,
+ * so none of it is on the first load). */
+export interface OverlayStyleRules {
+  styledSpec: typeof styledSpec;
+}
+
+/** each place's colour along a collection's ramp (`overlayLook.ts#rampPlaceColors`, made once its place list is
+ * read), with the ramp it was made for: a stale entry (another ramp) is not used. */
+export type OverlayRampColors = Readonly<
+  Record<string, { ramp: string; colors: ReadonlyMap<string, string> }>
+>;
 
 /** the composeStyle inputs for the layers that are ON (and listed): unknown slugs are skipped, order
  * follows `on` (so a link's order is the draw order), duplicates once. A collection with a subset (the
  * place picker's choice, `?ovp=` / `?ovx=`) carries it, so only those places are drawn; one without draws
- * every place, as a link from before the picker did. Each is painted in its style (`?ovs=`, `overlayStyle.ts`):
- * its colours by its draw position when the link says nothing, a ramp's per-place colours once `rows` holds
- * the collection's places. */
+ * every place, as a link from before the picker did. With `rules` each is painted in its style (`?ovs=`,
+ * `overlayStyle.ts`): its colours by its draw position when the link says nothing, a ramp's per-place colours once
+ * `ramps` holds them for that ramp (until then its places are drawn in its one colour); without, in its published
+ * colours (the credits need no more). */
 export function overlaySpecs(
   layers: readonly OverlayLayer[],
   on: readonly string[],
   subsets: OvSubsets = {},
   styles: OvStyles = {},
-  rows: OverlayPlaceRows = {},
+  ramps: OverlayRampColors = {},
+  rules: OverlayStyleRules | null = null,
 ): PlaceOverlaySpec[] {
   const out: PlaceOverlaySpec[] = [];
   drawnLayers(layers, on).forEach((l, index) => {
     const slug = l.slug;
-    const r = resolveStyle(l, index, Object.hasOwn(styles, slug) ? styles[slug] : undefined);
-    const ramp = r.ramp && Object.hasOwn(rows, slug) ? rampPlaceColors(r.ramp, rows[slug]) : null;
-    const paint = stylePaint(r, ramp);
-    out.push({
+    const spec: PlaceOverlaySpec = {
       slug,
       title: l.label,
       pmtiles: l.pmtiles,
       sourceLayer: l.sourceLayer,
       kind: l.kind,
-      fillColor: r.fill,
-      lineColor: r.line,
-      lineWidth: r.width,
+      fillColor: l.fillColor,
+      lineColor: l.lineColor,
+      lineWidth: l.lineWidth,
       attribution: l.attribution,
       ...(Object.hasOwn(subsets, slug)
         ? { subset: { mode: subsets[slug].mode, ids: [...subsets[slug].ids] } }
         : {}),
-      ...(typeof paint.fill === "string"
-        ? {}
-        : { fillPaint: paint.fill as ExpressionSpecification }),
-      ...(typeof paint.line === "string"
-        ? {}
-        : { linePaint: paint.line as ExpressionSpecification }),
-      ...(r.fillStep !== 1 ? { fillOpacity: r.fillOpacity } : {}),
-    });
+    };
+    out.push(rules ? rules.styledSpec(spec, l, index, styles, ramps) : spec);
   });
   return out;
 }

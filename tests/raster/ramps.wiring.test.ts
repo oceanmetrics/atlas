@@ -49,9 +49,10 @@ const RAMPS_FILE = join("src", "lib", "raster", "ramps.ts");
  * Bounded by name, not "ramps.ts may hold ANY hex literal now" — see
  * `hexLiteralsOutsideFallbackTable` below, which keeps this a check that can still fail. */
 const FALLBACK_TABLE_NAME = "FALLBACK_RAMP_ANCHORS";
-/** 0.11.0: the second NAMED exception, the categorical palette a boundary takes by default and its "from a
- * palette" colours (Okabe-Ito, `boundaryPalette()`): a fixed list of distinct colours, not a ramp a release
- * publishes. Bounded by name like the first. */
+/** 0.11.0: the categorical palette's own file (the Boundaries' default colours and their "distinct colours",
+ * Okabe-Ito, `boundaryPalette()`): exempt from the scan by exact path, and policed like `ramps.ts` -- its hex
+ * literals only inside its NAMED table `CATEGORICAL_PALETTES`. */
+const CATEGORICAL_FILE = join("src", "lib", "raster", "categorical.ts");
 const CATEGORICAL_TABLE_NAME = "CATEGORICAL_PALETTES";
 const EXEMPT_TABLE_NAMES = [FALLBACK_TABLE_NAME, CATEGORICAL_TABLE_NAME];
 
@@ -103,6 +104,7 @@ export function findRampLiteralsOutsideRamps(
     if (rel === FEEDBACK_COLORS_FILE) continue;
     if (rel === DOWNLOAD_COLORS_FILE) continue;
     if (rel === RAMPS_FILE) continue;
+    if (rel === CATEGORICAL_FILE) continue;
     if (!/\.(ts|svelte|js)$/.test(file)) continue;
     const content = readFileSync(file, "utf8");
     content.split("\n").forEach((text, i) => {
@@ -126,6 +128,16 @@ describe("raster/ramps.ts is the only ramp/palette definition under src/ (brand/
   it("ramps.ts's own hex literals live ONLY inside the documented FALLBACK_RAMP_ANCHORS table (M2) — nowhere else in the file", () => {
     const content = readFileSync(join(REPO_ROOT, RAMPS_FILE), "utf8");
     expect(hexLiteralsOutsideFallbackTable(content)).toEqual([]);
+  });
+
+  it("categorical.ts's hex literals live ONLY inside its CATEGORICAL_PALETTES table, which holds the palette", () => {
+    const content = readFileSync(join(REPO_ROOT, CATEGORICAL_FILE), "utf8");
+    expect(hexLiteralsOutsideFallbackTable(content)).toEqual([]);
+    const start = content.indexOf(`const ${CATEGORICAL_TABLE_NAME}`);
+    expect(start).toBeGreaterThan(-1);
+    const table = content.slice(start, content.indexOf("\n};", start));
+    expect(table.match(HEX_LITERAL_RE)?.length ?? 0).toBeGreaterThanOrEqual(7);
+    expect(RAMP_ARRAY_RE.test(content.slice(0, start))).toBe(false);
   });
 
   it("the FALLBACK_RAMP_ANCHORS exception is not vacuous — it actually holds stops", () => {

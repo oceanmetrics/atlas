@@ -51,36 +51,6 @@ const MAX_ID_LENGTH = 200;
 
 const isRamp = (v: string): v is OvRamp => (OV_RAMPS as readonly string[]).includes(v);
 
-/** `#rrggbb` lowercase for a `#rgb`/`#rrggbb` colour (what `<input type="color">` gives), else `null`. */
-export function normalizeHex(v: string | null | undefined): string | null {
-  const m = /^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.exec((v ?? "").trim());
-  if (!m) return null;
-  const h = m[1].length === 3 ? [...m[1]].map((c) => c + c).join("") : m[1];
-  return `#${h.toLowerCase()}`;
-}
-
-/** the style with its default fields dropped (thin, faint, no colour, no places); `null` when nothing is left. */
-export function cleanStyle(style: OvStyle | null | undefined): OvStyle | null {
-  if (!style) return null;
-  const out: { -readonly [K in keyof OvStyle]: OvStyle[K] } = {};
-  if (style.ramp && isRamp(style.ramp)) out.ramp = style.ramp;
-  else {
-    const c = normalizeHex(style.color);
-    if (c) out.color = c;
-  }
-  if (style.width === 2 || style.width === 3) out.width = style.width;
-  if (style.fill === 0 || style.fill === 2) out.fill = style.fill;
-  const places: Record<string, string> = {};
-  for (const [id, color] of Object.entries(style.places ?? {})) {
-    const c = normalizeHex(color);
-    if (!id || id.length > MAX_ID_LENGTH || !c) continue;
-    if (Object.keys(places).length >= MAX_PLACE_COLORS) break;
-    places[id] = c;
-  }
-  if (Object.keys(places).length > 0) out.places = places;
-  return Object.keys(out).length > 0 ? out : null;
-}
-
 function parseEntry(tokens: string): OvStyle | null {
   const style: { -readonly [K in keyof OvStyle]: OvStyle[K] } = {};
   const places: Record<string, string> = {};
@@ -88,13 +58,10 @@ function parseEntry(tokens: string): OvStyle | null {
     const t = raw.trim();
     const kind = t.charAt(0);
     const body = t.slice(1);
-    if (kind === "c" && HEX6_RE.test(body) && style.color === undefined)
-      style.color = `#${body.toLowerCase()}`;
-    else if (kind === "r" && isRamp(body) && style.ramp === undefined) style.ramp = body;
-    else if (kind === "w" && (body === "2" || body === "3") && style.width === undefined)
-      style.width = Number(body) as OvWidth;
-    else if (kind === "f" && (body === "0" || body === "2") && style.fill === undefined)
-      style.fill = Number(body) as OvFill;
+    if (kind === "c" && HEX6_RE.test(body)) style.color ??= `#${body.toLowerCase()}`;
+    else if (kind === "r" && isRamp(body)) style.ramp ??= body;
+    else if (kind === "w" && (body === "2" || body === "3")) style.width ??= +body as OvWidth;
+    else if (kind === "f" && (body === "0" || body === "2")) style.fill ??= +body as OvFill;
     else if (kind === "p" && HEX6_RE.test(body.slice(0, 6))) {
       const id = unescapeId(body.slice(6));
       if (!id || id.length > MAX_ID_LENGTH || Object.hasOwn(places, id)) continue;
@@ -102,8 +69,29 @@ function parseEntry(tokens: string): OvStyle | null {
         places[id] = `#${body.slice(0, 6).toLowerCase()}`;
     }
   }
+  if (style.ramp) delete style.color;
   if (Object.keys(places).length > 0) style.places = places;
-  return cleanStyle(style);
+  return Object.keys(style).length > 0 ? style : null;
+}
+
+/** a style's tokens as they are (the places sorted by id); `parseEntry` is what checks them. */
+function tokensOf(s: OvStyle): string {
+  const tokens: string[] = [];
+  if (s.ramp) tokens.push(`r${s.ramp}`);
+  if (s.color) tokens.push(`c${s.color.slice(1)}`);
+  if (s.width !== undefined) tokens.push(`w${s.width}`);
+  if (s.fill !== undefined) tokens.push(`f${s.fill}`);
+  for (const [id, c] of Object.entries(s.places ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)))
+    tokens.push(`p${c.slice(1)}${escapeId(id)}`);
+  return tokens.join(",");
+}
+
+/**
+ * The style with what the link cannot hold or need not say dropped (a default step, a bad colour, a colour beside a
+ * ramp, places past the cap); `null` when nothing is left. It is the style as `ovs=` would read it back.
+ */
+export function cleanStyle(style: OvStyle | null | undefined): OvStyle | null {
+  return style ? parseEntry(tokensOf(style)) : null;
 }
 
 /** `ovs=` value -> styles by collection; absent, another version or nothing valid -> `undefined`. */
@@ -131,32 +119,12 @@ export function parseOvStyles(v: string | null): OvStyles | undefined {
 export function formatOvStyles(styles: OvStyles | undefined): string | null {
   const entries = Object.entries(styles ?? {})
     .filter(([slug]) => SLUG_RE.test(slug))
-    .map(([slug, s]) => [slug, cleanStyle(s)] as const)
-    .filter((e): e is readonly [string, OvStyle] => e[1] !== null)
     .sort(([a], [b]) => (a < b ? -1 : 1))
-    .slice(0, MAX_OVERLAYS)
     .map(([slug, s]) => {
-      const tokens: string[] = [];
-      if (s.ramp) tokens.push(`r${s.ramp}`);
-      else if (s.color) tokens.push(`c${s.color.slice(1)}`);
-      if (s.width) tokens.push(`w${s.width}`);
-      if (s.fill !== undefined) tokens.push(`f${s.fill}`);
-      for (const [id, c] of Object.entries(s.places ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)))
-        tokens.push(`p${c.slice(1)}${escapeId(id)}`);
-      return `${slug}:${tokens.join(",")}`;
-    });
+      const clean = cleanStyle(s);
+      return clean ? `${slug}:${tokensOf(clean)}` : "";
+    })
+    .filter(Boolean)
+    .slice(0, MAX_OVERLAYS);
   return entries.length > 0 ? entries.join(";") : null;
-}
-
-/** the styles with `slug`'s replaced (or, with `null` or a default style, removed); none left -> `undefined`. */
-export function withOvStyle(
-  styles: OvStyles | undefined,
-  slug: string,
-  style: OvStyle | null,
-): OvStyles | undefined {
-  const next: Record<string, OvStyle> = { ...(styles ?? {}) };
-  const clean = cleanStyle(style);
-  if (clean) next[slug] = clean;
-  else delete next[slug];
-  return Object.keys(next).length > 0 ? next : undefined;
 }

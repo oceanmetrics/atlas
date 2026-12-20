@@ -1,28 +1,31 @@
-// The boundaries' style rules (0.11.0, `places/overlayStyle.ts`) and the specs they paint
+// The boundaries' style rules (0.11.0, `places/overlayStyle.ts`, `places/overlayLook.ts`) and the specs they paint
 // (`places/overlays.ts#overlaySpecs`, `lib/map/layers/overlays.ts`). One test per rule, exact outputs.
 import { describe, expect, it } from "vitest";
 import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
 import {
   FILL_OPACITIES,
-  MAX_PLACE_COLORS,
   RAMP_MAX_PLACES,
   defaultColorAt,
+  placeColorPaint,
+  resolveStyle,
+  stylePaint,
+} from "../../src/places/overlayStyle";
+import {
+  MAX_PLACE_COLORS,
   paletteSwatches,
   placeCapWords,
-  placeColorPaint,
   rampMiddle,
   rampPlaceColors,
   rampRefusal,
   rampStops,
-  resolveStyle,
-  stylePaint,
   styleWords,
   swatchBackground,
-} from "../../src/places/overlayStyle";
-import { overlayLayerOf, overlaySpecs } from "../../src/places/overlays";
+} from "../../src/places/overlayLook";
+import { overlayLayerOf, overlaySpecs as specsOf } from "../../src/places/overlays";
+import * as rules from "../../src/places/overlayStyleRuntime";
 import { OVERLAY_FILL_OPACITY, overlayLayers } from "../../src/lib/map/layers/overlays";
 import { composeStyle } from "../../src/lib/map/style";
-import { boundaryPalette } from "../../src/lib/raster/ramps";
+import { boundaryPalette } from "../../src/lib/raster/categorical";
 import type { TiledLayer } from "../../src/lib/gazetteer/manifest";
 
 const OKABE = ["#56b4e9", "#009e73", "#cc79a7", "#f0e442", "#d55e00", "#0072b2", "#e69f00"];
@@ -47,6 +50,9 @@ const row = (slug: string, over: Partial<TiledLayer> = {}): TiledLayer =>
   }) as unknown as TiledLayer;
 const A = overlayLayerOf(row("aa"));
 const B = overlayLayerOf(row("bb"));
+/** `overlaySpecs` with the style rules, as the app calls it once they are loaded */
+const overlaySpecs = (...a: Parameters<typeof specsOf>) =>
+  specsOf(a[0], a[1], a[2] ?? {}, a[3] ?? {}, a[4] ?? {}, rules);
 const PLACES = [
   { id: "P:3", name: "Charlie" },
   { id: "P:1", name: "alpha" },
@@ -69,6 +75,10 @@ describe("the categorical palette and default colours", () => {
     expect([b.fillColor, b.lineColor]).toEqual(["#56b4e9", "#56b4e9"]);
     expect(a).not.toHaveProperty("fillPaint");
     expect(a).not.toHaveProperty("fillOpacity");
+  });
+  it("without the style rules (not loaded yet; the credits) every collection is in its published colours", () => {
+    const [, b] = specsOf([A, B], ["aa", "bb"], {}, { bb: { color: "#000000" } });
+    expect([b.fillColor, b.lineColor]).toEqual(["#e08a1e", "#a85f00"]);
   });
   it("an old link with one collection draws exactly as before 0.11.0 (published colours, own width, faint fill)", () => {
     const [a] = overlaySpecs([A], ["aa"]);
@@ -122,7 +132,7 @@ describe("ramps", () => {
     expect(Object.fromEntries(b ?? [])).toEqual(Object.fromEntries(a ?? []));
   });
   it("a place keeps its colour when other places are ticked or unticked (the subset never reaches the ramp)", () => {
-    const rows = { aa: PLACES };
+    const rows = { aa: { ramp: "viridis", colors: rampPlaceColors("viridis", PLACES)! } };
     const style = { aa: { ramp: "viridis" as const } };
     const all = overlaySpecs([A], ["aa"], {}, style, rows)[0];
     const two = overlaySpecs([A], ["aa"], { aa: { mode: "only", ids: ["P:3"] } }, style, rows)[0];
@@ -160,9 +170,22 @@ describe("resolveStyle", () => {
       isDefault: false,
     });
   });
-  it("a ramp: drawn in its middle colour until the places are read", () => {
+  it("a ramp: drawn in the collection's one colour until its places are read", () => {
     const r = resolveStyle(A, 2, { ramp: "viridis", width: 2 });
-    expect([r.mode, r.fill, r.line, r.width]).toEqual(["ramp", "#269089", "#269089", 2.5]);
+    expect([r.mode, r.ramp, r.fill, r.line, r.width]).toEqual([
+      "ramp",
+      "viridis",
+      "#009e73",
+      "#009e73",
+      2.5,
+    ]);
+    const [spec] = overlaySpecs([A], ["aa"], {}, { aa: { ramp: "viridis" } });
+    expect([spec.fillColor, spec.fillPaint]).toEqual(["#e08a1e", undefined]);
+  });
+  it("ramp colours made for another ramp are not used (the style changed while they were made)", () => {
+    const stale = { aa: { ramp: "magma", colors: new Map([["P:1", "#000000"]]) } };
+    const [spec] = overlaySpecs([A], ["aa"], {}, { aa: { ramp: "viridis" } }, stale);
+    expect(spec.fillPaint).toBeUndefined();
   });
   it("the default style is flagged so the control can say there is nothing to reset", () => {
     expect(resolveStyle(A, 0, undefined).isDefault).toBe(true);
@@ -217,7 +240,7 @@ describe("the map paint", () => {
         aa: { ramp: "okabe", places: { "P:2": "#000000" }, fill: 2 },
         bb: { color: "#abcdef", width: 3 },
       },
-      { aa: PLACES },
+      { aa: { ramp: "okabe", colors: rampPlaceColors("okabe", PLACES)! } },
     );
     expect(specs[0].fillPaint).toEqual([
       "match",
@@ -228,7 +251,7 @@ describe("the map paint", () => {
       "#000000",
       "P:3",
       OKABE[2],
-      OKABE[0],
+      "#e08a1e",
     ]);
     expect(specs[0].fillOpacity).toBe(0.35);
     expect(specs[1]).toMatchObject({ fillColor: "#abcdef", lineColor: "#abcdef", lineWidth: 4 });
@@ -285,5 +308,33 @@ describe("the row's swatch and words", () => {
     expect(placeCapWords(20)).toBe(
       "20 of 20 places have their own colour, the most a link holds. Remove one to colour another.",
     );
+  });
+});
+
+describe("which ramps are still to make (overlayStyleRuntime.rampTargets)", () => {
+  it("a drawn collection with a ramp and no colours made for that ramp, not over the cap", async () => {
+    const { rampTargets } = await import("../../src/places/overlayStyleRuntime");
+    const drawn = [
+      { slug: "a", n: 3 },
+      { slug: "b", n: 3 },
+      { slug: "c", n: RAMP_MAX_PLACES + 1 },
+      { slug: "d", n: null },
+      { slug: "e", n: 3 },
+    ];
+    const styles = {
+      a: { ramp: "viridis" as const },
+      b: { ramp: "magma" as const },
+      c: { ramp: "viridis" as const },
+      d: { ramp: "okabe" as const },
+      e: { color: "#000000" },
+    };
+    const made = {
+      b: { ramp: "magma", colors: new Map() },
+      a: { ramp: "cividis", colors: new Map() },
+    };
+    expect(rampTargets(drawn, styles, made)).toEqual([
+      { slug: "a", ramp: "viridis" },
+      { slug: "d", ramp: "okabe" },
+    ]);
   });
 });

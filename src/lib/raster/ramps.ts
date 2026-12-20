@@ -250,30 +250,3 @@ export function paletteStopsWithFallback(
   const anchors = FALLBACK_RAMP_ANCHORS[name];
   return anchors ? resampleTo11(anchors) : null;
 }
-
-// --- 0.11.0: the categorical palette of the Boundaries (the second named exception of this file) --------
-//
-// A boundary collection drawn beside another takes the next colour of this list, and "From a palette" colours
-// each place of a collection from it (`places/overlayStyle.ts`). Okabe and Ito's colour-blind-safe set
-// (Color Universal Design, 2008) without its black, which vanishes on the navy basemap; ordered so the first
-// colours stand apart from the gazetteer's own orange (what the first boundary keeps drawing in).
-// Not a ramp: distinct colours in no order of value, never interpolated.
-const CATEGORICAL_PALETTES = {
-  okabe: ["#56b4e9", "#009e73", "#cc79a7", "#f0e442", "#d55e00", "#0072b2", "#e69f00"],
-};
-
-/** the names of `boundaryPalette()`'s colours, in its order: what a swatch is called, never its colour alone. */
-export const BOUNDARY_PALETTE_NAMES: readonly string[] = [
-  "sky blue",
-  "bluish green",
-  "reddish purple",
-  "yellow",
-  "vermillion",
-  "blue",
-  "orange",
-];
-
-/** the boundaries' categorical palette (Okabe-Ito without black), `#rrggbb` lowercase. */
-export function boundaryPalette(): PaletteStops {
-  return CATEGORICAL_PALETTES.okabe;
-}

@@ -5,9 +5,7 @@ import {
   OV_RAMPS,
   cleanStyle,
   formatOvStyles,
-  normalizeHex,
   parseOvStyles,
-  withOvStyle,
 } from "../../src/lib/gazetteer/overlayStyleUrl";
 import { MAX_OVERLAYS } from "../../src/lib/gazetteer/overlayUrl";
 import { formatSel, parseSel } from "../../src/lib/state/codec";
@@ -109,50 +107,47 @@ describe("?ovs= grammar", () => {
 });
 
 describe("style helpers", () => {
-  it("normalizeHex: #rgb and #rrggbb (any case) to lowercase #rrggbb, else null", () => {
-    expect(normalizeHex("#ABC")).toBe("#aabbcc");
-    expect(normalizeHex("D55E00")).toBe("#d55e00");
-    expect(normalizeHex("red")).toBeNull();
-    expect(normalizeHex(undefined)).toBeNull();
-  });
   it("cleanStyle drops the defaults and returns null when nothing is left", () => {
     expect(cleanStyle({ width: 1, fill: 1, places: {} })).toBeNull();
     expect(cleanStyle({ color: "bogus", width: 2 })).toEqual({ width: 2 });
   });
-  it("withOvStyle replaces one collection's style, and a default style removes it", () => {
-    const a = withOvStyle(undefined, "x", { color: "#010203" });
-    expect(a).toEqual({ x: { color: "#010203" } });
-    const b = withOvStyle(a, "y", { width: 3 });
-    expect(b).toEqual({ x: { color: "#010203" }, y: { width: 3 } });
-    expect(withOvStyle(b, "x", { width: 1 })).toEqual({ y: { width: 3 } });
-    expect(withOvStyle({ y: { width: 3 } }, "y", null)).toBeUndefined();
-  });
 });
 
-describe("?ovs= in the link (codec)", () => {
-  it("round-trips through parseSel / formatSel, after ovx", () => {
+describe("?ovs= in the link (codec): carried as written, read by the lazy grammar", () => {
+  it("round-trips through parseSel / formatSel, after ovx, and the grammar reads what the codec carries", () => {
     const search =
       "?ov=fx_picker,fx_other&ovp=fx_picker:FXP:KEYS&ovs=fx_other:c56b4e9,w3;fx_picker:rviridis";
     const sel = parseSel(loc(search));
-    expect(sel.ovStyle).toEqual({
+    expect(sel.ovStyle).toBe("fx_other:c56b4e9,w3;fx_picker:rviridis");
+    expect(parseOvStyles(sel.ovStyle ?? null)).toEqual({
       fx_other: { color: "#56b4e9", width: 3 },
       fx_picker: { ramp: "viridis" },
     });
     expect(formatSel(sel).search).toBe(search);
   });
-  it("an old link (no ovs) reads no style and writes none", () => {
+  it("a place id's escapes survive the link (%25, %2C, %3B as written)", () => {
+    const v = formatOvStyles({ x: { places: { "a,b;c%d": "#010203" } } });
+    const sel = parseSel(loc(`?${new URLSearchParams({ ovs: v ?? "" })}`));
+    expect(parseOvStyles(sel.ovStyle ?? null)).toEqual({ x: { places: { "a,b;c%d": "#010203" } } });
+    expect(parseSel(loc(formatSel(sel).search)).ovStyle).toBe(v);
+  });
+  it("an old link (no ovs) carries no style and writes none", () => {
     const sel = parseSel(loc("?ov=fx_picker,fx_other"));
     expect(sel.ovStyle).toBeUndefined();
     expect(formatSel(sel).search).toBe("?ov=fx_picker,fx_other");
   });
-  it("a malformed ovs is dropped from the link it writes back", () => {
-    const sel = parseSel(loc("?ov=fx_picker&ovs=%%%;fx_picker:qq"));
-    expect(sel.ovStyle).toBeUndefined();
-    expect(formatSel(sel).search).toBe("?ov=fx_picker");
+  it("a malformed ovs never throws: carried as written, drawn as the default (the grammar reads nothing)", () => {
+    const sel = parseSel(loc("?ov=fx_picker&ovs=%25%25;fx_picker:qq"));
+    expect(sel.ovStyle).toBe("%%;fx_picker:qq");
+    expect(parseOvStyles(sel.ovStyle ?? null)).toBeUndefined();
+  });
+  it("an empty or over-long ovs is dropped", () => {
+    expect(parseSel(loc("?ovs=")).ovStyle).toBeUndefined();
+    expect(parseSel(loc(`?ovs=${"x".repeat(4001)}`)).ovStyle).toBeUndefined();
   });
   it("the Sel field `ovs` (the subsets) and the key `ovs` (the styles) do not mix", () => {
     const sel = parseSel(loc("?ovs=fx_picker:w2"));
     expect(sel.ovs).toBeUndefined();
-    expect(sel.ovStyle).toEqual({ fx_picker: { width: 2 } });
+    expect(sel.ovStyle).toBe("fx_picker:w2");
   });
 });

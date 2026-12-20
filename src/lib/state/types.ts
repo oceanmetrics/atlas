@@ -16,7 +16,6 @@
 // already sets in the other direction (it imports `Outline` FROM this file) — this module still has
 // no svelte/DOM/MapLibre dependency, only a plain type import.
 import type { OvSubsets, PlaceFilter } from "../gazetteer/overlayUrl";
-import type { OvStyles } from "../gazetteer/overlayStyleUrl";
 import type { LayerStackEntry } from "../map/layerStack";
 import { INSTANCE } from "../brand/instance";
 export type { LayerStackEntry } from "../map/layerStack";
@@ -132,11 +131,12 @@ export interface Sel {
    * one. Kept for a collection that is off, so switching it on again brings its places back.
    * `../gazetteer/overlayUrl.ts`. */
   ovs?: OvSubsets;
-  /** 0.11.0: how each drawn boundary collection is coloured (`?ovs=fx_other:c56b4e9,w3;fx_picker:rviridis`:
-   * one colour, a ramp, places in their own colour, outline and fill steps). The URL key `ovs` is this field,
-   * NOT `Sel.ovs` (the subsets above, written as `ovp`/`ovx`). `undefined` = every collection in its default
-   * style. Kept for a collection that is off. `../gazetteer/overlayStyleUrl.ts`. */
-  ovStyle?: OvStyles;
+  /** 0.11.0: how each drawn boundary collection is coloured, the `ovs=` value as written
+   * (`fx_other:c56b4e9,w3;fx_picker:rviridis`: one colour, a ramp, places in their own colour, outline and fill
+   * steps). The URL key `ovs` is this field, NOT `Sel.ovs` (the subsets above, written as `ovp`/`ovx`). Read by
+   * the lazy `../gazetteer/overlayStyleUrl.ts` when the boundaries draw, so its grammar is off the first load;
+   * `undefined` = every collection in its default style. */
+  ovStyle?: string;
   /** a collection's own overlays that are on (`?cov=a,b`, ids of its `atlas:overlays`); `undefined` = the
    * collection's `default: true` ones (never written); `[]` = none (`cov=`). An unknown id is ignored. */
   cov?: readonly string[];
