@@ -34,6 +34,13 @@ export interface OverlayLayer {
   license: string | null;
   /** false for an `access: "unlisted"` collection: drawn from a link, left out of the list. */
   listed: boolean;
+  /** the manifest's `authority` (the agency or source gazetteer, e.g. "BOEM", "MRGID"); the chooser groups by it. */
+  authority?: string | null;
+  /** the source page to credit and link back to (the manifest's `source_link`). */
+  sourceLink?: { href: string; title: string | null } | null;
+  /** false when the publisher asks that its files are not offered (`"download": false`, Marine Regions): the layer
+   * is read and drawn like any other, but nothing links to its `pmtiles` or `parquet` file. */
+  download?: boolean;
 }
 
 // --- themes ---------------------------------------------------------------------------------------
@@ -130,7 +137,17 @@ export function overlayLayerOf(l: TiledLayer): OverlayLayer {
     license: l.license ?? null,
     // a manifest from before @oceanmetrics/places 0.5.1 has no `access`: public
     listed: l.access !== "unlisted",
+    authority: asString(l.authority),
+    sourceLink: sourceLinkOf(l.source_link),
+    download: (l as { download?: unknown }).download !== false,
   };
+}
+
+/** the manifest's `source_link` when it names an address; `null` otherwise. */
+export function sourceLinkOf(v: unknown): { href: string; title: string | null } | null {
+  if (!v || typeof v !== "object") return null;
+  const href = asString((v as { href?: unknown }).href);
+  return href ? { href, title: asString((v as { title?: unknown }).title) } : null;
 }
 
 export function overlayLayersFrom(layers: readonly TiledLayer[]): OverlayLayer[] {
@@ -213,6 +230,38 @@ export function overlayCountWords(
   subsets: OvSubsets = {},
 ): string {
   return countWords(Object.hasOwn(subsets, layer.slug) ? subsets[layer.slug] : null, layer.n);
+}
+
+/**
+ * The rows of the Layers panel's Boundaries section: the collections that are on, in the order they draw (`on`,
+ * a link's order), each once; a slug the manifest does not hold is left out (as the map leaves it out).
+ */
+export function drawnLayers(
+  layers: readonly OverlayLayer[],
+  on: readonly string[],
+): OverlayLayer[] {
+  const bySlug = new Map(layers.map((l) => [l.slug, l]));
+  const seen = new Set<string>();
+  const out: OverlayLayer[] = [];
+  for (const slug of on) {
+    const l = bySlug.get(slug);
+    if (!l || seen.has(slug)) continue;
+    seen.add(slug);
+    out.push(l);
+  }
+  return out;
+}
+
+/**
+ * What a boundary's row says of its places: "all 18", or with a subset "2 of 18" ("all but 2" when the total is
+ * not known); "all" when nothing is known of the total.
+ */
+export function rowCountWords(
+  layer: Pick<OverlayLayer, "slug" | "n">,
+  subsets: OvSubsets = {},
+): string {
+  if (Object.hasOwn(subsets, layer.slug)) return overlayCountWords(layer, subsets);
+  return layer.n === null ? "all" : `all ${layer.n.toLocaleString("en-US")}`;
 }
 
 // --- credits ------------------------------------------------------------------------------------------
