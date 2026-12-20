@@ -179,6 +179,12 @@ describe("the built instance chooses among what the build knows", () => {
     expect(INSTANCE.id).toBe(instanceId());
   });
 
+  it("the oceanmetrics instance summarizes over Marine Regions' EEZs by default; its rail has Summarize and no Table", () => {
+    expect(OM.places.summarize).toBe("mr_eez");
+    expect(OM.tools).toEqual(["layers", "details", "places"]);
+    expect(readInstance("marinesensitivity").places.summarize).toBeUndefined();
+  });
+
   it("the oceanmetrics instance's tools are ToolName members, and the rail is them, in order", () => {
     for (const t of OM.tools) expect(ALL_TOOLS).toContain(t);
     if (instanceId() === "oceanmetrics") expect(TOOL_ORDER).toEqual(OM.tools);
@@ -321,6 +327,19 @@ describe("renderInstanceHtml fills index.html and catalog.html", () => {
     expect(out).not.toContain(`property="og:image`);
     expect(out).toContain("<title>Scores · MarineSensitivity Atlas</title>");
     expect(out).toContain('<span class="wm-0">Marine Sensitivity Atlas</span>');
+  });
+
+  it("the skeleton rail has one pill per tool of the instance, the first pressed", () => {
+    const pills = (id: string) => {
+      const inst = readInstance(id);
+      const out = renderInstanceHtml("<!--instance:rail-items-->", inst, readMark(inst));
+      return {
+        n: (out.match(/sk-railitem/g) ?? []).length,
+        pressed: (out.match(/is-pressed/g) ?? []).length,
+      };
+    };
+    expect(pills("oceanmetrics")).toEqual({ n: 3, pressed: 1 });
+    expect(pills("marinesensitivity")).toEqual({ n: 4, pressed: 1 });
   });
 
   it("an unknown placeholder throws instead of shipping as text", () => {

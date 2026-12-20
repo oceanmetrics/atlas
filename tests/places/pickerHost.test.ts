@@ -138,6 +138,24 @@ describe("the collections on offer", () => {
     expect(firstPickSlug(groups("b", "a"))).toBe("b");
     expect(firstPickSlug([])).toBeNull();
   });
+
+  it("an instance's default for summarizing is the start when it is offered, else today's order holds", () => {
+    const groups = (...slugs: string[]) => [
+      { label: "", collections: slugs.map((s) => pickerCollectionOf(layer(s))) },
+    ];
+    // mr_eez not drawable yet (no pmtiles in the manifest, so not listed): the fallback holds
+    expect(firstPickSlug(groups("a", "noaa_sanctuaries", PLACES_SLUG), null, "mr_eez")).toBe(
+      "noaa_sanctuaries",
+    );
+    expect(firstPickSlug(groups("a", PLACES_SLUG), null, "mr_eez")).toBe(PLACES_SLUG);
+    // the row gains a pmtiles string: it is listed, and is the start with no code change
+    expect(firstPickSlug(groups("a", "noaa_sanctuaries", "mr_eez"), null, "mr_eez")).toBe("mr_eez");
+    // the collection used last still wins; an instance without a default keeps today's order
+    expect(firstPickSlug(groups("a", "noaa_sanctuaries", "mr_eez"), "a", "mr_eez")).toBe("a");
+    expect(firstPickSlug(groups("noaa_sanctuaries", "mr_eez"), null, null)).toBe(
+      "noaa_sanctuaries",
+    );
+  });
 });
 
 describe("the look", () => {

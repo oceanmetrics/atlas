@@ -2,6 +2,7 @@
 // with its answer: the Layers panel's "Place layers" rows (which places of one collection are drawn: `?ov=`
 // with `?ovp=` / `?ovx=`) and the Places panel's "Pick from gazetteer" (which places are in the list: `#pl=`).
 // Plain functions, no DOM and no runes; `PlaceLayerList.svelte` and `Places.svelte` only wire them.
+import { INSTANCE } from "../lib/brand/instance";
 import { PLACES_SLUG } from "../lib/gazetteer/config";
 import { MAX_SUBSET_IDS, type OvSubset } from "../lib/gazetteer/overlayUrl";
 import type { Place } from "../lib/geo/placeCodec";
@@ -75,11 +76,18 @@ export function builtInGroup(tiles: {
 /** the collections the Places picker opens on, the first that is offered: the sanctuaries, then the built-in one. */
 export const FIRST_PICK_SLUGS: readonly string[] = ["noaa_sanctuaries", PLACES_SLUG];
 
-/** the collection the chooser starts on: the one used last (when still offered), else `FIRST_PICK_SLUGS`, else
- * the first of the list; `null` when nothing is offered. */
-export function firstPickSlug(groups: readonly PickerGroup[], last?: string | null): string | null {
+/** the collection the chooser starts on: the one used last (when still offered), else the instance's own
+ * default for summarizing (`places.summarize` in instance.json) when it is offered, i.e. drawable (a
+ * collection with no PMTiles is not listed, so the default takes over the day its tiles are published),
+ * else `FIRST_PICK_SLUGS`, else the first of the list; `null` when nothing is offered. */
+export function firstPickSlug(
+  groups: readonly PickerGroup[],
+  last?: string | null,
+  preferred: string | null | undefined = INSTANCE.places.summarize,
+): string | null {
   const slugs = groups.flatMap((g) => g.collections.map((c) => c.slug));
   if (last && slugs.includes(last)) return last;
+  if (preferred && slugs.includes(preferred)) return preferred;
   return FIRST_PICK_SLUGS.find((s) => slugs.includes(s)) ?? slugs[0] ?? null;
 }
 

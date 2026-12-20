@@ -294,6 +294,11 @@
           "type": "string",
           "pattern": "^https://[^\\s]+/$"
         },
+        "summarize": {
+          "description": "the gazetteer collection (slug) the Summarize place picker opens on, when the layers manifest offers it as a drawable polygon collection; else the picker's own order (noaa_sanctuaries, places, the first)",
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
         "attribution": {
           "description": "the credit of the built-in places collection",
           "$ref": "#/$defs/text"
