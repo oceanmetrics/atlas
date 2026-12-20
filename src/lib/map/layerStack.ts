@@ -85,10 +85,11 @@ export const LAYER_GROUP_LABEL: Record<LayerGroupId, string> = {
   // word 'zone' must not leak into the UI" -- was "Zone outlines"; the model's own id (`data-zones`)
   // is unaffected, this is display text only.
   "data-zones": "Outlines",
-  // WP4: the gazetteer collections toggled in the "Places" list under this row (sanctuaries, wind
-  // leases, ...). "Place layers", not "Places": the rail has a button named exactly "Places" (see the
-  // note below on why a row label must not contain that word).
-  "data-overlays": "Place layers",
+  // WP4: the gazetteer collections drawn on the map (sanctuaries, wind leases, ...), listed in this
+  // row's body. "Boundaries" since 0.10.0 (one name per thing: boundaries are collections drawn, places
+  // are their members), never a label containing "Places": the rail has a button named exactly "Places"
+  // on MarineSensitivity (see the note below on why a row label must not contain that word).
+  "data-overlays": "Boundaries",
   // "Selection", never a label containing the word "Places" -- the tool rail already has a
   // button named exactly "Places" (`src/shell/tools.ts`), and this row's own move buttons carry
   // its label INSIDE their aria-label ("Move {label} up/down…"); a label containing "Places" made

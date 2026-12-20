@@ -46,6 +46,8 @@
     part?: "layers" | "details";
     /** WP4: the gazetteer collections toggled under the "Place layers" row. */
     overlays?: PlaceOverlays;
+    /** opens the Summarize tool (the Boundaries helper line's link). */
+    onOpenSummarize?: () => void;
   }
 
   let {
@@ -59,6 +61,7 @@
     onExpandedRowChange,
     part = "layers",
     overlays,
+    onOpenSummarize,
   }: Props = $props();
 
   // the collection picker: unavailable collections are listed but disabled, so the viewer sees the
@@ -271,7 +274,7 @@
 {/snippet}
 
 {#snippet placeLayers()}
-  {#if overlays}<PlaceLayerList {overlays} />{/if}
+  {#if overlays}<PlaceLayerList {overlays} {selStore} {onOpenSummarize} />{/if}
 {/snippet}
 
 {#snippet collectionLayers()}

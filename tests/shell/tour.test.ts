@@ -42,8 +42,8 @@ describe("COLLECTION_TOUR_STEPS: 6 steps", () => {
       "lenses",
       "layers",
       "click",
-      "table",
       "places",
+      "table",
     ]);
     expect(new Set(COLLECTION_TOUR_STEPS.map((s) => s.id)).size).toBe(6);
   });

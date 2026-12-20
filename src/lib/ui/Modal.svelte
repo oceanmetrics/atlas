@@ -16,8 +16,9 @@
      * `open = false`) -- the caller is expected to set its own `open` state to false here, so a
      * `<dialog>` closed by the platform (Esc) and one closed by the caller stay in sync. */
     onclose?: () => void;
-    /** `lg` is for documents (a README with tables); the default suits a short dialog. */
-    size?: "md" | "lg";
+    /** `lg` is for documents (a README with tables), `xl` for a working surface (the place picker's map
+     * beside its table); the default suits a short dialog. */
+    size?: "md" | "lg" | "xl";
   }
 
   let { open, title, children, onclose, size = "md" }: Props = $props();
@@ -134,6 +135,24 @@
   dialog[data-size="lg"] {
     width: min(920px, calc(100vw - var(--space-6)));
     max-width: min(920px, calc(100vw - var(--space-6)));
+  }
+
+  dialog[data-size="xl"] {
+    width: min(1120px, calc(100vw - var(--space-5)));
+    max-width: min(1120px, calc(100vw - var(--space-5)));
+  }
+
+  @media (max-width: 720px) {
+    /* a working surface on a phone: the head gives its room to the body */
+    dialog[data-size="xl"] .modal-head {
+      padding: var(--space-2) var(--space-3);
+    }
+    dialog[data-size="xl"] .modal-head h2 {
+      font-size: var(--text-lg);
+    }
+    dialog[data-size="xl"] .modal-body {
+      padding: var(--space-3);
+    }
   }
 
   dialog::backdrop {

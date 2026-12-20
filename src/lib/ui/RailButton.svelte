@@ -32,6 +32,9 @@
     tourId?: string;
   }
 
+  /** a label longer than this is set a pixel smaller so it fits the 60px item uncut */
+  const LONG_LABEL = 8;
+
   let {
     icon,
     label,
@@ -85,6 +88,7 @@
     type="button"
     class="railitem"
     class:is-on={pressed}
+    class:is-long={label.length > LONG_LABEL}
     class:railitem--horizontal={orientation === "horizontal"}
     aria-label={label}
     aria-current={pressed ? "true" : undefined}
@@ -175,6 +179,21 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* a label of more than LONG_LABEL characters ("Summarize"): measured at 11px it needs 58px idle and 63px
+     pressed (bold) against the 56px the item gives, and was cut to "Summa…". it takes the item's full 60px and
+     sets one pixel smaller (57px pressed), so the whole word shows without changing the rail's width, which the
+     loading skeleton and the camera padding mirror. below 380px the 44px item still cuts it, as before */
+  .railitem.is-long {
+    padding-inline: 0;
+  }
+
+  /* the line box stays the 11px label's (11 x 1.1 = 12.1px), so the item is as tall as every other and as its
+     loading skeleton (shell.css `.sk-railitem`, e2e/shell.cls.spec.ts) */
+  .railitem.is-long .railitem-label {
+    font-size: 10px;
+    line-height: 12.1px;
   }
 
   .railitem :global(.railitem-icon) {

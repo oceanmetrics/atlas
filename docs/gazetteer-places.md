@@ -62,10 +62,13 @@ A failed fetch never removes the token: the place stays in the link and the list
 - `src/lib/geo/placeCodec.ts`: `GazPlace {kind:"gaz", id, name}`, `p.` encode/decode, `MAX_ID_CHARS`.
 - `src/lib/gazetteer/`: `config.ts` (bases, built-in credits; static-safe), `resolve.ts` (lazy: fetch,
   unwrap, manifest, credits) through `@oceanmetrics/places` (see below).
-- Pick from gazetteer: a Places-panel toggle that shows a gazetteer PMTiles collection (composeStyle
-  `gazetteer` input, `src/lib/map/layers/gazetteer.ts`, role group "Selection") and adds the clicked
-  polygon's `place_id` (`src/places/gazPick.ts`, `model.ts#addGazPlace`). The `places` collection is
-  always offered; others appear when `index/layers.json` is published.
+- Pick from gazetteer: since 0.9.0 the Places panel is the first view of the rail's Summarize tool (Places | Table). Since 0.8.0 its button's button opens the place picker (a dialog with a map
+  and a table of one collection; "The place picker" below). The report tool's own Places step
+  (`src/places/ReportPlaces.svelte`, the marinesensitivity instance) still has the earlier on-map mode: a
+  toggle that shows a gazetteer PMTiles collection (composeStyle `gazetteer` input,
+  `src/lib/map/layers/gazetteer.ts`, role group "Selection") and adds the clicked polygon's `place_id`
+  (`src/places/gazPick.ts`, `model.ts#addGazPlace`). The `places` collection is always offered; others
+  appear when `index/layers.json` is published.
 - Credits: the gazetteer's `attribution` joins the map credit line (`Shell.svelte`) while its layer or a
   gazetteer place is on the map. Source order: the index (`places_index.parquet`) per place, then
   `layers.json`, then a built-in line for the `places` collection.
@@ -95,15 +98,35 @@ A failed fetch never removes the token: the place stays in the link and the list
 
 ## WP4: overlays, search, summaries (2026-10-14)
 
-- **Place layers.** `src/places/overlays.ts` (pure model), `overlays.svelte.ts` (URL + manifest wiring),
-  `PlaceLayerList.svelte` (the list under the Layers panel's "Place layers" stack group,
-  `data-overlays`), `src/lib/map/layers/overlays.ts` (style objects), `overlayInteraction.ts` (hover,
+- **Boundaries** (the place layers; "Place layers" until 0.10.0). `src/places/overlays.ts` (pure model),
+  `overlays.svelte.ts` (URL + manifest wiring), `PlaceLayerList.svelte` (the body of the Layers panel's
+  "Boundaries" stack row, `data-overlays`: since 0.10.0 one row per collection that is on, `drawnLayers` and
+  `rowCountWords`, then "Add boundaries", which opens the place picker's chooser), `src/lib/map/layers/overlays.ts` (style objects), `overlayInteraction.ts` (hover,
   click, "Add <name> to Places"). The manifest is read with a plain `fetch`
   (`src/lib/gazetteer/manifest.ts`), never through the parquet client, so the overlay list adds nothing
   to the static graph beyond a few KB. `?ov=` grammar: `src/lib/gazetteer/overlayUrl.ts`. The overlays are
   drawn in both lenses (WP11): `SpeciesLens.svelte` mounts `PlaceLayerList` through `LayersPanel`'s
   `placeLayers` snippet like the Collections lens, and `Shell.svelte` no longer conditions the overlays on
   the lens, so `?ov=` works in either.
+- **Which places of a layer** (0.8.0). `ovp=<slug>:<id>,<id>` (only these) and `ovx=<slug>:<id>,<id>` (all
+  but these), collections joined by `;`, parsed and written by `overlayUrl.ts` (`parseOvSubsets`,
+  `formatOvSubsets`, `chosenOv`; `Sel.ovs`). A slug ends at the first `:`, so ids keep their own colons; `%`,
+  `,` and `;` inside an id are percent-escaped; a malformed pair is dropped; a slug named in both keys is
+  read from `ovp`; at most `MAX_SUBSET_IDS` (100) ids a collection. The overlay's layers then carry one
+  filter on `place_id` (`lib/map/layers/overlays.ts` `overlayFilter`); a link without the keys has no
+  filter, so it draws as before. A subset is kept while its collection is off.
+- **The style of a collection** (0.11.0). `ovs=[v1;]<slug>:<token>,<token>;...` (`Sel.ovStyle`, carried raw by the
+  codec; parsed and written by `src/lib/gazetteer/overlayStyleUrl.ts`, a lazy module): `c<hex6>` one colour,
+  `r<okabe|viridis|cividis|magma|spectral_r>` a ramp, `w2|w3` medium or thick outline, `f0|f2` no or medium fill,
+  `p<hex6><escaped id>` a place in its own colour (at most `MAX_PLACE_COLORS`, 20). The rules are plain TypeScript:
+  `src/places/overlayStyle.ts` (`resolveStyle`, `defaultColorAt`, the paint expressions, `RAMP_MAX_PLACES` 1,000),
+  `overlayLook.ts` (ramp colours by A to Z name over the whole collection, read with `listCollectionPlaces`; words,
+  swatches, refusals), `overlayStyleEdit.ts` (the editor's gestures); `overlayStyleRuntime.ts` is the lazy chunk
+  `overlays.svelte.ts` loads with the manifest, and `OverlayStyleEditor.svelte` opens from the row's swatch. The
+  first collection drawn keeps the manifest's colours; later ones take the Okabe-Ito palette by position
+  (`src/lib/raster/categorical.ts`, exempt from the ramp wiring gate by path). Per-place colours are a `match` on
+  `place_id`, the only id the tiles carry (`place_id`, `name`, `place_type`, `status`, `status_date`, `source_id`,
+  `component`; no numeric feature id), which is why both caps exist.
 - **Search.** `searchGazetteer()` (`resolve.ts`, lazy) wraps the client's `search()`: areas only,
   one hit per place_id. A `p.` token carries the id alone, so an id that lives in two collections
   resolves to the first by authority order (the same lease in both BOEM layers: the same polygon).
@@ -119,3 +142,39 @@ A failed fetch never removes the token: the place stays in the link and the list
   host, then the path-style bucket URL, cached per slug) and `layerInfoModel` merges it with the manifest
   row (tested against the published `gebco_undersea` and `boem_wind_planning_rescinded` collections,
   `tests/fixtures/gazetteer/`). The places site's layer page is `https://oceanmetrics.io/places/l/<slug>`.
+
+## The place picker (0.8.0)
+
+One dialog, opened from the Layers panel's Boundaries ("Add boundaries": its chooser; a boundary's count: that
+collection's places) and from Summarize's "Pick from gazetteer" (its chooser of areas). Since 0.10.0 it ends in
+one of two actions worded by `pickerHost.ts` `pickerActions`: **Draw** (`drawChoice`: nothing ticked is every
+place; the collection becomes `ov` with `ovp`/`ovx`) and **Summarize these** (`applyToPlaces`: the ticked places
+added to `#pl=` within 20, `notFit` counted; from Summarize a place unticked leaves the list). The host's own
+outcome is the primary button. The chooser (`chooser.ts`: search, the arrow keys, the words) groups the
+collections by the manifest's `authority` (`chooserGroups`, `authorityLabel`) and opens on the collection used
+last by either host (`lastPick`), else `places.summarize`, else the first (`firstPickSlug`). A manifest row with
+`"download": false` (Marine Regions) is drawn and read like any other; its About dialog links its `source_link`,
+never its files (`layerInfo.ts` `downloadable`).
+
+- **Rules in plain TypeScript, `src/lib/placePicker/`**, each with its tests in `tests/placePicker/`:
+  `rows.ts` (the table: sort, the filter by name or id, pages of 100, the frame of a collection across the
+  antimeridian, the words of the buttons), `selection.ts` (toggle, all / none of the rows shown under a
+  cap, the subset a choice makes: the shorter of "only these" and "all but these", and the words "3 of
+  18"), `mapStyle.ts` (the picker map's source and layers from a collection's PMTiles, chosen and hovered
+  by feature state), `chooser.ts` (the chooser's search, keys and words, 0.10.0), `types.ts` (with
+  `PickerAction`, a host's worded button). They import nothing outside their folder but MapLibre's types, so the
+  folder can move to a platform package (`@oceanmetrics/places-ui`, plan Phase 5) with the component.
+- **`PlacePicker.svelte` only wires them**: the shared `Modal` (dialog role, focus trap, Escape, focus
+  back to the opener), its own map through `createMap` and `composeStyle` + `withPicker` (one style,
+  `applyStyle`), the table, and the two-way hover. It reads no URL and no gazetteer: the host hands it the
+  collections, the rows loader, the initial choice, where to start (chooser or places) and its actions, and
+  gets the choice back with the action taken.
+- **The hosts** (`PlaceLayerList.svelte`, `Places.svelte`) load the dialog and their own rules
+  (`src/places/pickerHost.ts`: what Apply means for a layer and for the list, the words of the toast) as
+  one lazy kit (`src/places/pickerKit.ts`), on the first open: nothing of the picker is in the static
+  graph (`tests/placePicker/wiring.test.ts`). Rows come from `listCollectionPlaces()` (`resolve.ts`, lazy:
+  the index is one GET, read once for every collection).
+- **A large collection** (ProtectedSeas, 13,061 places): the table shows 100 rows a page and the map
+  draws the collection's own PMTiles, the same tiles the layer draws, so nothing is loaded per place. A
+  choice that neither list can say in 100 ids is refused in the dialog with its reason.
+- **End to end**: `e2e/places.picker.spec.ts` on the synthetic tree of `tests/fixtures/picker/`.

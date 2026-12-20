@@ -1,13 +1,14 @@
 // R1 (docs/usability.md §7, owner decision 2026-09-24) + R4-B (2026-09-30): the dockable panel --
 // docked LEFT by default with the rail attached to its outer edge, ONE "move to the other side"
 // button (dock-bottom and Full screen retired), drag-resize + arrow-key resize on the map-facing
-// edge, Table taking the whole stage by itself, collapse to a pill (a click on the ACTIVE rail entry
+// edge, collapse to a pill (a click on the ACTIVE rail entry
 // collapses too), remembered per viewport in localStorage, NEVER the URL. HERMETIC, same convention
 // as the other shell specs (the catalog, the tile origins and the gazetteer manifest are routed to
 // fixtures, `e2e/hermetic.ts`).
 //
-// The Table tool is what a full-stage surface is FOR (usability M6): in the Collections lens it is the
-// places summary table (`PlaceSummaryTable.svelte`), which takes the whole stage with no horizontal scroll.
+// The Table is now the second view of the Summarize tool (`SummarizePanel.svelte`: Places | Table), a side panel
+// like the others; an instance whose rail still has a Table tool (MarineSensitivity) keeps `toolTakesFullStage`
+// (tests/shell/tools.mst.test.ts).
 import { expect, test, type Page } from "@playwright/test";
 import { routeBucket, waitForHydration } from "./hermetic";
 import { blockWasm, routeBasemapStyle, routeGlyphs } from "./map-hermetic";
@@ -28,10 +29,12 @@ function railButton(page: Page, name: string) {
   return page.locator('#rail-region [role="toolbar"]').getByRole("button", { name, exact: true });
 }
 
+/** Summarize, on its Table view (no place chosen: the one-line note that points to the Places view). */
 async function gotoTable(page: Page, path = "/") {
   await gotoApp(page, path);
-  await railButton(page, "Table").click();
-  await expect(page.getByTestId("place-summary-table")).toBeVisible();
+  await railButton(page, "Summarize").click();
+  await page.getByRole("tab", { name: "Table" }).click();
+  await expect(page.getByTestId("summarize-table-note")).toBeVisible();
 }
 
 function panelSurface(page: Page) {
@@ -158,51 +161,21 @@ test.describe("R1: drag-resize and arrow-key resize on the map-facing edge", () 
   });
 });
 
-test.describe("R4-B: Table takes the full stage; leaving it restores the side dock", () => {
-  test("Table fills the stage beside the rail, with no backdrop and no resize handle", async ({
+test.describe("R4-B: Summarize (Places | Table) is a side panel, not full stage", () => {
+  test("the Table view keeps the side dock, with its resize handle and no backdrop", async ({
     page,
   }) => {
     await gotoTable(page);
     const region = page.locator("#panel-region");
-    await expect(region).toHaveAttribute("data-maximized", "true");
-    await expect(page.locator(".panel-backdrop")).toHaveCount(0);
-    await expect(panelSurface(page).locator(".resize-handle")).toHaveCount(0);
-    const box = (await region.boundingBox())!;
-    const stage = (await page.locator("#stage").boundingBox())!;
-    const rail = (await page.locator("#rail-region").boundingBox())!;
-    // stage minus the rail and the two 12px insets -- never under the rail, never a docked 380
-    expect(box.width).toBeGreaterThan(stage.width - rail.width - 60);
-    expect(box.x, "the table starts beside the rail, not under it").toBeGreaterThanOrEqual(
-      rail.x + rail.width,
-    );
-    expect(box.width).toBeGreaterThan(800);
-    // the panel's OWN content box (one level in) drops the 720px docked ceiling too -- not just the
-    // frame around it (R1's V1 regression, now for the full-stage Table)
-    const panelBox = (await page.locator(".panel").boundingBox())!;
-    expect(panelBox.width, "the panel's own box is capped below the stage").toBeGreaterThan(800);
-  });
-
-  test("leaving Table restores the side dock at the size the panel had", async ({ page }) => {
-    await gotoApp(page);
-    const region = page.locator("#panel-region");
-    const handle = panelSurface(page).locator(".resize-handle");
-    await handle.focus();
-    await page.keyboard.press("Shift+ArrowRight");
-    await expect(handle).toHaveAttribute("aria-valuenow", "430");
-
-    await railButton(page, "Table").click();
-    await expect(region).toHaveAttribute("data-maximized", "true");
-    await railButton(page, "Layers").click();
     await expect(region).toHaveAttribute("data-maximized", "false");
     await expect(region).toHaveAttribute("data-dock", "left");
-    await expect(region).toHaveAttribute("style", /--panel-size:\s*430px/);
-    const box = (await region.boundingBox())!;
-    expect(Math.round(box.width)).toBe(430);
+    await expect(page.locator(".panel-backdrop")).toHaveCount(0);
+    await expect(panelSurface(page).locator(".resize-handle")).toHaveCount(1);
   });
 
-  test("Details and Places open as a side panel, not full stage", async ({ page }) => {
+  test("Details and Summarize open as a side panel, not full stage", async ({ page }) => {
     await gotoApp(page);
-    for (const name of ["Details", "Places"]) {
+    for (const name of ["Details", "Summarize"]) {
       await railButton(page, name).click();
       await expect(page.locator("#panel-region")).toHaveAttribute("data-maximized", "false");
     }
@@ -215,7 +188,7 @@ test.describe("R4-B: collapse -- the pill, and the rail (which stays) reopens it
     await panelSurface(page).getByRole("button", { name: "Collapse to a pill" }).click();
     await expect(page.locator("#panel-region .panel-pill")).toBeVisible();
     await expect(page.locator("#rail-region")).toBeVisible();
-    await railButton(page, "Table").click();
+    await railButton(page, "Summarize").click();
     await expect(page.locator("#panel-region .panel-surface")).toBeVisible();
   });
 
@@ -275,21 +248,21 @@ test.describe("R1: geometry is chrome -- remembered per viewport, never the URL"
 });
 
 // ===================================================================================================
-// the full-stage Table has no horizontal scroll
+// the Summarize panel fits the panel with no horizontal scroll
 // ===================================================================================================
 
-test.describe("the full-stage Table fits the stage with no horizontal scroll", () => {
+test.describe("the Summarize panel fits its frame with no horizontal scroll", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test("the places summary table's frame is within the stage and does not scroll sideways", async ({
+  test("the Table view's note and the tabs are within the panel and do not scroll sideways", async ({
     page,
   }) => {
     await gotoTable(page);
-    const table = page.getByTestId("place-summary-table");
-    const overflow = await table.evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(overflow, "the summary table scrolls horizontally").toBeLessThanOrEqual(1);
-    const box = (await table.boundingBox())!;
-    const stage = (await page.locator("#stage").boundingBox())!;
-    expect(box.x + box.width).toBeLessThanOrEqual(stage.x + stage.width + 1);
+    const root = page.getByTestId("summarize");
+    const overflow = await root.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(overflow, "the Summarize panel scrolls horizontally").toBeLessThanOrEqual(1);
+    const box = (await root.boundingBox())!;
+    const panel = (await page.locator("#panel-region").boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
   });
 });

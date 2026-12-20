@@ -15,7 +15,7 @@ import { createClient } from "@oceanmetrics/places";
 import { analysisGeometry } from "../../src/lib/geo/analysisGeometry";
 import { isUnwrapped } from "../../src/lib/geo/unwrap";
 import { bboxOf, type AreaGeometry } from "../../src/lib/geo/types";
-import { serveFixtures } from "./server";
+import { PICKER_FIXTURES, serveFixtures } from "./server";
 
 let srv: Awaited<ReturnType<typeof serveFixtures>>;
 let client: GazetteerClient;
@@ -293,5 +293,123 @@ describe("searchGazetteer: areas from the index, one per place_id", () => {
     ];
     const out = await searchGazetteer("z", { limit: 3 }, searcher(rows));
     expect(out.map((h) => h.id)).toEqual(["Z:0", "Z:1", "Z:2"]);
+  });
+});
+
+// the place picker's table: every place of one collection, from the places index
+describe("listCollectionPlaces: the places of one collection, by name", () => {
+  const hit = (over: Record<string, unknown>) => ({
+    place_id: "A:1",
+    name: "Alpha",
+    authority: "A",
+    place_type: "lease",
+    geom_type: "MultiPolygon",
+    collection: "wind",
+    bbox: [0, 0, 1, 1],
+    centroid: [0.5, 0.5],
+    area_km2: 12,
+    ...over,
+  });
+
+  it("asks the index for the collection with an empty query, and returns id, name, area and bbox sorted by name", async () => {
+    const { listCollectionPlaces, MAX_PICK_ROWS } = await import("../../src/lib/gazetteer/resolve");
+    const calls: unknown[] = [];
+    const out = await listCollectionPlaces(
+      "wind",
+      {},
+      {
+        search: async (q, opts) => {
+          calls.push([q, opts]);
+          return [
+            hit({ place_id: "Z:9", name: "zulu", area_km2: 900 }),
+            hit({}),
+            hit({ place_id: "B:2", name: "Bravo", bbox: [177, 1, 199, 2], area_km2: null }),
+          ] as never;
+        },
+      },
+    );
+    expect(calls).toEqual([["", { collection: "wind", limit: MAX_PICK_ROWS }]]);
+    expect(out).toEqual([
+      { id: "A:1", name: "Alpha", areaKm2: 12, bbox: [0, 0, 1, 1] },
+      { id: "B:2", name: "Bravo", areaKm2: null, bbox: [177, 1, 199, 2] },
+      { id: "Z:9", name: "zulu", areaKm2: 900, bbox: [0, 0, 1, 1] },
+    ]);
+  });
+
+  it("a row of another collection or a repeated id is left out; a bbox that is not numbers is none", async () => {
+    const { listCollectionPlaces } = await import("../../src/lib/gazetteer/resolve");
+    const out = await listCollectionPlaces(
+      "wind",
+      {},
+      {
+        search: async () =>
+          [
+            hit({}),
+            hit({ name: "Alpha again" }),
+            hit({ place_id: "X:1", collection: "pacific" }),
+            hit({ place_id: "N:1", name: "No box", bbox: [0, 0, Number.NaN, 1] }),
+            hit({ place_id: "N:2", name: "Null box", bbox: null }),
+          ] as never,
+      },
+    );
+    expect(out.map((r) => [r.id, r.bbox])).toEqual([
+      ["A:1", [0, 0, 1, 1]],
+      ["N:1", null],
+      ["N:2", null],
+    ]);
+  });
+
+  it("areasOnly keeps what can be a place of the list: areas whose id fits a p. token", async () => {
+    const { listCollectionPlaces } = await import("../../src/lib/gazetteer/resolve");
+    const rows = [
+      hit({}),
+      hit({ place_id: "P:1", name: "Pt", geom_type: "Point" }),
+      hit({ place_id: "L:1", name: "Ln", geom_type: "MultiLineString" }),
+      hit({ place_id: "N:1", name: "No type", geom_type: null }),
+      hit({ place_id: `X:${"y".repeat(130)}`, name: "Too long" }),
+    ];
+    const searcher = { search: async () => rows as never };
+    expect(
+      (await listCollectionPlaces("wind", { areasOnly: true }, searcher)).map((r) => r.id),
+    ).toEqual(["A:1", "N:1"]);
+    // the Layers panel lists every place the map draws: points, lines and long ids too
+    expect(await listCollectionPlaces("wind", {}, searcher)).toHaveLength(5);
+  });
+
+  it("reads the real index (the picker's fixture tree): one collection's places, by name, nothing of another", async () => {
+    const { listCollectionPlaces } = await import("../../src/lib/gazetteer/resolve");
+    const picker = await serveFixtures(PICKER_FIXTURES);
+    try {
+      const real = createClient({ base: picker.base });
+      const rows = await listCollectionPlaces("fx_picker", { areasOnly: true }, real as never);
+      expect(rows.map((r) => [r.id, r.name])).toEqual([
+        ["FXP:BAY", "Bay Canyon Area"],
+        ["FXP:CHAN", "Channel Shelf Area"],
+        ["FXP:GULF", "Gulf Banks Area"],
+        ["FXP:ISLE", "Isle Shoal Area"],
+        ["FXP:KEYS", "Keys Reef Area"],
+      ]);
+      expect(rows[4]).toEqual({
+        id: "FXP:KEYS",
+        name: "Keys Reef Area",
+        areaKm2: 66467,
+        bbox: [-83, 24, -80, 26],
+      });
+      expect((await listCollectionPlaces("fx_other", {}, real as never)).map((r) => r.id)).toEqual([
+        "FXO:ONE",
+        "FXO:TWO",
+      ]);
+      expect(await listCollectionPlaces("no_such_collection", {}, real as never)).toEqual([]);
+      // the index is one GET, read once for every collection
+      expect(picker.requests.filter((r) => r.includes("places_index.parquet"))).toHaveLength(1);
+    } finally {
+      await picker.close();
+    }
+  });
+
+  it("an unreachable index rejects, so the picker can offer a retry", async () => {
+    const { listCollectionPlaces } = await import("../../src/lib/gazetteer/resolve");
+    const down = createClient({ base: "http://127.0.0.1:9/" });
+    await expect(listCollectionPlaces("fx_picker", {}, down as never)).rejects.toBeTruthy();
   });
 });

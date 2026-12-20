@@ -149,6 +149,11 @@ function linksOf(json: Record<string, unknown>, rel: string, base: string): Info
   return out;
 }
 
+/** may the Atlas link to the layer's files? Not when its manifest row says `"download": false`. */
+export function downloadable(manifest: Layer | null | undefined): boolean {
+  return (manifest as { download?: unknown } | null | undefined)?.download !== false;
+}
+
 /**
  * What the dialog shows. `collection` is `null` when it could not be read: the model then carries the
  * manifest's own fields (title, license, attribution, feature count, place type, version, updated,
@@ -200,10 +205,19 @@ export function layerInfoModel(args: {
       `${GAZETTEER_ROOT}${encodeURIComponent(slug)}/${fallback}`
     );
   };
+  // a publisher that asks for its files not to be offered (`"download": false` in the manifest, Marine Regions):
+  // no link to the parquet or the PMTiles, the source page in their place
+  const source = manifest?.source_link;
   const links: InfoLink[] = [
     { label: "Layer page on oceanmetrics.io/places", href: placesLayerPage(slug) },
-    { label: "places.parquet", href: assetHref("places", "places.parquet") },
-    { label: "places.pmtiles", href: assetHref("places-tiles", "places.pmtiles") },
+    ...(downloadable(manifest)
+      ? [
+          { label: "places.parquet", href: assetHref("places", "places.parquet") },
+          { label: "places.pmtiles", href: assetHref("places-tiles", "places.pmtiles") },
+        ]
+      : source?.href
+        ? [{ label: source.title ? `Source: ${source.title}` : "Source", href: source.href }]
+        : []),
   ];
 
   return {

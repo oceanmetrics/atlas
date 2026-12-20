@@ -49,19 +49,27 @@ const RAMPS_FILE = join("src", "lib", "raster", "ramps.ts");
  * Bounded by name, not "ramps.ts may hold ANY hex literal now" — see
  * `hexLiteralsOutsideFallbackTable` below, which keeps this a check that can still fail. */
 const FALLBACK_TABLE_NAME = "FALLBACK_RAMP_ANCHORS";
+/** 0.11.0: the categorical palette's own file (the Boundaries' default colours and their "distinct colours",
+ * Okabe-Ito, `boundaryPalette()`): exempt from the scan by exact path, and policed like `ramps.ts` -- its hex
+ * literals only inside its NAMED table `CATEGORICAL_PALETTES`. */
+const CATEGORICAL_FILE = join("src", "lib", "raster", "categorical.ts");
+const CATEGORICAL_TABLE_NAME = "CATEGORICAL_PALETTES";
+const EXEMPT_TABLE_NAMES = [FALLBACK_TABLE_NAME, CATEGORICAL_TABLE_NAME];
 
-/** the hex literals in `content` that fall OUTSIDE the named `FALLBACK_RAMP_ANCHORS` object literal
- * — `[]` is what "ramps.ts holds nothing but that one documented, bounded exception" now means (a
- * blanket "zero hex literals anywhere in the file" stopped being true the moment M2 gave the ONE
- * ramp-defining file an actual ramp to hold). A file with no such table at all reports every hex
- * literal it has (nothing to exempt). */
+/** the hex literals in `content` that fall OUTSIDE the named `FALLBACK_RAMP_ANCHORS` and
+ * `CATEGORICAL_PALETTES` object literals — `[]` is what "ramps.ts holds nothing but those documented,
+ * bounded exceptions" now means (a blanket "zero hex literals anywhere in the file" stopped being true the
+ * moment M2 gave the ONE ramp-defining file an actual ramp to hold). A file with no such table at all
+ * reports every hex literal it has (nothing to exempt). */
 export function hexLiteralsOutsideFallbackTable(content: string): string[] {
-  const start = content.indexOf(`const ${FALLBACK_TABLE_NAME}`);
-  if (start === -1) return [...content.matchAll(HEX_LITERAL_RE)].map((m) => m[0]);
-  const end = content.indexOf("\n};", start);
-  const withoutTable =
-    end === -1 ? content.slice(0, start) : content.slice(0, start) + content.slice(end + 3);
-  return [...withoutTable.matchAll(HEX_LITERAL_RE)].map((m) => m[0]);
+  let rest = content;
+  for (const name of EXEMPT_TABLE_NAMES) {
+    const start = rest.indexOf(`const ${name}`);
+    if (start === -1) continue;
+    const end = rest.indexOf("\n};", start);
+    rest = end === -1 ? rest.slice(0, start) : rest.slice(0, start) + rest.slice(end + 3);
+  }
+  return [...rest.matchAll(HEX_LITERAL_RE)].map((m) => m[0]);
 }
 
 function walk(dir: string): string[] {
@@ -96,6 +104,7 @@ export function findRampLiteralsOutsideRamps(
     if (rel === FEEDBACK_COLORS_FILE) continue;
     if (rel === DOWNLOAD_COLORS_FILE) continue;
     if (rel === RAMPS_FILE) continue;
+    if (rel === CATEGORICAL_FILE) continue;
     if (!/\.(ts|svelte|js)$/.test(file)) continue;
     const content = readFileSync(file, "utf8");
     content.split("\n").forEach((text, i) => {
@@ -121,6 +130,16 @@ describe("raster/ramps.ts is the only ramp/palette definition under src/ (brand/
     expect(hexLiteralsOutsideFallbackTable(content)).toEqual([]);
   });
 
+  it("categorical.ts's hex literals live ONLY inside its CATEGORICAL_PALETTES table, which holds the palette", () => {
+    const content = readFileSync(join(REPO_ROOT, CATEGORICAL_FILE), "utf8");
+    expect(hexLiteralsOutsideFallbackTable(content)).toEqual([]);
+    const start = content.indexOf(`const ${CATEGORICAL_TABLE_NAME}`);
+    expect(start).toBeGreaterThan(-1);
+    const table = content.slice(start, content.indexOf("\n};", start));
+    expect(table.match(HEX_LITERAL_RE)?.length ?? 0).toBeGreaterThanOrEqual(7);
+    expect(RAMP_ARRAY_RE.test(content.slice(0, start))).toBe(false);
+  });
+
   it("the FALLBACK_RAMP_ANCHORS exception is not vacuous — it actually holds stops", () => {
     const content = readFileSync(join(REPO_ROOT, RAMPS_FILE), "utf8");
     expect(content).toContain(`const ${FALLBACK_TABLE_NAME}`);
@@ -134,6 +153,14 @@ describe("raster/ramps.ts is the only ramp/palette definition under src/ (brand/
   it("SEEDED FAULT: a hex literal planted OUTSIDE the fallback table is still flagged", () => {
     const rogue = `const ${FALLBACK_TABLE_NAME} = {\n  viridis: ["#440154"],\n};\nexport const rogue = "#123456";\n`;
     expect(hexLiteralsOutsideFallbackTable(rogue)).toEqual(["#123456"]);
+  });
+
+  it("SEEDED FAULT: a hex literal between the two exempt tables is still flagged", () => {
+    const rogue =
+      `const ${FALLBACK_TABLE_NAME} = {\n  viridis: ["#440154"],\n};\n` +
+      `export const rogue = "#654321";\n` +
+      `const ${CATEGORICAL_TABLE_NAME} = {\n  okabe: ["#e69f00"],\n};\n`;
+    expect(hexLiteralsOutsideFallbackTable(rogue)).toEqual(["#654321"]);
   });
 
   // the exemption above is narrow BECAUSE of this: the one exempt file may hold the map's fixed

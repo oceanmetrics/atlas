@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   clearLayerCollectionCache,
   collectionJsonUrls,
+  downloadable,
   layerInfoModel,
   loadLayerCollection,
   placesLayerPage,
@@ -133,6 +134,43 @@ describe("layerInfoModel from the published gebco_undersea collection", () => {
     });
     expect(viaBucket.readmeUrl).toBe(`${GAZETTEER_BUCKET_BASE}gebco_undersea/README.md`); // fetchable
     expect(viaBucket.links[1].href).toBe(`${GAZETTEER_ROOT}gebco_undersea/places.parquet`); // public
+  });
+});
+
+describe('a publisher that asks for no download ("download": false, Marine Regions)', () => {
+  it("no link to its parquet or PMTiles: its source page stands where they would", () => {
+    const m = layerInfoModel({
+      slug: "gebco_undersea",
+      manifest: {
+        ...manifestRow(),
+        download: false,
+        source_link: { href: "https://www.marineregions.org/", title: "Marine Regions (VLIZ)" },
+      } as Layer,
+      collection: { json: GEBCO, url: `${GAZETTEER_ROOT}gebco_undersea/collection.json` },
+    });
+    expect(m.links).toEqual([
+      {
+        label: "Layer page on oceanmetrics.io/places",
+        href: "https://oceanmetrics.io/places/l/gebco_undersea",
+      },
+      { label: "Source: Marine Regions (VLIZ)", href: "https://www.marineregions.org/" },
+    ]);
+    expect(m.links.some((l) => /\.(parquet|pmtiles)$/.test(l.href))).toBe(false);
+  });
+
+  it("without a source link, only the places page", () => {
+    const m = layerInfoModel({
+      slug: "gebco_undersea",
+      manifest: { ...manifestRow(), download: false, source_link: null } as Layer,
+      collection: null,
+    });
+    expect(m.links.map((l) => l.label)).toEqual(["Layer page on oceanmetrics.io/places"]);
+  });
+
+  it("a row without the field (or true) keeps its file links", () => {
+    expect(downloadable(manifestRow())).toBe(true);
+    expect(downloadable({ ...manifestRow(), download: true } as Layer)).toBe(true);
+    expect(downloadable(null)).toBe(true);
   });
 });
 

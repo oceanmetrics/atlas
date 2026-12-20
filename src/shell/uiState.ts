@@ -26,15 +26,21 @@
 // A pre-v4 token whose tool is `layers` and whose `tab` is `info` opens Details; whose tool is
 // something else keeps that tool (the tab is moot there).
 //
+// Version 5 (Summarize): the Table rail tool is folded into the Places tool, now "Summarize", as its second
+// view; a v5 token carries one more field, the view (`p` = Places, `t` = Table):
+// `5.<tool>.<side>.<size>.<detent>.<expandedRow>.<view>` (7 fields). A v1-v4 token whose tool is `t` (Table)
+// reads, on an instance whose rail has Places and no Table, as tool Places with the Table view; the v4 token
+// stays 6 fields (or 7 for a pre-R4-D one) and its view is Places.
+//
 // Plain, Node-testable module (no svelte, no DOM).
 import type { Dock } from "../lib/ui/panelGeometry";
 import { PANEL_SIZE_MAX, PANEL_SIZE_MIN, clampPanelSize } from "../lib/ui/panelGeometry";
 import type { SheetDetent } from "../lib/ui/sheetGeometry";
-import { PLACES_FLOW_TOOL } from "../lib/state/legacy";
+import { PLACES_FLOW_TOOL, TABLE_FOLDED, type SummarizeView } from "../lib/state/legacy";
 import { RELEASE_KEYS } from "../lib/state/types";
 import type { ToolName } from "./tools";
 
-export const UI_TOKEN_VERSION = "4";
+export const UI_TOKEN_VERSION = "5";
 
 /** the Layers pane's own two expandable rows (`LayersPanel.svelte`'s `DATA_ROW_ID`/`ZONES_ROW_ID`
  * string literals, duplicated here rather than imported -- importing a `.svelte` file's module
@@ -53,6 +59,8 @@ export interface UiState {
   /** phone sheet detent -- carried even when the viewer shares from desktop, for the same reason. */
   detent: SheetDetent;
   expandedRow: UiExpandedRow;
+  /** the Summarize panel's view (v5); `places` for every older token that does not name the Table. */
+  view: SummarizeView;
 }
 
 const TOOL_CODE: Record<ToolName, string> = {
@@ -70,6 +78,16 @@ const CODE_TOOL: Partial<Record<string, ToolName>> = {
   p: PLACES_FLOW_TOOL,
   r: PLACES_FLOW_TOOL,
 };
+
+const VIEW_CODE: Record<SummarizeView, string> = { places: "p", table: "t" };
+const CODE_VIEW: Partial<Record<string, SummarizeView>> = { p: "places", t: "table" };
+
+/** an old Table tool code folded into Summarize: tool Places, Table view (only where the Table is folded). */
+function foldTable(tool: ToolName): { tool: ToolName; view: SummarizeView } {
+  return tool === "table" && TABLE_FOLDED
+    ? { tool: PLACES_FLOW_TOOL, view: "table" }
+    : { tool, view: "places" };
+}
 
 const DOCK_CODE: Record<Dock, string> = { left: "l", right: "r" };
 const CODE_DOCK: Partial<Record<string, Dock>> = { l: "left", r: "right" };
@@ -104,7 +122,7 @@ function parsePanelSize(sizeStr: string): number | null {
 
 /** Serialize a `UiState` to the `ui=` token's own value (no leading `ui=`, no `?`/`&`). Every
  * field is a fixed-position code -- there is no "omit the default" rule: the token is only ever
- * built once, at Share time, from the FULL live state. Always writes the CURRENT version (4). */
+ * built once, at Share time, from the FULL live state. Always writes the CURRENT version (5). */
 export function formatUi(ui: UiState): string {
   const size = clampPanelSize(ui.size);
   const row = ui.expandedRow ? ROW_CODE[ui.expandedRow] : "n";
@@ -115,7 +133,32 @@ export function formatUi(ui: UiState): string {
     size,
     DETENT_CODE[ui.detent],
     row,
+    VIEW_CODE[ui.view],
   ].join(".");
+}
+
+/** version-5 decode: 7 fields, the last the Summarize view. */
+function parseUiV5(parts: string[]): UiState | null {
+  if (parts.length !== 7) return null;
+  const [, toolCode, dockCode, sizeStr, detentCode, rowCode, viewCode] = parts;
+  const tool = CODE_TOOL[toolCode];
+  const dock = CODE_DOCK[dockCode];
+  const detent = CODE_DETENT[detentCode];
+  const view = CODE_VIEW[viewCode];
+  if (!tool || !dock || !detent || !view) return null;
+  if (!(rowCode in CODE_ROW)) return null;
+  const size = parsePanelSize(sizeStr);
+  if (size === null) return null;
+  // a `t` (Table) tool code folds into Summarize's Table view where the rail has no Table of its own
+  const folded = foldTable(tool);
+  return {
+    tool: folded.tool,
+    view: folded.tool !== tool ? folded.view : view,
+    dock,
+    size,
+    detent,
+    expandedRow: CODE_ROW[rowCode] ?? null,
+  };
 }
 
 /** version-4 decode: 6 fields (7 for a pre-R4-D token, whose last field is ignored). */
@@ -129,7 +172,7 @@ function parseUiV4(parts: string[]): UiState | null {
   if (!(rowCode in CODE_ROW)) return null;
   const size = parsePanelSize(sizeStr);
   if (size === null) return null;
-  return { tool, dock, size, detent, expandedRow: CODE_ROW[rowCode] ?? null };
+  return { ...foldTable(tool), dock, size, detent, expandedRow: CODE_ROW[rowCode] ?? null };
 }
 
 /** the pre-v4 tool codes, forward-mapped: `f` (flower, retired v1->v2) and `p` (places) as before;
@@ -153,7 +196,7 @@ function parseUiV3(parts: string[]): UiState | null {
   const size = parsePanelSize(sizeStr);
   const tool = legacyTool(toolCode, tabCode);
   if (size === null || !tool) return null;
-  return { tool, dock, size, detent, expandedRow: CODE_ROW[rowCode] ?? null };
+  return { ...foldTable(tool), dock, size, detent, expandedRow: CODE_ROW[rowCode] ?? null };
 }
 
 /** version-2 decode (retired, read-only): 7 fields, no report tab. */
@@ -167,7 +210,7 @@ function parseUiV2(parts: string[]): UiState | null {
   const size = parsePanelSize(sizeStr);
   const tool = legacyTool(toolCode, tabCode);
   if (size === null || !tool) return null;
-  return { tool, dock, size, detent, expandedRow: CODE_ROW[rowCode] ?? null };
+  return { ...foldTable(tool), dock, size, detent, expandedRow: CODE_ROW[rowCode] ?? null };
 }
 
 /** version-1 decode (retired, read-only): 6 fields, no tab fields at all. */
@@ -181,7 +224,7 @@ function parseUiV1(parts: string[]): UiState | null {
   const size = parsePanelSize(sizeStr);
   const tool = legacyTool(toolCode, undefined);
   if (size === null || !tool) return null;
-  return { tool, dock, size, detent, expandedRow: CODE_ROW[rowCode] ?? null };
+  return { ...foldTable(tool), dock, size, detent, expandedRow: CODE_ROW[rowCode] ?? null };
 }
 
 /** Parse a `ui=` value. `null` (never a partial `UiState`) on ANY malformed input -- wrong version,
@@ -191,7 +234,8 @@ export function parseUi(v: string | null | undefined): UiState | null {
   if (v === null || v === undefined) return null;
   const parts = v.split(".");
   const version = parts[0];
-  if (version === UI_TOKEN_VERSION) return parseUiV4(parts);
+  if (version === UI_TOKEN_VERSION) return parseUiV5(parts);
+  if (version === "4") return parseUiV4(parts);
   if (version === "3") return parseUiV3(parts);
   if (version === "2") return parseUiV2(parts);
   if (version === "1") return parseUiV1(parts);
