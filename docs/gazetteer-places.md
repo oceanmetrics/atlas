@@ -62,7 +62,7 @@ A failed fetch never removes the token: the place stays in the link and the list
 - `src/lib/geo/placeCodec.ts`: `GazPlace {kind:"gaz", id, name}`, `p.` encode/decode, `MAX_ID_CHARS`.
 - `src/lib/gazetteer/`: `config.ts` (bases, built-in credits; static-safe), `resolve.ts` (lazy: fetch,
   unwrap, manifest, credits) through `@oceanmetrics/places` (see below).
-- Pick from gazetteer: since 0.8.0 the Places panel's button opens the place picker (a dialog with a map
+- Pick from gazetteer: since 0.9.0 the Places panel is the first view of the rail's Summarize tool (Places | Table). Since 0.8.0 its button's button opens the place picker (a dialog with a map
   and a table of one collection; "The place picker" below). The report tool's own Places step
   (`src/places/ReportPlaces.svelte`, the marinesensitivity instance) still has the earlier on-map mode: a
   toggle that shows a gazetteer PMTiles collection (composeStyle `gazetteer` input,

@@ -2,19 +2,21 @@
 // placeholder 'The species and zone tables arrive in a later phase.'" -- replaced with the
 // selected model's own inputs (SpeciesInputsTable.svelte, reshaping the SAME `LayerBar` the layer
 // bar already computes; tests/lens/species/inputsTable.test.ts covers the pure reshape). RED-FIRST:
-// fails on the pre-fix tree (the placeholder text, never a table).
+// fails on the pre-fix tree (the placeholder text, never a table). The Table rail tool is folded into Summarize
+// since 0.9.0, so the species lens' inputs are the "Inputs" section under Details.
 import { expect, test } from "@playwright/test";
 import { LEATHERBACK_SP, gotoSpecies } from "./species-hermetic";
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-test.describe("owner review item 7: the species lens' Table tool shows the selected model's real inputs", () => {
+test.describe("owner review item 7: the species lens' Details shows its Inputs: the the selected model's real inputs", () => {
   test("a real table replaces the placeholder, with Input/Dataset/Representation/Availability columns", async ({
     page,
   }) => {
     await gotoSpecies(page, `/?sp=${LEATHERBACK_SP}&ver=v9`);
 
-    await page.locator("#rail-region button[aria-label='Table']").click();
+    await page.locator("#rail-region button[aria-label='Details']").click();
+    await expect(page.getByTestId("species-inputs")).toBeVisible({ timeout: 10_000 });
 
     const table = page.locator('[data-testid="species-inputs-table"] table');
     await expect(table).toBeVisible({ timeout: 10_000 });
@@ -39,7 +41,8 @@ test.describe("owner review item 7: the species lens' Table tool shows the selec
     // raster -- the SAME struck-through state the layer bar's own pill shows.
     await gotoSpecies(page, "/?mdl_seq=54383&ver=v7", "v7");
 
-    await page.locator("#rail-region button[aria-label='Table']").click();
+    await page.locator("#rail-region button[aria-label='Details']").click();
+    await expect(page.getByTestId("species-inputs")).toBeVisible({ timeout: 10_000 });
     const table = page.locator('[data-testid="species-inputs-table"] table');
     await expect(table).toBeVisible({ timeout: 10_000 });
 

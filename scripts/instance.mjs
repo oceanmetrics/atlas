@@ -322,7 +322,7 @@ export function instanceHtmlExtras(instance, root = ".", env = process.env) {
  *                             siteName, siteUrl, favicon
  *   `<!--instance:<block>-->` markup: `og-image` (the og:image tags, or nothing), `mark-box` (the
  *                             mark's empty, sized <svg> box), `wordmark` (the wordmark spans),
- *                             `nav` (an instance with the Ocean Metrics bar: its placeholder element), `early-fetch` and `version-chip` (an instance with a release: its
+ *                             `nav` (an instance with the Ocean Metrics bar: its placeholder element), `rail-items` (one skeleton pill per tool), `early-fetch` and `version-chip` (an instance with a release: its
  *                             inline early-fetch script and the version chip's skeleton; nothing
  *                             otherwise), `font-preload` (the instance's web fonts)
  * An unknown placeholder throws, so a typo can never ship as literal text.
@@ -360,6 +360,11 @@ export function renderInstanceHtml(html, instance, mark, extras = {}) {
     nav: instance.nav
       ? `<om-nav class="sk-nav" aria-hidden="true" current="${escapeHtml(instance.nav.current)}"></om-nav>`
       : "",
+    // the skeleton rail: one pill per tool of the instance's rail (the first pressed); `tools` may name a tool
+    // this build drops (report before build week 4), the rail keeps the rest, so the count is the build's own
+    "rail-items": (instance.tools ?? [])
+      .map((_, i) => `<span class="sk-railitem${i === 0 ? " is-pressed" : ""}"></span>`)
+      .join("\n            "),
     // the skeleton lens switch: the instance's lenses, the default pressed (src/shell/lenses.ts labels)
     "lens-switch": (instance.lenses ?? [])
       .map(

@@ -17,11 +17,12 @@ import {
   toolTakesFullStage,
   type PanelContext,
 } from "../../src/shell/tools";
-import { legacyToolFromParams } from "../../src/lib/state/legacy";
+import { legacyToolFromParams, summarizeViewOfTool } from "../../src/lib/state/legacy";
 
-describe("TOOL_ORDER: the spine is Layers, Details, Table, Places -- in that order", () => {
-  it("has exactly these four tools, in this exact order (spec.md §5.1)", () => {
-    expect(TOOL_ORDER).toEqual(["layers", "details", "table", "places"]);
+describe("TOOL_ORDER: the spine is Layers, Details, Summarize -- in that order", () => {
+  it("has exactly these three tools, in this exact order (spec.md §5.1; the Table folded into Summarize)", () => {
+    expect(TOOL_ORDER).toEqual(["layers", "details", "places"]);
+    expect(TOOL_LABEL.places).toBe("Summarize");
   });
 
   it("every tool has a label and a body sentence -- nothing is missing", () => {
@@ -63,9 +64,10 @@ describe("Details uses one icon in both lenses", () => {
   });
 });
 
-describe("toolTakesFullStage: only Table takes the whole stage", () => {
-  it("table yes; layers, details and places no", () => {
-    expect(TOOL_ORDER.filter(toolTakesFullStage)).toEqual(["table"]);
+describe("toolTakesFullStage: only a Table tool takes the whole stage", () => {
+  it("none of the rail does here (the table is a view of Summarize); a Table tool would", () => {
+    expect(TOOL_ORDER.filter(toolTakesFullStage)).toEqual([]);
+    expect(toolTakesFullStage("table")).toBe(true);
   });
 });
 
@@ -105,7 +107,9 @@ describe("panelHeaderTitle: the header says what is shown, not the tool name", (
     expect(panelHeaderTitle("places", ctx)).toBe("3 places");
     expect(panelHeaderTitle("places", { ...ctx, placeCount: 1 })).toBe("1 place");
     expect(panelHeaderTitle("places", { ...ctx, placeCount: 0 })).toBe("Last clicked place");
-    expect(panelHeaderTitle("places", { ...ctx, placeCount: 0, lastClicked: null })).toBe("Places");
+    expect(panelHeaderTitle("places", { ...ctx, placeCount: 0, lastClicked: null })).toBe(
+      "Summarize",
+    );
   });
   it("falls back to the tool label when nothing is known", () => {
     const empty: PanelContext = {
@@ -129,8 +133,12 @@ describe("legacyToolFromParams: ?tool= legacy values (R4-B)", () => {
     expect(q("tool=flower")).toBe("details");
     expect(q("tool=report")).toBe("places");
   });
-  it("the four current names pass through; anything else is absent", () => {
-    for (const t of ["layers", "details", "table", "places"]) expect(q(`tool=${t}`)).toBe(t);
+  it("the current names pass through; the retired Table opens Summarize (places); anything else is absent", () => {
+    for (const t of ["layers", "details", "places"]) expect(q(`tool=${t}`)).toBe(t);
+    expect(q("tool=table")).toBe("places");
+    expect(summarizeViewOfTool("table")).toBe("table");
+    expect(summarizeViewOfTool("places")).toBe("places");
+    expect(summarizeViewOfTool(null)).toBe("places");
     expect(q("tool=bogus")).toBeNull();
     expect(q("")).toBeNull();
   });

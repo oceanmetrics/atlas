@@ -8,6 +8,7 @@
 // rail tool, and the species legend's own `data-testid` (already unique, so no new attribute
 // needed there).
 import type { Lens } from "../lib/state/types";
+import { TABLE_FOLDED } from "../lib/state/legacy";
 import type { ToolName } from "./tools";
 
 export interface TourActions {
@@ -80,23 +81,25 @@ export const COLLECTION_TOUR_STEPS: TourStep[] = [
     description: "Click a cell for its value.",
   },
   {
-    id: "table",
-    element: '[data-tour="rail-table"]',
-    side: "right",
-    title: "Table",
-    description: "The tables for the current layer.",
-    before: (a) => a.selectTool("table"),
-  },
-  {
-    // the Places tool is one flow with no sub-tabs; this step opens it and points at its heading
-    // (`Places.svelte`'s `[data-tour="places-heading"]`).
+    // the Summarize tool (Places | Table views): this step opens it on its Places view and points at its
+    // heading (`Places.svelte`'s `[data-tour="places-heading"]`).
     id: "places",
     element: '[data-tour="places-heading"]',
     side: "right",
-    title: "Places",
+    title: "Summarize",
     description:
-      "Pick a place from the gazetteer, draw your own area, enter coordinates or upload a file.",
+      "Choose places from the gazetteer, draw your own area, enter coordinates or upload a file.",
     before: (a) => a.selectTool("places"),
+  },
+  {
+    // the Table view of Summarize (`selectTool("table")` opens it there where the rail has no Table of its
+    // own, `TABLE_FOLDED`); an instance that keeps the Table tool points at its rail entry
+    id: "table",
+    element: TABLE_FOLDED ? '[data-tour="summarize-tabs"]' : '[data-tour="rail-table"]',
+    side: "right",
+    title: "Table",
+    description: "The current layer summarized over your places, with a CSV download.",
+    before: (a) => a.selectTool("table"),
   },
 ];
 

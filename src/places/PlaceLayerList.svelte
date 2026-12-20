@@ -16,8 +16,10 @@
 
   interface Props {
     overlays: PlaceOverlays;
+    /** opens the Summarize tool; without it the helper line names Summarize in plain text. */
+    onOpenSummarize?: () => void;
   }
-  let { overlays }: Props = $props();
+  let { overlays, onOpenSummarize }: Props = $props();
 
   // the layer whose info dialog is open (one dialog, re-pointed per layer; created on first use)
   let infoSlug = $state<string | null>(null);
@@ -70,11 +72,17 @@
 
 <div class="place-layers" data-testid="place-layers">
   <h4 class="heading">
-    Places
+    Boundaries
     {#if overlays.layers.length}<span class="n"
         >{overlays.on.length} of {overlays.layers.length} on</span
       >{/if}
   </h4>
+  <p class="note" data-testid="boundaries-help">
+    Outlines to look at. To compute over places, use
+    {#if onOpenSummarize}<button type="button" class="link" onclick={onOpenSummarize}
+        >Summarize</button
+      >{:else}Summarize{/if}.
+  </p>
 
   {#if overlays.phase === "loading" && !overlays.layers.length}
     <p class="note" role="status">Loading the place layers…</p>
@@ -195,6 +203,19 @@
     font-size: var(--text-xs);
     font-weight: 400;
     color: var(--text-secondary);
+  }
+  .link {
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    color: var(--accent);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .link:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
   }
   .note {
     margin: 0;

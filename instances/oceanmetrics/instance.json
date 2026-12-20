@@ -52,13 +52,14 @@
   },
   "lenses": ["collection", "species"],
   "defaults": { "lens": "collection", "theme": "dark", "tour": "on", "bathymetry": "on" },
-  "tools": ["layers", "details", "table", "places"],
+  "tools": ["layers", "details", "places"],
   "pages": ["index", "catalog"],
   "repo": "oceanmetrics/atlas",
   "download": { "prefix": "oceanmetrics-atlas" },
   "feedback": { "app": "oceanmetrics-atlas" },
   "places": {
     "site": "https://oceanmetrics.io/places/",
+    "summarize": "mr_eez",
     "attribution": "NOAA Office of National Marine Sanctuaries; Marine Regions (VLIZ); ProtectedSeas. Processed by Ocean Metrics."
   },
   "titiler": { "host": "https://titiler-v8.marinesensitivity.org" },

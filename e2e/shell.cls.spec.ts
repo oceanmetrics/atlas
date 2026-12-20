@@ -54,22 +54,17 @@ const KEYS: KeySpec[] = [
     skeleton: "#rail-region .sk-railitem:nth-child(1)",
     hydrated: '#rail-region button[aria-label="Layers"]',
   },
-  // R4-B: the spine is FOUR items (Layers, Details, Table, Report) and the skeleton carries four
-  // pills (index.html).
+  // R4-B: the spine is THREE items (Layers, Details, Summarize) and the skeleton carries three
+  // pills (index.html, `<!--instance:rail-items-->`).
   {
     key: "rail-details",
     skeleton: "#rail-region .sk-railitem:nth-child(2)",
     hydrated: '#rail-region button[aria-label="Details"]',
   },
   {
-    key: "rail-table",
-    skeleton: "#rail-region .sk-railitem:nth-child(3)",
-    hydrated: '#rail-region button[aria-label="Table"]',
-  },
-  {
     key: "rail-places",
-    skeleton: "#rail-region .sk-railitem:nth-child(4)",
-    hydrated: '#rail-region button[aria-label="Places"]',
+    skeleton: "#rail-region .sk-railitem:nth-child(3)",
+    hydrated: '#rail-region button[aria-label="Summarize"]',
   },
   { key: "panel-frame", skeleton: "#panel-region > *", hydrated: "#panel-region > *" },
   // R4-B: the panel's two controls, in their real DOM order -- move to the other side, THEN

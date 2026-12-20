@@ -69,10 +69,25 @@ export const PLACES_FLOW_TOOL: "places" | "report" = INSTANCE.tools.includes("re
   ? "report"
   : "places";
 
+/** the Places flow's two views in the Summarize panel: the places to compute over, and the current item
+ * summarised over them (the retired Table rail tool). */
+export type SummarizeView = "places" | "table";
+
+/** true where the rail has no Table tool of its own but has Places (the Summarize panel): an old
+ * `table` tool (a `?tool=table` link, a `ui=` token's `t`) then opens Summarize on its Table view. */
+export const TABLE_FOLDED: boolean =
+  INSTANCE.tools.includes("places") && !INSTANCE.tools.includes("table");
+
+/** the Summarize view an old tool name asks for: `table` where the Table tool is folded, else `places`. */
+export function summarizeViewOfTool(raw: string | null | undefined): SummarizeView {
+  return raw === "table" && TABLE_FOLDED ? "table" : "places";
+}
+
 /**
  * map a `?tool=` value to today's tool. `tool=flower` (the retired Flower rail tool) -> `details`;
  * `tool=report` and `tool=places` both name the Places flow, so either maps to the one this instance's
- * rail carries (`PLACES_FLOW_TOOL`); `layers`, `details` and `table` pass straight through; anything
+ * rail carries (`PLACES_FLOW_TOOL`); `layers`, `details` and `table` pass straight through (`table` opens `places` where the Table tool is folded into
+ * Summarize, see `summarizeViewOfTool`); anything
  * else is `null` (absent -- a malformed value falls through, it is never an error). `tool` is not a
  * `Sel` key, so this is a separate reader the shell calls once at boot, and only when no `ui=` token
  * supplied a tool.
@@ -81,6 +96,7 @@ export function legacyToolFromParams(params: URLSearchParams): LegacyToolName | 
   const raw = params.get("tool");
   if (raw === "flower") return "details";
   if (raw === "report" || raw === "places") return PLACES_FLOW_TOOL;
+  if (raw === "table" && TABLE_FOLDED) return "places";
   if (raw === "layers" || raw === "details" || raw === "table") return raw;
   return null;
 }

@@ -21,12 +21,12 @@ test.describe("shell smoke", () => {
     await expect(page.locator("#rail-region")).toBeVisible();
     await expect(page.locator("#panel-region")).toBeVisible();
     await expect(page.locator("#map")).toBeVisible();
-    // "Collections"/"Species" (the lens switch, top bar) and the spine's four tools (Layers, Details,
-    // Table, Places) are each a real, visible, accessibly-named control in the hydrated shell.
+    // "Collections"/"Species" (the lens switch, top bar) and the spine's three tools (Layers, Details,
+    // Summarize) are each a real, visible, accessibly-named control in the hydrated shell.
     for (const label of ["Collections", "Species"]) {
       await expect(page.locator(".topbar").getByRole("button", { name: label })).toBeVisible();
     }
-    for (const label of ["Layers", "Details", "Table", "Places"]) {
+    for (const label of ["Layers", "Details", "Summarize"]) {
       await expect(page.locator("#rail-region").getByRole("button", { name: label })).toBeVisible();
     }
     // the retired lenses and chrome are really gone

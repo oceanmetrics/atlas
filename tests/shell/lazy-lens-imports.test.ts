@@ -85,7 +85,7 @@ describe("Shell.svelte never statically imports a lens/places .svelte panel comp
       "../lens/species/SpeciesPicker.svelte",
       "../lens/species/SpeciesLegend.svelte",
       "../lens/species/NotFoundModal.svelte",
-      "../places/Places.svelte",
+      "../places/SummarizePanel.svelte",
     ]) {
       expect(dynamic, `Shell.svelte never dynamically imports ${mod}`).toContain(mod);
     }
