@@ -11,7 +11,7 @@
   } from "../../lib/ui/LayersPanel.svelte";
   import Segmented from "../../lib/ui/Segmented.svelte";
   import Select, { type SelectOptionGroup } from "../../lib/ui/Select.svelte";
-  import { GROUP_LABEL, GROUP_ORDER } from "../../lib/catalog/load";
+  import { groupByTheme } from "../../lib/catalog/theme";
   import type { LayerStackEntry, Sel } from "../../lib/state/types";
   import { isPlacesSelectionEmpty } from "../../lib/state/types";
   import { placesFromHash } from "../../places/model";
@@ -66,22 +66,21 @@
 
   // the collection picker: unavailable collections are listed but disabled, so the viewer sees the
   // MarineSensitivity catalog is there even when a part of it cannot be reached right now.
+  // grouped by theme (`lib/catalog/theme.ts`, 0.13.0), as the catalog page is
   const collectionGroups = $derived<SelectOptionGroup[]>(
-    GROUP_ORDER.map((g) => ({
-      label: GROUP_LABEL[g],
-      options: lens.entries
-        .filter((e) => e.group === g)
-        .map((e) => ({
-          value: e.id,
-          label:
-            e.status !== "ok"
-              ? `${e.title} (unavailable)`
-              : e.group === "unlisted"
-                ? `${e.title} (unlisted)`
-                : e.title,
-          disabled: e.status !== "ok",
-        })),
-    })).filter((g) => g.options.length > 0),
+    groupByTheme(lens.entries).map((g) => ({
+      label: g.label,
+      options: g.items.map((e) => ({
+        value: e.id,
+        label:
+          e.status !== "ok"
+            ? `${e.title} (unavailable)`
+            : e.group === "unlisted"
+              ? `${e.title} (unlisted)`
+              : e.title,
+        disabled: e.status !== "ok",
+      })),
+    })),
   );
 
   function onProjChange(checked: boolean) {

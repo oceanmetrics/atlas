@@ -15,7 +15,7 @@
   // The picker's OWN list header, not the Layers panel's species section: it filters what the
   // SEARCH shows, not what the MAP draws, so it belongs beside the search it filters, not beside
   // layer/palette controls three tools away that Tab from the field could never reach anyway.
-  import { onDestroy } from "svelte";
+  import { onDestroy, type Snippet } from "svelte";
   import { computeVisibleWindow } from "../../lib/ui/dataTableCore";
   import { announce } from "../../lib/ui/announcer";
   import { uid } from "../../lib/ui/uid";
@@ -42,6 +42,10 @@
     /** show the "Only species in US waters" box (default). A global registry (the AquaMaps native
      * collection) has no such notion: it passes `false`, and every taxon is offered. */
     showUsFilter?: boolean;
+    /** the field's words (default "Search species"; "Search species and places" where `extra` finds places) */
+    label?: string;
+    /** another part of the dropdown, given the text typed (the top bar's places hits, an instance with the Places tool) */
+    extra?: Snippet<[string]>;
   }
 
   let {
@@ -53,6 +57,8 @@
     onSearchLogged,
     onFocusIndex,
     showUsFilter = true,
+    label = "Search species",
+    extra,
   }: Props = $props();
 
   let query = $state("");
@@ -229,12 +235,12 @@
     type="search"
     class="picker-input"
     role="combobox"
-    aria-label="Search species"
+    aria-label={label}
     aria-expanded={dropdownVisible}
     aria-controls={dropdownVisible ? listId : undefined}
     aria-autocomplete="list"
     aria-activedescendant={dropdownVisible && activeOptionId ? activeOptionId : undefined}
-    placeholder="Search species"
+    placeholder={label}
     value={query}
     onfocus={() => {
       open = true;
@@ -255,6 +261,9 @@
           />
           Only species in US waters
         </label>
+      {/if}
+      {#if extra && query.trim()}
+        <div class="picker-extra">{@render extra(query)}</div>
       {/if}
       <div
         class="picker-list"
@@ -343,6 +352,11 @@
     border-radius: var(--radius-control);
     background: var(--surface-raised);
     box-shadow: var(--elev-3);
+  }
+
+  .picker-extra {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--border-control);
   }
 
   .us-only {

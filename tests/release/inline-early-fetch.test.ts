@@ -220,7 +220,7 @@ describe("inline early-fetch script: version resolution (mirrors tests/release/v
   });
 });
 
-describe("inline early-fetch script: session/preview mode (mirrors tests/release/session.test.ts)", () => {
+describe("inline early-fetch script: session/preview mode on the preview host's shape (mirrors tests/release/session.test.ts)", () => {
   const sessionRoutes = (session: MockRoute): Routes => ({
     ...openRoutes({ ok: true, textBody: "v7" }),
     [SESSION_URL]: session,
@@ -228,7 +228,7 @@ describe("inline early-fetch script: session/preview mode (mirrors tests/release
 
   it("a 404 is public", async () => {
     const early = runEarlyFetch({
-      pathname: "/atlas/",
+      pathname: "/v7/atlas/",
       search: "",
       routes: sessionRoutes({ ok: false, status: 404 }),
     });
@@ -237,7 +237,7 @@ describe("inline early-fetch script: session/preview mode (mirrors tests/release
 
   it("a network error is public", async () => {
     const early = runEarlyFetch({
-      pathname: "/atlas/",
+      pathname: "/v7/atlas/",
       search: "",
       routes: sessionRoutes({ reject: true }),
     });
@@ -246,7 +246,7 @@ describe("inline early-fetch script: session/preview mode (mirrors tests/release
 
   it("a 200 with an unparsable body is public", async () => {
     const early = runEarlyFetch({
-      pathname: "/atlas/",
+      pathname: "/v7/atlas/",
       search: "",
       routes: sessionRoutes({ ok: true, jsonThrows: true }),
     });
@@ -255,7 +255,7 @@ describe("inline early-fetch script: session/preview mode (mirrors tests/release
 
   it("a 200 without preview:true is public", async () => {
     const early = runEarlyFetch({
-      pathname: "/atlas/",
+      pathname: "/v7/atlas/",
       search: "",
       routes: sessionRoutes({ ok: true, jsonBody: { preview: false } }),
     });
@@ -264,7 +264,7 @@ describe("inline early-fetch script: session/preview mode (mirrors tests/release
 
   it("a 200 with an empty body is public", async () => {
     const early = runEarlyFetch({
-      pathname: "/atlas/",
+      pathname: "/v7/atlas/",
       search: "",
       routes: sessionRoutes({ ok: true, jsonBody: {} }),
     });
@@ -273,11 +273,75 @@ describe("inline early-fetch script: session/preview mode (mirrors tests/release
 
   it("only a 200 with preview:true is preview", async () => {
     const early = runEarlyFetch({
-      pathname: "/atlas/",
+      pathname: "/v7/atlas/",
       search: "",
       routes: sessionRoutes({ ok: true, jsonBody: { preview: true } }),
     });
     await expect(early.session.then((s) => s.preview)).resolves.toBe(true);
+  });
+});
+
+describe("MS-02: the public host never asks for session.json (no 404 on every load)", () => {
+  it("a public release at /atlas/ resolves public without requesting session.json", async () => {
+    const requested: string[] = [];
+    const early = runEarlyFetch({
+      pathname: "/atlas/",
+      search: "",
+      routes: openRoutes({ ok: true, textBody: "v7" }),
+      requested,
+    });
+    await expect(early.version).resolves.toBe("v7");
+    await expect(early.session).resolves.toEqual({ preview: false, raw: null });
+    await early.manifest;
+    expect(requested).not.toContain(SESSION_URL);
+  });
+
+  it("?ver= naming a public release at /atlas/ does not ask either", async () => {
+    const requested: string[] = [];
+    const early = runEarlyFetch({
+      pathname: "/atlas/",
+      search: "?ver=v6",
+      routes: openRoutes({ ok: true, textBody: "v7" }),
+      requested,
+    });
+    await expect(early.version).resolves.toBe("v6");
+    await early.session;
+    expect(requested).not.toContain(SESSION_URL);
+  });
+
+  it("the preview host's shape (/v7/atlas/) still asks, once", async () => {
+    const requested: string[] = [];
+    const early = runEarlyFetch({
+      pathname: "/v7/atlas/",
+      search: "",
+      routes: openRoutes({ ok: true, textBody: "v7" }),
+      requested,
+    });
+    await early.version;
+    await early.session;
+    expect(requested.filter((u) => u === SESSION_URL)).toEqual([SESSION_URL]);
+  });
+
+  it("a restricted release asked for on the public host still asks (the gate needs it)", async () => {
+    const requested: string[] = [];
+    const early = runEarlyFetch({
+      pathname: "/atlas/",
+      search: "?ver=v9",
+      routes: {
+        [LATEST_URL]: { ok: true, textBody: "v7" },
+        [VERSIONS_URL]: {
+          ok: true,
+          jsonBody: [
+            { ver: "v7", access: "public" },
+            { ver: "v9", access: "restricted" },
+          ],
+        },
+        [SESSION_URL]: { ok: false, status: 404 },
+      },
+      requested,
+    });
+    await expect(early.version).resolves.toBe("v7");
+    expect(requested).toContain(SESSION_URL);
   });
 });
 

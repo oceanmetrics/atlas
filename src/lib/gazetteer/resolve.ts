@@ -10,8 +10,14 @@ import { analysisGeometry } from "../geo/analysisGeometry";
 import { MAX_ID_CHARS, encodeName } from "../geo/placeCodec";
 import { isAreaGeometry, type AreaGeometry } from "../geo/types";
 import { sortPickRows, type PickRow } from "../placePicker/rows";
-import { createClient } from "@oceanmetrics/places";
+import { createClient, groupHits } from "@oceanmetrics/places";
 import type { IndexPlace, Layer, PlaceFeature, SearchOptions } from "@oceanmetrics/places";
+import {
+  LEGACY_SANCTUARIES_COLL,
+  SANCTUARIES_COLL,
+  canonicalPlaceId,
+  hideLegacyTwin,
+} from "./alias";
 import {
   PLACES_SLUG,
   authorityOf,
@@ -83,10 +89,10 @@ export async function resolveGazPlace(
 ): Promise<GazResolved> {
   let feature: AnyPlaceFeature | null;
   try {
-    // the built-in `places` authorities (NMS/MRGID/PSGID) are read from that collection directly:
-    // the client otherwise finds a place's collection through layers.json, which answers 403 until
-    // it is published, and a sanctuary link must not depend on that. If the hinted collection does
-    // not hold the id after all (the tree was reorganised), fall back to the manifest lookup.
+    // a sanctuary (ONMS:, or a legacy NMS: id the URL parse has not already made canonical) is read
+    // from the built-in collection directly: the client otherwise finds a place's collection through
+    // layers.json, and a sanctuary link must not depend on that. If the hinted collection does not
+    // hold the id after all (the tree was reorganised), fall back to the manifest lookup.
     feature = isPlacesAuthority(authorityOf(id))
       ? ((await client.getPlace(id, { unwrap: true, slug: PLACES_SLUG })) ??
         (await client.getPlace(id, { unwrap: true })))
@@ -135,10 +141,13 @@ export async function loadPickLayers(
   }
   // `listLayers()` leaves out `access: "unlisted"` rows (client 0.5.1); raster and derived layers have
   // no PMTiles of ours (`pmtiles: null`), so the polygon + PMTiles test drops them
-  return layers
+  return hideLegacyTwin(layers)
     .filter(
       (l): l is Layer & { pmtiles: string; source_layer: string } =>
-        /polygon/i.test(l.geom_type ?? "") && !!l.pmtiles && !!l.source_layer,
+        /polygon/i.test(l.geom_type ?? "") &&
+        !!l.pmtiles &&
+        !!l.source_layer &&
+        l.access !== "unlisted",
     )
     .map((l) => ({
       slug: l.slug,
@@ -188,31 +197,44 @@ export interface GazHit {
   centroid: [number, number] | null;
   /** the index's per-place credit, `""` when none. */
   attribution: string;
+  /** the same place in other collections (the index's `group_id`), in search order; the legacy sanctuary copy is left out. */
+  also: { id: string; collection: string }[];
 }
 
 const isAreaType = (g: string | null) => g === null || /polygon/i.test(g);
 
+/** which copy of a place a hit shows: the sanctuary collection's first, else the search's order. */
+export const hitRank = (p: { collection: string }): number =>
+  p.collection === SANCTUARIES_COLL ? 0 : 1;
+
 /**
- * Search the places index (`places_index.parquet`, read once, then local) for areas matching `q`:
- * every word of `q` in the name or place id, best matches first. Points and lines are left out (a
- * place is an area), and so is a place_id too long for a `p.` token (`maxIdChars`, encoded). One hit
- * per place_id: an id that lives in two collections (a BOEM lease in both the wind and the Pacific
- * oil and gas layers) is the same place, listed under the first collection.
+ * Index rows -> one hit per place: rows that are copies of one place (same `group_id`, the gazetteer's "same place in
+ * several collections") fold into one hit (`groupHits` of the client, ranked by {@link hitRank}), the others listed in
+ * `also`. A row of the legacy sanctuary collection is read as its canonical row (`NMS:<CODE>` -> `ONMS:<CODE>` in
+ * `noaa_sanctuaries`), so the same sanctuary is never offered twice nor added under its old id. Points, lines and ids
+ * too long for a `p.` token are dropped first; one hit per place_id.
  */
-export async function searchGazetteer(
-  q: string,
-  opts: { limit?: number; type?: string | string[]; authority?: string | string[] } = {},
-  client: GazetteerSearcher = gazetteerClient() as unknown as GazetteerSearcher,
-): Promise<GazHit[]> {
-  const limit = opts.limit ?? 20;
-  // over-fetch: points/lines and duplicate ids are dropped below
-  const raw = await client.search(q, { ...opts, limit: limit * 4 + 20 });
+export function foldHits(rows: readonly IndexPlace[], limit: number): GazHit[] {
+  const legacy = new WeakSet<IndexPlace>(); // rows read from the legacy collection: its own copy outranks them
+  const areas = rows
+    .filter((h) => isAreaType(h.geom_type) && encodeName(h.place_id).length <= MAX_ID_CHARS)
+    .map((h) => {
+      if (h.collection !== LEGACY_SANCTUARIES_COLL) return h;
+      const c = { ...h, place_id: canonicalPlaceId(h.place_id), collection: SANCTUARIES_COLL };
+      legacy.add(c);
+      return c;
+    });
   const seen = new Set<string>();
   const out: GazHit[] = [];
-  for (const h of raw) {
-    if (!isAreaType(h.geom_type) || seen.has(h.place_id)) continue;
-    if (encodeName(h.place_id).length > MAX_ID_CHARS) continue;
+  for (const h of groupHits(areas, (p) => hitRank(p) + (legacy.has(p) ? 0.5 : 0))) {
+    if (seen.has(h.place_id)) continue;
     seen.add(h.place_id);
+    const also = new Map<string, { id: string; collection: string }>();
+    for (const a of h.also ?? []) {
+      const key = `${a.collection}\u0000${a.place_id}`;
+      if (a.collection === h.collection && a.place_id === h.place_id) continue; // the legacy twin of the hit
+      if (!also.has(key)) also.set(key, { id: a.place_id, collection: a.collection });
+    }
     out.push({
       id: h.place_id,
       name: h.name,
@@ -222,10 +244,28 @@ export async function searchGazetteer(
       areaKm2: h.area_km2,
       centroid: h.centroid,
       attribution: h.attribution ?? "",
+      also: [...also.values()],
     });
     if (out.length >= limit) break;
   }
   return out;
+}
+
+/**
+ * Search the places index (`places_index.parquet`, read once, then local) for areas matching `q`: every word of `q` in
+ * the name or place id, best matches first, one hit per place ({@link foldHits}: Florida Keys National Marine Sanctuary is
+ * one hit, in `noaa_sanctuaries`, also in six other collections). An id that lives in two collections (a BOEM lease in
+ * both the wind and the Pacific oil and gas layers) is the same place, listed under the first.
+ */
+export async function searchGazetteer(
+  q: string,
+  opts: { limit?: number; type?: string | string[]; authority?: string | string[] } = {},
+  client: GazetteerSearcher = gazetteerClient() as unknown as GazetteerSearcher,
+): Promise<GazHit[]> {
+  const limit = opts.limit ?? 20;
+  // over-fetch: points/lines, duplicate ids and the other copies of a place fold away below
+  const raw = await client.search(q, { ...opts, limit: limit * 8 + 40 });
+  return foldHits(raw, limit);
 }
 
 /** the most places the picker lists of one collection (the largest today holds about 13,000). */
@@ -287,14 +327,15 @@ function membershipOfRow(id: string, slug: string, row: Layer | undefined): Plac
 }
 
 /**
- * Where a gazetteer place's H3 membership is: its collection (the built-in `places` authorities by their prefix, else
+ * Where a gazetteer place's H3 membership is: its collection (the built-in sanctuaries by their prefix, else
  * the feature's own `collection`) and that collection's layers.json `h3` url, re-based on the data base. Never throws:
  * an unreachable gazetteer is a place without membership.
  */
 export async function placeMembership(
-  id: string,
+  rawId: string,
   client: GazetteerClient = gazetteerClient(),
 ): Promise<PlaceMembership> {
+  const id = canonicalPlaceId(rawId); // a legacy NMS: id is the sanctuary collection's ONMS: id
   const none = { id, slug: null, title: null, citation: null, license: null, membership: null };
   try {
     let slug: string | null = isPlacesAuthority(authorityOf(id)) ? PLACES_SLUG : null;

@@ -60,19 +60,30 @@ describe("placesFromHash / hashFromPlaces", () => {
   });
 });
 
-describe("addPlace: the 20-place cap (Deliverable 1)", () => {
+describe("addPlace: the list's cap (50 since 0.13.0, ATL-05; Deliverable 1's 20 before)", () => {
   it("appends under the cap", () => {
     const r = addPlace([], ZONE);
     expect(r.ok).toBe(true);
     expect(r.places).toEqual([ZONE]);
   });
 
-  it("refuses the 21st place, leaving the list unchanged", () => {
+  it("refuses the 51st place, leaving the list unchanged", () => {
+    expect(MAX_PLACES).toBe(50);
     const full: Place[] = Array.from({ length: MAX_PLACES }, () => ZONE);
     const r = addPlace(full, ZONE);
     expect(r.ok).toBe(false);
     expect(r.places).toHaveLength(MAX_PLACES);
-    expect(r.reason).toMatch(/20/);
+    expect(r.reason).toMatch(/50/);
+  });
+
+  it("ATL-05: the 18 sanctuaries fit with room to spare (the 20-place list could not hold them and two more)", () => {
+    let list: Place[] = [];
+    for (let i = 0; i < 18 + 20; i++) {
+      const r = addPlace(list, { kind: "gaz", id: `ONMS:S${i}`, name: "" });
+      expect(r.ok).toBe(true);
+      list = r.places;
+    }
+    expect(list).toHaveLength(38);
   });
 });
 
@@ -123,7 +134,7 @@ describe("duplicatePlaceAt", () => {
     expect(r.places).toEqual([ZONE]);
   });
 
-  it("respects the 20-place cap", () => {
+  it("respects the list's cap", () => {
     const full: Place[] = Array.from({ length: MAX_PLACES }, () => SQUARE);
     const r = duplicatePlaceAt(full, 0);
     expect(r.ok).toBe(false);
@@ -331,5 +342,30 @@ describe("addGazPlace: an id that cannot be carried in a link is refused (a sear
   it("an ordinary id still adds", async () => {
     const { addGazPlace } = await import("../../src/places/model");
     expect(addGazPlace([], "NMS:CINMS", "Channel Islands").ok).toBe(true);
+  });
+});
+
+describe("findOrAddGazPlace: the top bar's search (0.13.0, ATL-09)", () => {
+  it("adds a new gazetteer place at the end and names its row", async () => {
+    const { findOrAddGazPlace } = await import("../../src/places/model");
+    const r = findOrAddGazPlace([ZONE], "ONMS:FKNMS", "Florida Keys");
+    expect(r.ok).toBe(true);
+    expect(r.index).toBe(1);
+    expect(r.places[1]).toEqual({ kind: "gaz", id: "ONMS:FKNMS", name: "Florida Keys" });
+  });
+  it("finds a place already in the list (selected and framed again), never refuses or adds it twice", async () => {
+    const { findOrAddGazPlace } = await import("../../src/places/model");
+    const list: Place[] = [{ kind: "gaz", id: "ONMS:FKNMS", name: "Florida Keys" }, ZONE];
+    const r = findOrAddGazPlace(list, "ONMS:FKNMS", "Florida Keys");
+    expect(r.ok).toBe(true);
+    expect(r.index).toBe(0);
+    expect(r.places).toEqual(list);
+  });
+  it("a full list refuses a new place (index -1)", async () => {
+    const { findOrAddGazPlace } = await import("../../src/places/model");
+    const full: Place[] = Array.from({ length: MAX_PLACES }, () => ZONE);
+    const r = findOrAddGazPlace(full, "ONMS:FKNMS", "Florida Keys");
+    expect(r.ok).toBe(false);
+    expect(r.index).toBe(-1);
   });
 });

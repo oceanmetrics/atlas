@@ -1,5 +1,6 @@
 // The public species list of a clicked cell: the group rule, sort, class pill, share bar, hover index, CSV.
 // One small fixture per branch; the same code runs against the 248,834-row table in the app.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   classPill,
@@ -13,6 +14,7 @@ import {
   speciesCsv,
   speciesDataFromRows,
   speciesInCell,
+  speciesListWanted,
   type SpeciesData,
   type SpeciesInfo,
 } from "../../src/lib/catalog/species";
@@ -276,5 +278,48 @@ describe("speciesAssetsOf", () => {
     expect(speciesAssetsOf(coll({ cell_species: { href: "./cell_species.parquet" } }))).toBeNull();
     expect(speciesAssetsOf(coll({}))).toBeNull();
     expect(speciesAssetsOf(null)).toBeNull();
+  });
+});
+
+// ATL-06: the species list (cell_species, about a megabyte) is read on the first cell click, never on a first load
+describe("speciesListWanted", () => {
+  const assets = {
+    cellSpeciesUrl: "https://x/cell_species.parquet",
+    speciesUrl: "https://x/species.parquet",
+  };
+  it("a first load (no cell clicked) does not read it", () => {
+    expect(speciesListWanted(assets, null, "biotrack_indicators", false)).toBe(false);
+  });
+  it("a click on a cell of the collection reads it", () => {
+    expect(
+      speciesListWanted(
+        assets,
+        { collection: "biotrack_indicators" },
+        "biotrack_indicators",
+        false,
+      ),
+    ).toBe(true);
+  });
+  it("a cell of another collection does not", () => {
+    expect(speciesListWanted(assets, { collection: "other" }, "biotrack_indicators", false)).toBe(
+      false,
+    );
+  });
+  it("once in memory it stays in use (the hover count keeps working after the cell is cleared)", () => {
+    expect(speciesListWanted(assets, null, "biotrack_indicators", true)).toBe(true);
+  });
+  it("a collection without the list never reads one", () => {
+    expect(speciesListWanted(null, { collection: "a" }, "a", false)).toBe(false);
+  });
+  it("the lens state asks this rule before it reads", () => {
+    const src = readFileSync(
+      new URL("../../src/lens/collection/state.svelte.ts", import.meta.url),
+      "utf8",
+    );
+    const effect = src.slice(
+      src.indexOf("let speciesToken = 0;"),
+      src.indexOf("void readSpecies(assets)"),
+    );
+    expect(effect).toContain("speciesListWanted(");
   });
 });

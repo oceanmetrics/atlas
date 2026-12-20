@@ -42,8 +42,8 @@ name   = percent-encoded UTF-8 display name                   0..60 encoded char
 The geometry is fetched at load from the gazetteer tree
 (`https://storage.oceanmetrics.io/gazetteer/<collection>/places.parquet`, a `place_id`-filtered read):
 
-1. find the collection: `NMS:`, `MRGID:`, `PSGID:` ids are in `places/`; any other authority is found
-   through `index/layers.json` (403 until published);
+1. find the collection: `ONMS:` ids (and a legacy `NMS:` id, read as `ONMS:`) are in `noaa_sanctuaries/`
+   (0.13.0; `places/` before); any other authority is found through `index/layers.json`;
 2. **unwrap** the antimeridian split. The gazetteer cuts places at +/-180; every MultiPolygon part
    whose longitude centre is west of 0 is shifted by +360 when the place has a part touching +180 and a
    part touching -180, so longitudes run contiguously past 180 (`NMS:PMNM` spans 177.8 .. 199.0). This
@@ -67,16 +67,16 @@ A failed fetch never removes the token: the place stays in the link and the list
   (`src/places/ReportPlaces.svelte`, the marinesensitivity instance) still has the earlier on-map mode: a
   toggle that shows a gazetteer PMTiles collection (composeStyle `gazetteer` input,
   `src/lib/map/layers/gazetteer.ts`, role group "Selection") and adds the clicked polygon's `place_id`
-  (`src/places/gazPick.ts`, `model.ts#addGazPlace`). The `places` collection is always offered; others
-  appear when `index/layers.json` is published.
+  (`src/places/gazPick.ts`, `model.ts#addGazPlace`). The sanctuaries (`noaa_sanctuaries`) are always
+  offered; others appear when `index/layers.json` is read.
 - Credits: the gazetteer's `attribution` joins the map credit line (`Shell.svelte`) while its layer or a
   gazetteer place is on the map. Source order: the index (`places_index.parquet`) per place, then
-  `layers.json`, then a built-in line for the `places` collection.
+  `layers.json`, then a built-in line for the sanctuaries (`noaa_sanctuaries`).
 - Report: `src/report/gazPlaces.ts` resolves `p.` places before the report expands them.
 
 ## Decisions to know about
 
-- **The client is the npm package.** `@oceanmetrics/places` ^0.5.2 (`oceanmetrics/platform`
+- **The client is the npm package.** `@oceanmetrics/places` ^0.6.0 (`oceanmetrics/platform`
   `packages/places`) is a dependency; until atlas 0.4.1 a trimmed copy of 0.1.3 lived in
   `src/lib/gazetteer/vendor/`. `resolve.ts` is the one module that calls it (`createClient`, `getPlace`
   with `unwrap` and `slug`, `listLayers`, `creditsFor`, `search`) and is reached only by dynamic
@@ -130,6 +130,17 @@ A failed fetch never removes the token: the place stays in the link and the list
 - **Search.** `searchGazetteer()` (`resolve.ts`, lazy) wraps the client's `search()`: areas only,
   one hit per place_id. A `p.` token carries the id alone, so an id that lives in two collections
   resolves to the first by authority order (the same lease in both BOEM layers: the same polygon).
+  Since 0.13.0 the copies of one place (one `group_id`: Florida Keys is in seven collections) fold into
+  one hit (`foldHits`, the client's `groupHits`), the sanctuary collection's copy shown and the others
+  listed as "Also in N other collections" by title; a legacy `places` row is read as its `ONMS:` row.
+- **Old links** (0.13.0). The sanctuaries moved from `places` (`NMS:<CODE>`) to `noaa_sanctuaries`
+  (`ONMS:<CODE>`); `src/lib/gazetteer/alias.ts` (over `@oceanmetrics/places/alias`) rewrites a link's
+  `#pl=` tokens, `ov`, `ovp`/`ovx`, `ovs` and `filter=coll:` at parse, so an old link opens the same
+  places and is written back canonical. The manifest's `places` row is unlisted beside `noaa_sanctuaries`.
+- **Links in and out** (0.13.0, OceanMetrics). `?place=<id>` (repeatable) adds the gazetteer place
+  (by reference, a legacy id made canonical), selects it, opens Summarize and frames it once read
+  (unless the link has `map=`); the key is never written back (`placeLink.ts`). A selected gazetteer
+  place's row links to `https://oceanmetrics.io/places/p/<id>/` (`config.ts#placePageUrl`).
 - **Summaries.** `summary.ts` (pure), `summary.svelte.ts` (wiring), `hex_centroids` read by
   `lib/catalog/centroids.ts`, point-in-polygon in `lib/geo/pip.ts`, raster statistics in
   `lib/raster/statistics.ts`. DuckDB-WASM is not involved: the centroid table and the item's value

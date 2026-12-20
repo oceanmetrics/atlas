@@ -26,8 +26,9 @@ describe("placeObisUrl", () => {
     expect(s.dim).toEqual({ indicator: "es", period: "all" });
     expect(s.res).toBeUndefined();
     expect(s.map).toEqual({ lon: -119.75, lat: 33.725, zoom: 8.38 });
+    // a legacy NMS: id is read as the sanctuary collection's ONMS: id (0.13.0, lib/gazetteer/alias.ts)
     expect(decodePlaces(s.pl!)).toEqual([
-      { kind: "gaz", id: "NMS:CINMS", name: "Channel Islands" },
+      { kind: "gaz", id: "ONMS:CINMS", name: "Channel Islands" },
     ]);
   });
   it("an EOV, an indicator, a period; another origin; no bbox, no camera", () => {

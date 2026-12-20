@@ -163,14 +163,15 @@ describe("dom", () => {
       expect(sel(`?filter=${encodeURIComponent(v)}`).filter, v).toBeUndefined();
     // the hash's places are untouched by a collection filter, and filter=places still reads
     expect(sel("?filter=places").filter).toBe("places");
-    expect(sel("?c=obis_h3&filter=coll:places", "#pl=p.NMS%253ACINMS.Channel%2520Islands").pl).toBe(
-      "p.NMS%3ACINMS.Channel%20Islands",
-    );
+    // (a legacy `places` slug and NMS: id are read as noaa_sanctuaries / ONMS: since 0.13.0)
+    const legacy = sel("?c=obis_h3&filter=coll:places", "#pl=p.NMS%253ACINMS.Channel%2520Islands");
+    expect(legacy.pl).toBe("p.ONMS%3ACINMS.Channel%20Islands");
+    expect(legacy.filter).toBe("coll:noaa_sanctuaries");
   });
   it("the place filter is the atlas's own filter=places over the hash's places", () => {
-    const s = sel("?c=obis_h3&filter=places", "#pl=p.NMS%253ACINMS.Channel%2520Islands");
+    const s = sel("?c=obis_h3&filter=places", "#pl=p.ONMS%253ACINMS.Channel%2520Islands");
     expect(s.filter).toBe("places");
-    expect(s.pl).toBe("p.NMS%3ACINMS.Channel%20Islands");
+    expect(s.pl).toBe("p.ONMS%3ACINMS.Channel%20Islands");
     expect(formatSel(s).search).toBe("?c=obis_h3&filter=places");
   });
 });

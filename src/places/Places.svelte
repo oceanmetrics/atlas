@@ -47,9 +47,12 @@
     PLACES_ATTRIBUTION,
     PLACES_SOURCE_LAYER,
     gazetteerDataBase,
+    placePageUrl,
     placesTilesUrl,
   } from "../lib/gazetteer/config";
   import type { GazHit } from "../lib/gazetteer/resolve";
+  import { createPlaceSearch } from "./placeSearch.svelte";
+  import PlaceHits from "./PlaceHits.svelte";
   import { clearRecents, loadRecents, pushRecent, recentPlace } from "./recents";
   import { downloadGeoJson, placesToGeoJson } from "./download";
   import {
@@ -125,69 +128,18 @@
     mapStore.setOutline(null);
   });
 
-  // --- "Search the gazetteer" (WP4) -----------------------------------------------------------------
-  // The places index (`places_index.parquet`, ~1 MB, every collection) is read ONCE by the
-  // @oceanmetrics/places client's `search()` and searched locally; the lazy chunk and the file are only fetched when the
-  // field is first focused or typed in. A hit is added BY REFERENCE (a `p.` token), exactly like a
-  // click on the map.
-  let query = $state("");
-  let hits = $state<GazHit[]>([]);
-  let searching = $state(false);
-  let searched = $state(false);
-  let searchError = $state<string | null>(null);
-  let searchTimer: ReturnType<typeof setTimeout> | undefined;
-  let searchToken = 0;
-  let indexWarm = false;
-
-  function warmIndex() {
-    if (indexWarm) return;
-    indexWarm = true;
-    void import("../lib/gazetteer/resolve")
-      .then((m) => m.searchGazetteer("", { limit: 1 }))
-      .catch(() => {
-        indexWarm = false; // unreachable: the next focus tries again
-      });
-  }
-
-  function onQuery(value: string) {
-    query = value;
-    clearTimeout(searchTimer);
-    searchToken++;
-    if (!value.trim()) {
-      hits = [];
-      searched = false;
-      searching = false;
-      searchError = null;
-      return;
-    }
-    searchTimer = setTimeout(() => void runSearch(value), 200);
-  }
-
-  async function runSearch(value: string) {
-    const mine = ++searchToken;
-    searching = true;
-    try {
-      const { searchGazetteer } = await import("../lib/gazetteer/resolve");
-      const found = await searchGazetteer(value, { limit: 8 });
-      if (mine !== searchToken) return;
-      hits = found;
-      searched = true;
-      searchError = null;
-    } catch (e) {
-      if (mine !== searchToken) return;
-      hits = [];
-      searchError = (e as Error)?.message ?? "the gazetteer could not be reached";
-    } finally {
-      if (mine === searchToken) searching = false;
-    }
-  }
+  // --- "Search the gazetteer" (WP4; one hit per place since 0.13.0) ----------------------------------
+  // `placeSearch.svelte.ts`: the places index is read once and searched locally, its chunk and file fetched when the
+  // field is first focused or typed in. A hit is added BY REFERENCE (a `p.` token), exactly like a pick in the picker.
+  const search = createPlaceSearch({ limit: 8 });
+  /** the field has focus or holds a query: on a phone the sheet stands at full height so the hits show (ATL-08) */
+  let searchActive = $state(false);
+  const titleOf = (slug: string) => overlayOf(slug)?.label;
 
   function addHit(hit: GazHit) {
     addGazPicked({ id: hit.id, name: hit.name });
-    onQuery("");
+    search.clear();
   }
-
-  onDestroy(() => clearTimeout(searchTimer));
 
   function addGazPicked(pick: { id: string; name: string }) {
     const result = addGazPlace(places, pick.id, pick.name);
@@ -197,6 +149,7 @@
     }
     remember(result.places[result.places.length - 1]);
     writePlaces(result.places, result.places.length - 1);
+    mapStore.fitPlaces([{ kind: "gaz", id: pick.id }]);
     notify(`Added ${pick.name || pick.id} to places.`);
   }
 
@@ -282,6 +235,7 @@
       return;
     }
     for (const p of change.added) remember(p);
+    mapStore.fitPlaces(change.added);
     // a row this draw session mapped to a removed index no longer exists (drawFeatures.ts), last first
     for (const i of [...change.removed].reverse()) drawFeatures = withoutDrawPlace(drawFeatures, i);
     const kept = indexAfter(selectedIndex, change.removed);
@@ -426,6 +380,7 @@
     }
     if (lastIndex >= 0) {
       writePlaces(current, lastIndex);
+      mapStore.fitPlaces(current.slice(places.length));
       notify(entered.length > 1 ? `Added ${entered.length} places.` : "Place added.");
     }
   }
@@ -557,6 +512,7 @@
     }
     const next = [...places, p];
     writePlaces(next, next.length - 1);
+    mapStore.fitPlaces([p]);
     notify("Added back from Recent.");
   }
 
@@ -617,6 +573,17 @@
           {#if summaries && summaries.rows[i]}
             <p class="row-summary" data-testid="place-summary">{summaryLine(summaries.rows[i])}</p>
           {/if}
+          {#if place.kind === "gaz" && selectedIndex === i}
+            <!-- PLC-10: the selected gazetteer place's own page in the Places app -->
+            <a
+              class="row-page"
+              href={placePageUrl(place.id)}
+              target="_blank"
+              rel="noopener"
+              data-testid="place-page-link"
+              >Open its page in Places<span class="visually-hidden">(opens in a new tab)</span></a
+            >
+          {/if}
 
           <span class="row-actions" role="group" aria-label="Place actions">
             <button type="button" aria-label="Zoom to place" onclick={() => zoomTo(place)}>
@@ -670,52 +637,45 @@
 
   <h3 class="flow-heading flow-heading--add">Add a place</h3>
 
-  <section class="search-bar" aria-label="Find a place in the gazetteer">
+  <!-- `data-sheet-full`: while searching, the phone's sheet stands at full height (Sheet.svelte), so the hits show -->
+  <section
+    class="search-bar"
+    aria-label="Find a place in the gazetteer"
+    data-sheet-full={searchActive || search.query ? "" : undefined}
+  >
     <input
       type="search"
       class="search-input"
       aria-label="Search the gazetteer"
       placeholder="Search places, e.g. Channel Islands"
       autocomplete="off"
-      value={query}
-      onfocus={warmIndex}
-      oninput={(e) => onQuery(e.currentTarget.value)}
+      value={search.query}
+      onfocus={(e) => {
+        searchActive = true;
+        search.warm();
+        // a phone: the sheet stands full (data-sheet-full); bring the field to its top so the hits have the room below
+        const bar = e.currentTarget.parentElement;
+        if (matchMedia("(max-width: 899px)").matches)
+          void tick().then(() => bar?.scrollIntoView({ block: "start" }));
+      }}
+      onblur={() => (searchActive = false)}
+      oninput={(e) => search.set(e.currentTarget.value)}
     />
-    {#if searching}
+    {#if search.searching}
       <p class="search-note" role="status">Searching the gazetteer…</p>
-    {:else if searchError}
-      <p class="search-note" role="alert">Couldn't search the gazetteer ({searchError}).</p>
-    {:else if searched && !hits.length}
-      <p class="search-note">No areas match "{query.trim()}".</p>
+    {:else if search.error}
+      <p class="search-note" role="alert">Couldn't search the gazetteer ({search.error}).</p>
+    {:else if search.searched && !search.hits.length}
+      <p class="search-note">No areas match "{search.query.trim()}".</p>
     {/if}
-    {#if hits.length}
-      <ul class="hit-list" aria-label="Gazetteer results">
-        {#each hits as hit (hit.id)}
-          <li class="hit-row">
-            <span class="hit-text">
-              <span class="hit-name">{hit.name}</span>
-              <span class="hit-meta">
-                {[
-                  hit.placeType.replace(/_/g, " "),
-                  hit.collection,
-                  hit.areaKm2 !== null ? `${fmt(hit.areaKm2)} km²` : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            </span>
-            <button
-              type="button"
-              class="hit-add"
-              aria-label={`Add ${hit.name} to Places`}
-              disabled={places.length >= MAX_PLACES}
-              onclick={() => addHit(hit)}
-            >
-              Add
-            </button>
-          </li>
-        {/each}
-      </ul>
+    {#if search.hits.length}
+      <PlaceHits
+        hits={search.hits}
+        {titleOf}
+        atCap={places.length >= MAX_PLACES}
+        onAdd={addHit}
+        label="Gazetteer results"
+      />
     {/if}
   </section>
 
@@ -905,6 +865,12 @@
     font-size: var(--text-sm);
   }
 
+  .row-page {
+    flex: 1 0 100%;
+    font-size: var(--text-xs);
+    color: var(--text-link);
+  }
+
   .row-summary {
     flex: 1 0 100%;
     margin: 0;
@@ -933,64 +899,6 @@
     margin: 0;
     font-size: var(--text-xs);
     color: var(--text-secondary);
-  }
-
-  .hit-list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .hit-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    padding: var(--space-1) var(--space-2);
-    border: 1px solid var(--border-control);
-    border-radius: var(--radius-control);
-  }
-
-  .hit-text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  .hit-name {
-    font-size: var(--text-sm);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .hit-meta {
-    font-size: var(--text-xs);
-    color: var(--text-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .hit-add {
-    flex: none;
-    height: 28px;
-    padding: 0 var(--space-3);
-    border: 1px solid var(--border-control);
-    border-radius: var(--radius-control);
-    background: none;
-    color: var(--text-primary);
-    font: inherit;
-    font-size: var(--text-sm);
-    cursor: pointer;
-  }
-
-  .hit-add:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
   }
 
   .draw-bar {
@@ -1151,6 +1059,13 @@
 
   /* R4-D: pinned to the bottom of the pane's own scroller (`.panel-body` / the sheet body), bleeding
      through its padding so scrolled content never shows beside or under it. */
+  /* ATL-08: on a phone, while the search is in use the footer (Share, Download) steps aside for the hits */
+  @media (max-width: 899px) {
+    .places:has([data-sheet-full]) .places-footer {
+      display: none;
+    }
+  }
+
   .places-footer {
     position: sticky;
     bottom: calc(var(--space-4) * -1);

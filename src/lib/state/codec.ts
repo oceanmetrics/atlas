@@ -9,6 +9,14 @@
 // other field's parser.
 import { validateCatalogBase, validateCollectionUrl } from "../catalog/base";
 import {
+  canonicalFilter,
+  canonicalOv,
+  canonicalOvStyle,
+  canonicalOvs,
+  canonicalPl,
+} from "../gazetteer/alias";
+import { linkPlaces } from "../gazetteer/placeLink";
+import {
   formatCff,
   formatCov,
   formatOv,
@@ -221,6 +229,12 @@ function parseSelUnsafe(loc: UrlLike, alias: AliasLookup): Sel {
   const release = (k: string) => (RELEASE_KEYS ? params.get(k) : null);
   const coll = (k: string) => (COLLECTION_KEYS ? params.get(k) : null);
   const out = parseEnum(scores("out"), OUTLINES, defaultOut(lens));
+  // a legacy sanctuary id or slug (`NMS:FKNMS`, `places`) is read as the canonical one (`../gazetteer/alias.ts`)
+  let pl = canonicalPl(cleanString(hashParams.get("pl")));
+  let selToken = parseSelToken(params.get("sel"));
+  // `?place=<id>` (an instance with the Places tool): another app's link to a gazetteer place, added by reference and selected
+  const linked = __TOOL_PLACES__ ? linkPlaces(pl, params.getAll("place")) : null;
+  if (linked) ({ pl, sel: selToken } = linked);
 
   return {
     ver: parseVersionLike(release("ver")),
@@ -238,7 +252,7 @@ function parseSelUnsafe(loc: UrlLike, alias: AliasLookup): Sel {
     out,
     cmp: parseEnum(scores("cmp"), COMPARES, DEFAULT_SEL.cmp),
     obis: parseFlag(params.get("obis")),
-    sel: parseSelToken(params.get("sel")),
+    sel: selToken,
     show: parseList(params.get("show")),
     hide: parseList(params.get("hide")),
     layers: parseLayerStack(params.get("layers"), { keepDefault: true }) ?? undefined,
@@ -254,14 +268,14 @@ function parseSelUnsafe(loc: UrlLike, alias: AliasLookup): Sel {
     dom: params.get("dom") === "view" ? "view" : undefined,
     catalog: validateCatalogBase(params.get("catalog")) ?? undefined,
     collection: validateCollectionUrl(params.get("collection")) ?? undefined,
-    ov: parseOv(params.get("ov")),
-    ovs: parseOvSubsets(params.get("ovp"), params.get("ovx")),
-    ovStyle: parseOvsToken(params.get("ovs")),
+    ov: canonicalOv(parseOv(params.get("ov"))),
+    ovs: canonicalOvs(parseOvSubsets(params.get("ovp"), params.get("ovx"))),
+    ovStyle: canonicalOvStyle(parseOvsToken(params.get("ovs"))),
     cov: parseCov(coll("cov")),
     covf: coll("covf") === "1" ? true : undefined,
     cff: parseCff(coll("cff")),
-    filter: parseFilter(params.get("filter")),
-    pl: cleanString(hashParams.get("pl")),
+    filter: canonicalFilter(parseFilter(params.get("filter"))),
+    pl,
     t: cleanString(hashParams.get("t")),
   };
 }

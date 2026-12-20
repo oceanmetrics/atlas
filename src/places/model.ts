@@ -28,8 +28,10 @@ import {
 import type { AreaGeometry } from "../lib/geo/types";
 import { densifyGeometry } from "./densify";
 
-/** Deliverable 1: "up to 20 places". */
-export const MAX_PLACES = 20;
+import { MAX_PLACES } from "./limits";
+
+/** the list's cap (`./limits.ts`: 50 since 0.13.0, Deliverable 1's 20 before). */
+export { MAX_PLACES };
 
 export interface MutationResult {
   places: Place[];
@@ -248,6 +250,21 @@ export function addGazPlace(places: readonly Place[], id: string, name: string):
     return refused(places, `${name || id} is already in your places.`);
   }
   return addPlace(places, { kind: "gaz", id, name: clampName(name.trim()) });
+}
+
+/**
+ * The top bar's search (0.13.0): a gazetteer place already in the list is found, not refused (the search selects it and
+ * the map frames it again); otherwise it is added as `addGazPlace` does. `index` is the place's row (-1 when refused).
+ */
+export function findOrAddGazPlace(
+  places: readonly Place[],
+  id: string,
+  name: string,
+): MutationResult & { index: number } {
+  const at = places.findIndex((p) => p.kind === "gaz" && p.id === id);
+  if (at >= 0) return { places: [...places], ok: true, index: at };
+  const r = addGazPlace(places, id, name);
+  return { ...r, index: r.ok ? r.places.length - 1 : -1 };
 }
 
 /** the ", "-joined key list -- the fallback display name for a zone place when no boot lookup

@@ -56,6 +56,7 @@ import {
   shareByGroup,
   speciesAssetsOf,
   speciesInCell,
+  speciesListWanted,
   type CellSpecies,
   type GroupShare,
   type SpeciesData,
@@ -872,11 +873,21 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
     store.set({ ...sel, item: it.id, value: typeof next === "number" ? next : null });
   });
 
-  // --- the public species list (fetched once per collection, kept in memory) ------------------------
+  // --- the public species list (fetched once per collection on its first cell click, kept in memory) -----
+  // ATL-06: never on a first load (`speciesListWanted`); a click on a cell of the collection reads it
+  const clickedCollection = $derived(cell?.collection ?? null);
   let speciesToken = 0;
   $effect(() => {
-    const assets =
+    const listed =
       selStore.sel.lens === "collection" ? speciesAssetsOf(entry?.collection ?? null) : null;
+    const assets = speciesListWanted(
+      listed,
+      clickedCollection === null ? null : { collection: clickedCollection },
+      entry?.id ?? null,
+      !!listed && speciesCache.has(listed.cellSpeciesUrl),
+    )
+      ? listed
+      : null;
     const token = ++speciesToken;
     if (!assets) {
       untrack(() => {

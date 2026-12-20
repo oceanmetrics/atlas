@@ -66,7 +66,8 @@ export function accessOf(rows: VersionRow[] | null | undefined, ver: string | nu
  * on the public path (a public release, or an unknown version, or an unreadable registry) the
  * answer never depends on the session, so the boot chain must NOT await it (plan D2/D6: the
  * same-origin `session.json` 404s on GitHub Pages and is the one same-origin request we make —
- * waiting on it would put a same-origin round trip on every public first paint).
+ * waiting on it would put a same-origin round trip on every public first paint). Since 0.13.0 (MS-02)
+ * the early fetch does not even REQUEST it unless this says so, so the public host logs no 404.
  */
 export function requiresSession(
   rows: VersionRow[] | null | undefined,

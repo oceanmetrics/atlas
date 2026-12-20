@@ -72,6 +72,7 @@ import { joinCredits } from "../lib/gazetteer/config";
 import { notify } from "../lib/ui/announcer";
 import { createGazResolver, type GazEntry } from "./gazResolver";
 import type { GazResolved } from "../lib/gazetteer/resolve";
+import { placesFrame, type FramedPlace } from "./camera";
 
 // gazetteer-places (the `p.` place_id token, docs/gazetteer-places.md): the geometry of a place
 // carried BY REFERENCE is fetched here, once per id, for the whole session -- not in Places.svelte,
@@ -118,6 +119,9 @@ export interface PlacesMapStore {
   setCells(fc: FeatureCollection | null): void;
   setShowCells(value: boolean): void;
   setInteractionOwned(value: boolean): void;
+  /** fly to frame these places (just added, or named by a `?place=` link) once their geometries are read
+   * (an instance with the Places tool; elsewhere a no-op). A later call replaces a frame still waiting. */
+  fitPlaces(list: readonly FramedPlace[]): void;
 }
 
 export interface PlacesMapDeps {
@@ -216,6 +220,25 @@ export function createPlacesMapStore(deps: PlacesMapDeps): PlacesMapStore {
   // composed ONCE, here (item m3), through the unit-tested `model.ts#composeOutline`.
   const outline = $derived(model ? model.compose(interaction, baseline) : interaction);
 
+  // 0.13.0: the map follows a place when it is added (or named by `?place=`): once every gazetteer place of the frame is
+  // read (or failed), fly to them (`camera.ts#placesFrame`), once. Its places are in the list, so the effect above reads them.
+  let framing = $state.raw<readonly FramedPlace[] | null>(null);
+  $effect(() => {
+    if (!__TOOL_PLACES__) return;
+    void gazVersion;
+    const list = framing;
+    const map = deps.mapHandle?.();
+    if (!list || !map) return;
+    const cz = placesFrame(
+      list,
+      (id) => resolver.geometry(id),
+      (id) => resolver.get(id)?.status === "error",
+    );
+    if (cz === "wait") return;
+    framing = null;
+    if (cz) map.flyTo({ key: "place", ...cz });
+  });
+
   return {
     get outline() {
       return outline;
@@ -263,6 +286,9 @@ export function createPlacesMapStore(deps: PlacesMapDeps): PlacesMapStore {
     },
     setInteractionOwned(value: boolean) {
       interactionOwned = value;
+    },
+    fitPlaces(list: readonly FramedPlace[]) {
+      if (__TOOL_PLACES__ && list.length) framing = list;
     },
   };
 }

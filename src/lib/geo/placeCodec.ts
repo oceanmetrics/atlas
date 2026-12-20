@@ -38,12 +38,13 @@ import {
 } from "./types";
 import { douglasPeucker, ringIsSimple } from "./simplify";
 import { MAX_LON_STEP, wrappedEdge } from "./unwrap";
+import { MAX_ID_CHARS, UNRESERVED, encodeName } from "./placeName";
+
+export { MAX_ID_CHARS, encodeName };
 
 export const MAGIC = 0x10;
 export const CODEC = "g1";
 export const MAX_NAME_CHARS = 60;
-/** a `p.` token's place_id, percent-encoded (the longest gazetteer ids are ~40 characters raw) */
-export const MAX_ID_CHARS = 120;
 /** whole-URL budgets: silent up to 2,000 characters, "long link" up to 8,000 (atlas-2) */
 export const URL_SILENT_MAX = 2000;
 export const URL_LONG_MAX = 8000;
@@ -169,23 +170,6 @@ export function b64urlDecode(s: string): Uint8Array {
 }
 
 // ---- names and keys --------------------------------------------------------------------------
-
-const UNRESERVED = /[A-Za-z0-9_-]/;
-
-/**
- * Percent-encoded UTF-8 over the unreserved set `A-Za-z0-9_-`.
- *
- * NOT `encodeURIComponent`, which leaves `.` and `~` raw — and those two ARE the grammar's
- * delimiters, so a place called "St. George ~ Basin" would split into pieces that are not places.
- */
-export function encodeName(s: string): string {
-  let out = "";
-  for (const byte of new TextEncoder().encode(s)) {
-    const ch = String.fromCharCode(byte);
-    out += UNRESERVED.test(ch) ? ch : "%" + byte.toString(16).toUpperCase().padStart(2, "0");
-  }
-  return out;
-}
 
 export function decodeName(s: string): string {
   const bytes: number[] = [];

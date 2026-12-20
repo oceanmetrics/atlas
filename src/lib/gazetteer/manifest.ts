@@ -2,6 +2,7 @@
 // hyparquet, so the overlay list can load from the static graph without pulling the places index
 // (which is parquet, lazy, and only read when someone searches). The gazetteer client reads the same
 // file for `creditsFor` (@oceanmetrics/places); this is the lean copy for the Layers panel.
+import { hideLegacyTwin } from "./alias";
 import { gazetteerDataBase, layersManifestUrl, toDataUrl } from "./config";
 import type { Layer } from "@oceanmetrics/places";
 
@@ -11,17 +12,23 @@ export type TiledLayer = Layer & { pmtiles: string };
 /**
  * `layers.json` is `{layers: [...]}` (the live shape) or a bare array (older publishes). Every row
  * with PMTiles is kept, unlisted ones too (`access: "unlisted"`): a link (`?ov=`) to one still draws
- * it; the Layers panel leaves them out of its list (`listedOverlays`, places/overlays.ts).
+ * it; the Layers panel leaves them out of its list (`listedOverlays`, places/overlays.ts). The legacy sanctuary
+ * collection (`places`) is unlisted while `noaa_sanctuaries` is published (`hideLegacyTwin`, ./alias.ts).
  */
 export function layersFromManifest(json: unknown, base = gazetteerDataBase()): TiledLayer[] {
   const rows = Array.isArray(json) ? json : (json as { layers?: unknown } | null)?.layers;
   if (!Array.isArray(rows)) return [];
-  return rows
-    .filter(
-      (r): r is TiledLayer =>
-        !!r && typeof r === "object" && typeof r.slug === "string" && typeof r.pmtiles === "string",
-    )
-    .map((r) => ({ ...r, pmtiles: toDataUrl(r.pmtiles, base) }));
+  return hideLegacyTwin(
+    rows
+      .filter(
+        (r): r is TiledLayer =>
+          !!r &&
+          typeof r === "object" &&
+          typeof r.slug === "string" &&
+          typeof r.pmtiles === "string",
+      )
+      .map((r) => ({ ...r, pmtiles: toDataUrl(r.pmtiles, base) })),
+  );
 }
 
 /**

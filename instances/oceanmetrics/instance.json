@@ -60,7 +60,7 @@
   "places": {
     "site": "https://oceanmetrics.io/places/",
     "summarize": "mr_eez",
-    "attribution": "NOAA Office of National Marine Sanctuaries; Marine Regions (VLIZ); ProtectedSeas. Processed by Ocean Metrics."
+    "attribution": "National Oceanic and Atmospheric Administration (NOAA), Office of National Marine Sanctuaries (ONMS). Public domain. Processed by Ocean Metrics."
   },
   "titiler": { "host": "https://titiler-v8.marinesensitivity.org" },
   "budget": { "static_kb": 450, "worker_kb": 150 },

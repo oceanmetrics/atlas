@@ -615,14 +615,11 @@ export async function runModulePipeline(c: AccessCase): Promise<PipelineResult> 
     })
     .catch(() => null);
 
-  // session.json is started unconditionally but awaited ONLY when a candidate release is
-  // restricted, or when the PATH names a version (the preview host's shape, where session.ver
-  // outranks the path) — the public host's own `/atlas/` shape must never wait on it (plan D6).
-  const sessionPromise = resolveSession(
-    () => fetchImpl(SESSION_URL) as Promise<SessionResponseLike>,
-  );
+  // session.json is requested ONLY when a candidate release is restricted, or when the PATH names a
+  // version (the preview host's shape, where session.ver outranks the path) — the public host's own
+  // `/atlas/` shape never asks for it (plan D6; MS-02: no 404 on every public load).
   const sessionInfo = requiresSession(versions, asked, latest, { pathNamesVersion: !!pathVer })
-    ? await sessionPromise
+    ? await resolveSession(() => fetchImpl(SESSION_URL) as Promise<SessionResponseLike>)
     : null;
   const session = sessionInfo;
 
@@ -635,7 +632,6 @@ export async function runModulePipeline(c: AccessCase): Promise<PipelineResult> 
     await fetchImpl(dataUrl(decision.ver, "manifest.json", session)).catch(() => null);
     await fetchImpl(dataUrl(decision.ver, "app/boot.json", session)).catch(() => null);
   }
-  await sessionPromise; // settle the unawaited promise so the request list is complete
 
   return { ver: decision.ver, denied: decision.denied, requested };
 }

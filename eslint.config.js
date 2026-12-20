@@ -55,6 +55,7 @@ export default ts.config(
         __LENS_SCORES__: "readonly",
         __LENS_COLLECTION__: "readonly",
         __TOOL_REPORT__: "readonly",
+        __TOOL_PLACES__: "readonly",
         __RELEASE__: "readonly",
         __SEAL__: "readonly",
         __TRY_THESE__: "readonly",

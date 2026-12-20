@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.13.0 (2026-12-21)
+
+- **The sanctuaries are the `noaa_sanctuaries` collection (ids `ONMS:<CODE>`)**, the one the Places app and Dashboards
+  use (`@oceanmetrics/places` 0.6.0). An old link keeps working: its `NMS:<CODE>` places and the `places` collection
+  (in `#pl=`, `ov`, `ovp`/`ovx`, `ovs` and `filter=coll:`) open as the same sanctuaries and are written back with the new
+  ids. The old collection is no longer offered beside the new one; its map credit is NOAA ONMS's.
+- **Search shows each place once.** "Florida Keys" was eight hits, seven of them the same sanctuary from different
+  collections; the copies of a place now fold into one hit (the sanctuary collection's), with "Also in 3 other
+  collections" (by title) under it. Hits name a collection by its title, never its machine name, and give the area
+  before it.
+- **One search.** On the Ocean Metrics instance the top bar's box finds places: "Search places" on Collections (it was
+  gone there), "Search species and places" on Species (places under the species). Adding a place opens Summarize on
+  it. The Ocean Metrics bar's own search (which left for the Places site) is off here. The search loads on its first
+  focus, so a first load reads none of it.
+- **The map goes to a place when it is added** (from either search, the place picker, entered coordinates or Recent),
+  once its outline is read; several at once are framed together.
+- **Up to 50 places** (was 20; an upload's per-file cap follows), so all 18 sanctuaries fit with room to spare.
+- **Links in and out of the Places app.** `?place=<id>` (repeatable, a legacy id accepted) adds a gazetteer place,
+  selects it, opens Summarize and frames it (unless the link sets `map=`); the key is not written back. A selected
+  gazetteer place has "Open its page in Places" (`https://oceanmetrics.io/places/p/<id>/`).
+- **Phones: the Places search uses the whole height.** While the field has focus or text, the sheet stands full height,
+  the field moves to its top and the Share/Download footer steps aside (about one hit was visible before).
+- **The catalog is grouped by theme**, on the catalog page and in the collection picker: Biodiversity summaries,
+  Habitat suitability, Ranges and critical habitat, Density (from each collection's own `sdm:response_type`; a
+  collection that names its metric is a summary), then Other. The groups named publishers before.
+- **First load: the species list waits for a click.** A hexagon collection's `cell_species` table (about 1 MB, six
+  range reads) is read on the first cell click, no longer on load; the hover's "likely species" count follows from then
+  on. Measured in headless Chrome (cache off, until the network is quiet), `?c=biotrack_indicators`: 206 requests and
+  14.7 MB before, 199 and 13.4 MB after; the default view: 159-160 requests before, 163 after (three small shared
+  chunks), the same bytes (7.3-10 MB, mostly basemap tiles).
+- **marinesensitivity: no `session.json` 404 on every load.** The early fetch asks for it only where it can matter (a
+  version in the path, the preview host's shape, or a restricted release in play), so the public site never asks.
+  "Choosing a region may not select it" was reproduced: a region is a camera move, never a selection, by design; the
+  search's headings now say so ("Zoom to a region", "Select a Program Area").
+- Sizes: oceanmetrics 446.3 of 450 KB gzip, marinesensitivity 474.2 of 476 KB (budgets unchanged).
+
 ## 0.12.0 (2026-12-20)
 
 - **Back works.** Changing the collection, or adding or removing a place (picking one in the place picker,
