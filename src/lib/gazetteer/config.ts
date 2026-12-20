@@ -40,31 +40,40 @@ export function toDataUrl(url: string, base = gazetteerDataBase()): string {
 /** `<base>index/layers.json`: the layers manifest (403 until published; callers degrade). */
 export const layersManifestUrl = (base = gazetteerDataBase()): string => `${base}index/layers.json`;
 
-/** the `places` collection's PMTiles: 20 polygons (NMS:*, MRGID:*, PSGID:*), live today. */
-export const PLACES_SLUG = "places";
+/**
+ * The built-in collection: NOAA's 18 national marine sanctuaries, `noaa_sanctuaries`, ids `ONMS:<CODE>` (the legacy
+ * `places` collection, ids `NMS:<CODE>`, held the same 18; an old link is read through `./alias.ts`). Offered when
+ * `index/layers.json` cannot be read, and the collection a sanctuary id is read from without the manifest. Its files
+ * are `<slug>/places.pmtiles` and `<slug>/places.parquet` (every collection's), its tile layer is named by the slug.
+ */
+export const PLACES_SLUG = "noaa_sanctuaries";
 export const placesTilesUrl = (base = gazetteerDataBase()): string =>
-  `${base}${PLACES_SLUG}/${PLACES_SLUG}.pmtiles`;
-export const PLACES_SOURCE_LAYER = "places";
+  `${base}${PLACES_SLUG}/places.pmtiles`;
+export const PLACES_SOURCE_LAYER = PLACES_SLUG;
+
+/**
+ * A place's page in the Places app (the instance's `places.site`): `https://oceanmetrics.io/places/p/ONMS:FKNMS/`, the id
+ * escaped as Places writes it (`encodeURIComponent`, `:` kept).
+ */
+export const placePageUrl = (id: string, site = INSTANCE.places.site): string =>
+  `${withSlash(site)}p/${encodeURIComponent(id).replace(/%3A/gi, ":")}/`;
 
 /** the shared tail every gazetteer credit ends with (said once in a joined line). */
 export const PROCESSED_BY = "Processed by Ocean Metrics.";
 
-/**
- * The `places` collection's credit (its STAC providers: NOAA ONMS, Marine Regions, ProtectedSeas),
- * the fallback for a `places` tile or a place whose own credit cannot be fetched.
- */
+/** the built-in collection's credit (the instance's `places.attribution`), the fallback for one of its places whose own credit cannot be fetched. */
 export const PLACES_ATTRIBUTION = INSTANCE.places.attribution;
 
 /** the credit for a place_id whose collection is unknown and whose index entry cannot be read. */
 export const GENERIC_ATTRIBUTION = `Ocean Metrics places gazetteer (${GAZETTEER_ROOT}). ${PROCESSED_BY}`;
 
-/** authorities served by the `places` collection (place_id prefix before the colon). */
-const PLACES_AUTHORITIES = new Set(["NMS", "MRGID", "PSGID"]);
+/** authorities served by the built-in collection (place_id prefix before the colon): `ONMS`, and the legacy `NMS`. */
+const PLACES_AUTHORITIES = new Set(["ONMS", "NMS"]);
 
 /** a place_id's authority: "BOEM:OCS-P 0562" -> "BOEM". */
 export const authorityOf = (placeId: string): string => placeId.split(":")[0];
 
-/** is this authority served by the built-in `places` collection? */
+/** is this authority served by the built-in collection? */
 export const isPlacesAuthority = (authority: string): boolean => PLACES_AUTHORITIES.has(authority);
 
 /** the built-in credit for a place_id, used when layers.json / the index are unreachable. */

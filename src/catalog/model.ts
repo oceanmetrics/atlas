@@ -4,13 +4,8 @@
 // asserted by tests/catalog/page-model.test.ts. Every field of a STAC collection is optional: a
 // missing one yields an empty value, never a throw, and an unavailable collection (an external one
 // that could not be fetched) becomes a card that says so.
-import {
-  GROUP_LABEL,
-  GROUP_ORDER,
-  assetUrl,
-  type CatalogGroup,
-  type CollectionEntry,
-} from "../lib/catalog/load";
+import { assetUrl, type CatalogGroup, type CollectionEntry } from "../lib/catalog/load";
+import { groupByTheme, type CatalogTheme } from "../lib/catalog/theme";
 import type {
   CubeDimension,
   StacAsset,
@@ -476,17 +471,18 @@ export function buildCard(entry: CollectionEntry): CatalogCard {
 // --- grouping -----------------------------------------------------------------------------------
 
 export interface CardGroup {
-  group: CatalogGroup;
+  /** the theme (`lib/catalog/theme.ts`), also the section's anchor (`#g-<theme>`) */
+  group: CatalogTheme;
   label: string;
   cards: CatalogCard[];
 }
 
-/** cards in picker order (OceanMetrics, v7, v8, other), each group in the catalog's own order,
- * empty groups dropped. */
+/** cards by theme (`groupByTheme`: what a collection shows, never who publishes it; 0.13.0), each theme in the
+ * catalog's own order, empty themes dropped. */
 export function groupCards(entries: readonly CollectionEntry[]): CardGroup[] {
-  return GROUP_ORDER.map((group) => ({
-    group,
-    label: GROUP_LABEL[group],
-    cards: entries.filter((e) => e.group === group).map(buildCard),
-  })).filter((g) => g.cards.length > 0);
+  return groupByTheme(entries).map((g) => ({
+    group: g.theme,
+    label: g.label,
+    cards: g.items.map(buildCard),
+  }));
 }

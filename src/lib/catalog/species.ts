@@ -72,6 +72,21 @@ export function speciesAssetsOf(collection: StacCollection | null): SpeciesAsset
   return cellSpeciesUrl && speciesUrl ? { cellSpeciesUrl, speciesUrl } : null;
 }
 
+/**
+ * Whether the species list of the collection on screen is read now (ATL-06, 0.13.0): only once a cell of that
+ * collection is clicked (the list answers the clicked cell; the hover's "likely species" count follows from then on),
+ * or when it is already in memory. A first load never reads it: `cell_species` is about a megabyte.
+ */
+export function speciesListWanted(
+  assets: SpeciesAssets | null,
+  clicked: { collection: string } | null,
+  entryId: string | null,
+  cached: boolean,
+): boolean {
+  if (!assets || !entryId) return false;
+  return cached || clicked?.collection === entryId;
+}
+
 // --- parsing ---------------------------------------------------------------------------------------
 
 function num(v: unknown): number {

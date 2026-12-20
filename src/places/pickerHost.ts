@@ -158,7 +158,7 @@ export function builtInGroup(tiles: {
       collections: [
         {
           slug: PLACES_SLUG,
-          label: "Sanctuaries and regions",
+          label: "National Marine Sanctuaries",
           n: null,
           map: { ...tiles, kind: "polygon" },
           paint: { line: GAZETTEER_COLOR, fill: GAZETTEER_COLOR },
@@ -168,8 +168,9 @@ export function builtInGroup(tiles: {
   ];
 }
 
-/** the collections the Places picker opens on, the first that is offered: the sanctuaries, then the built-in one. */
-export const FIRST_PICK_SLUGS: readonly string[] = ["noaa_sanctuaries", PLACES_SLUG];
+/** the collections the Places picker opens on, the first that is offered: the built-in one, the sanctuaries
+ * (`noaa_sanctuaries` since 0.13.0; the legacy `places` is never offered beside it, `lib/gazetteer/alias.ts`). */
+export const FIRST_PICK_SLUGS: readonly string[] = [PLACES_SLUG];
 
 /** the collection the chooser starts on: the one used last (when still offered), else the instance's own
  * default for summarizing (`places.summarize` in instance.json) when it is offered, i.e. drawable (a

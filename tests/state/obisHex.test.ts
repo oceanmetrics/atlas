@@ -1,6 +1,7 @@
 // The OBIS URL grammar (build week 4, step 1): tests/fixtures/obis_redirect_cases.json drives obisHexToAtlas here,
 // and obis-hex copies the same table into its tests/redirect.test.ts for redirectFor. One table, both sides.
 import { readFileSync } from "node:fs";
+import { canonicalPlaceId } from "@oceanmetrics/places/alias";
 import { describe, expect, it } from "vitest";
 import { decodePlaces } from "../../src/lib/geo/placeCodec";
 import { parseSel } from "../../src/lib/state/codec";
@@ -122,7 +123,8 @@ describe("the atlas reads what the table writes", () => {
       expect(places).toHaveLength(1);
       expect(places[0].kind).toBe("gaz");
       const pl = new URLSearchParams(new URL(c.obis_hex).hash.slice(1)).get("pl");
-      expect(places[0].kind === "gaz" && places[0].id).toBe(pl);
+      // the id the table wrote, read canonical (a legacy NMS: id is the ONMS: one since 0.13.0)
+      expect(places[0].kind === "gaz" && places[0].id).toBe(canonicalPlaceId(pl!));
     }
   });
 

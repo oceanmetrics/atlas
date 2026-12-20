@@ -18,6 +18,17 @@ import { primaryUnitType, zoneRows } from "./boot";
 // reader.
 import { studyAreasFromBoot } from "../../lib/map/interaction";
 
+/**
+ * The dropdown's group headings, which say what a pick does (MS-02, 0.13.0: "choosing a region may not select it" --
+ * reproduced: a region is a camera, never a selection (W6/D7), so `area=` moves the map and the Selection row stays
+ * "nothing selected"; a Program Area pick selects it). A `coord` match gets no heading.
+ */
+export const SEARCH_GROUP_LABEL: Record<"region" | "zone" | "coord", string | null> = {
+  region: "Zoom to a region",
+  zone: "Select a Program Area",
+  coord: null,
+};
+
 export interface ZoneSearchMatch {
   kind: "zone";
   unit: string;

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { topSearchLabel } from "./topSearch";
+  import { linkedPlaceIds } from "../lib/gazetteer/placeLink";
   import Wordmark from "../lib/brand/Wordmark.svelte";
   // The hydrated shell. Reads and writes view state ONLY through src/lib/state (createSelStore ->
   // history.replaceState, never pushState -- CLAUDE.md "URL-is-the-view"; see
@@ -236,7 +237,7 @@
     }
   });
   // the top-bar search (desktop field, phone button and modal): what it searches on this lens
-  const searchLabel = $derived(topSearchLabel(sel.lens));
+  const searchLabel = $derived(topSearchLabel(sel.lens, __TOOL_PLACES__));
   const resolvedTheme = $derived(resolveTheme(sel.theme, prefersDark));
   // the Ocean Metrics bar (@oceanmetrics/nav): registered by a dynamic import, only in an instance
   // with `nav` (`__NAV__`), so the bar's 4.9 kB stays out of the static path and out of an instance
@@ -271,8 +272,13 @@
   // "layers" (unchanged) otherwise.
   // a legacy `?tool=flower` / `?tool=report` (legacy.ts) opens Details / Places when no `ui=`
   // token supplied a tool.
+  // `?place=<id>` (an instance with the Places tool: another app's link to a gazetteer place, `lib/gazetteer/placeLink.ts`):
+  // the parse has put the place in the list and selected it; the Places tool opens on it and the map frames it (below)
+  const linkedPlaces = __TOOL_PLACES__ ? linkedPlaceIds(location.search) : [];
   let activeTool = $state<ToolName>(
-    initialUi?.tool ?? legacyToolFromParams(new URLSearchParams(location.search)) ?? "layers",
+    initialUi?.tool ??
+      legacyToolFromParams(new URLSearchParams(location.search)) ??
+      (linkedPlaces.length ? PLACES_FLOW_TOOL : "layers"),
   );
   // the Summarize tool's view (Places | Table), chrome like `activeTool`: restored from a `ui=` token, or from
   // an old `?tool=table` link (the retired Table tool opens Summarize on its Table view)
@@ -698,6 +704,46 @@
     mapHandle: () => mapHandle,
     // the "Place layers" list is mounted in the Layers panel of BOTH lenses, so `?ov=` works in either
   });
+  // `?place=` (above): frame the linked places once their outlines are read, unless the link names its own camera (`map=`)
+  if (__TOOL_PLACES__ && linkedPlaces.length && !new URLSearchParams(location.search).has("map"))
+    placesMap.fitPlaces(linkedPlaces.map((id) => ({ kind: "gaz" as const, id })));
+
+  // the top bar's place search (an instance with the Places tool, ATL-09): a lazy chunk, loaded on the first focus of the
+  // plain field shown until then (or of the species search), so a first load reads none of it (ATL-06); what was typed and
+  // the focus carry over. A place it adds opens the Places tool.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let TopPlaceSearchComp = $state<Component<any> | null>(null);
+  let topSearchText = $state("");
+  let topSearchFocused = $state(false);
+  let topSearchLoading = false;
+  function wantTopSearch() {
+    if (!__TOOL_PLACES__ || TopPlaceSearchComp || topSearchLoading) return;
+    topSearchLoading = true;
+    import("../places/TopPlaceSearch.svelte")
+      .then((mod) => (TopPlaceSearchComp = mod.default))
+      .catch(() => {
+        topSearchLoading = false;
+        announceChunkFailure("the place search");
+      });
+  }
+  // the plain field's handlers (an instance with the Places tool; inert otherwise, as before)
+  const plainSearch = __TOOL_PLACES__
+    ? {
+        onfocus: () => {
+          topSearchFocused = true;
+          wantTopSearch();
+        },
+        onblur: () => (topSearchFocused = false),
+        oninput: (e: Event) => {
+          topSearchText = (e.currentTarget as HTMLInputElement).value;
+          wantTopSearch();
+        },
+      }
+    : {};
+  function onTopPlaceAdded() {
+    if (activeTool !== PLACES_FLOW_TOOL) selectTool(PLACES_FLOW_TOOL);
+    summarizeView = "places";
+  }
 
   // atlas-5: the species lens' reactive core. A plain call, not a component -- state.svelte.ts's
   // own header explains why (the same "wiring only, rules live in plain modules" split
@@ -1980,9 +2026,28 @@
      resolved to `#shell.app` itself, nowhere near any toast, and every rail/panel click timed out. -->
 <Toast phoneBottomOffsetPx={toastPhoneBottomOffsetPx} />
 
+<!-- the places part of the species search's dropdown (an instance with the Places tool): its text drives the place
+     search, and a place added opens the Places tool (and closes the phone's search dialog) -->
+{#snippet placesInSearch(q: string)}
+  {#if TopPlaceSearchComp}
+    {@const Comp = TopPlaceSearchComp}
+    <Comp
+      {selStore}
+      mapStore={placesMap}
+      onAdded={() => {
+        onTopPlaceAdded();
+        closePhoneSearch();
+      }}
+      query={q}
+    />
+  {/if}
+{/snippet}
+
 {#if __NAV__ && NAV}
-  <!-- no search-href: the bar's place search goes to the places site (its default) -->
+  <!-- `nosearch` with the Places tool: the top bar's own search finds places in the app (one search, ATL-09); without
+       it the bar's place search goes to the places site (its default) -->
   <om-nav
+    nosearch={__TOOL_PLACES__ ? "" : undefined}
     current={NAV.current}
     items={NAV.items ? JSON.stringify(NAV.items) : undefined}
     mark={NAV.mark}
@@ -2041,7 +2106,23 @@
           onSelect={(key: string) => speciesLens.selectSpecies(key)}
           onSetUsOnly={(enabled: boolean) => speciesLens.setUsOnly(enabled)}
           onSearchLogged={(query: string) => analytics.track("search_species", { query })}
-          onFocusIndex={() => speciesLens.ensureTaxaIndex()}
+          onFocusIndex={() => {
+            speciesLens.ensureTaxaIndex();
+            wantTopSearch();
+          }}
+          label={searchLabel}
+          extra={__TOOL_PLACES__ ? placesInSearch : undefined}
+        />
+      {:else if __TOOL_PLACES__ && sel.lens === "collection" && TopPlaceSearchComp}
+        <!-- the Collections lens: the search finds places (TopPlaceSearch.svelte) -->
+        {@const Comp = TopPlaceSearchComp}
+        <Comp
+          {selStore}
+          mapStore={placesMap}
+          onAdded={onTopPlaceAdded}
+          label={searchLabel}
+          initial={topSearchText}
+          autofocus={topSearchFocused}
         />
       {:else if __LENS_SCORES__ && sel.lens === "scores" && ScoresSearchComp && scoresLens}
         <!-- the Scores lens' Program Area / coordinate / region search: resolves a match into the
@@ -2054,7 +2135,7 @@
           onSelectRegion={(key: string) => scoresLens?.selectRegion(key)}
         />
       {:else}
-        <input type="search" aria-label={searchLabel} placeholder={searchLabel} />
+        <input type="search" aria-label={searchLabel} placeholder={searchLabel} {...plainSearch} />
       {/if}
     </label>
   {/if}
@@ -2823,7 +2904,26 @@
             }}
             onSetUsOnly={(enabled: boolean) => speciesLens.setUsOnly(enabled)}
             onSearchLogged={(query: string) => analytics.track("search_species", { query })}
-            onFocusIndex={() => speciesLens.ensureTaxaIndex()}
+            onFocusIndex={() => {
+              speciesLens.ensureTaxaIndex();
+              wantTopSearch();
+            }}
+            label={searchLabel}
+            extra={__TOOL_PLACES__ ? placesInSearch : undefined}
+          />
+        {:else if __TOOL_PLACES__ && sel.lens === "collection" && TopPlaceSearchComp}
+          {@const Comp = TopPlaceSearchComp}
+          <Comp
+            {selStore}
+            mapStore={placesMap}
+            onAdded={() => {
+              onTopPlaceAdded();
+              closePhoneSearch();
+            }}
+            label={searchLabel}
+            inline
+            initial={topSearchText}
+            autofocus={topSearchFocused}
           />
         {:else if __LENS_SCORES__ && sel.lens === "scores" && ScoresSearchComp && scoresLens}
           <!-- the SAME content as the desktop field, closing the modal once a result is picked -->
@@ -2849,6 +2949,7 @@
             class="search-field-phone-input"
             aria-label={searchLabel}
             placeholder={searchLabel}
+            {...plainSearch}
           />
         {/if}
       </div>

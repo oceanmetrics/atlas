@@ -116,12 +116,12 @@ describe("the filter on the map", () => {
 describe("where a place's membership is", () => {
   const layers = [
     {
-      slug: "places",
-      collection: "places",
-      title: "Places",
+      slug: "noaa_sanctuaries",
+      collection: "noaa_sanctuaries",
+      title: "NOAA National Marine Sanctuaries",
       citation: "NOAA ONMS …",
       license: "CC-PDDC",
-      h3: "https://storage.oceanmetrics.io/gazetteer/places/h3/membership.json",
+      h3: "https://storage.oceanmetrics.io/gazetteer/noaa_sanctuaries/h3/membership.json",
     },
     { slug: "calcofi_lines", collection: "calcofi_lines", title: "CalCOFI lines", h3: null },
   ];
@@ -131,14 +131,17 @@ describe("where a place's membership is", () => {
     creditsFor: async () => "",
   });
   it("credits and citation for a collection; the membership url on the data base (the storage host since catalog 0.6.0)", async () => {
-    expect(await placeMembership("NMS:CINMS", stub(null))).toEqual({
-      id: "NMS:CINMS",
-      slug: "places",
-      title: "Places",
+    const cinms = {
+      id: "ONMS:CINMS",
+      slug: "noaa_sanctuaries",
+      title: "NOAA National Marine Sanctuaries",
       citation: "NOAA ONMS …",
       license: "CC-PDDC",
-      membership: "https://storage.oceanmetrics.io/gazetteer/places/h3/membership.json",
-    });
+      membership: "https://storage.oceanmetrics.io/gazetteer/noaa_sanctuaries/h3/membership.json",
+    };
+    expect(await placeMembership("ONMS:CINMS", stub(null))).toEqual(cinms);
+    // a legacy id is the same sanctuary, looked up under its canonical id (0.13.0)
+    expect(await placeMembership("NMS:CINMS", stub(null))).toEqual(cinms);
   });
   it("a line collection has no membership; an unreachable gazetteer is no membership, never a throw", async () => {
     expect((await placeMembership("CALCOFI:090", stub("calcofi_lines"))).membership).toBeNull();

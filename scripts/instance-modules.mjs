@@ -218,7 +218,7 @@ export function instanceModulesSource(instance, root = ".") {
 
 /**
  * The instance's build-time flags (vite.config.ts `define`, the same in vitest): whether it builds the
- * Scores lens, the Collections lens and the Report tool, whether it has a release registry, a seal and the Ocean Metrics bar. The
+ * Scores lens, the Collections lens, the Report tool and the Places tool, whether it has a release registry, a seal and the Ocean Metrics bar. The
  * shell guards each instance-only template branch with one, so the minifier drops the branch (and
  * the code only it reaches) from a build that does not have it, on top of the module table's `null`
  * modules never being bundled.
@@ -228,6 +228,7 @@ export function instanceFlags(instance) {
     __LENS_SCORES__: (instance.lenses ?? []).includes("scores"),
     __LENS_COLLECTION__: (instance.lenses ?? []).includes("collection"),
     __TOOL_REPORT__: (instance.tools ?? []).includes("report"),
+    __TOOL_PLACES__: (instance.tools ?? []).includes("places"),
     __RELEASE__: instance.release !== undefined,
     __SEAL__: instance.seal !== undefined,
     __NAV__: instance.nav !== undefined && instance.nav !== false,

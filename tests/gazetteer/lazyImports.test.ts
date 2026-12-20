@@ -30,9 +30,11 @@ const staticImportsOf = (src: string): string[] =>
 const dynamicImportsOf = (src: string): string[] =>
   [...src.matchAll(/\bimport\s*\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]);
 
+// `@oceanmetrics/places/alias` is the one static-safe part of the client package: a module with no imports (the
+// sanctuary alias rule; asserted below), read by the URL parse through `src/lib/gazetteer/alias.ts`
 const LAZY = (spec: string) =>
   /gazetteer\/resolve$/.test(spec) ||
-  /^@oceanmetrics\/places(\/|$)/.test(spec) ||
+  /^@oceanmetrics\/places(?!\/alias$)(\/|$)/.test(spec) ||
   /^hyparquet(-compressors)?$/.test(spec);
 
 const files = walk(srcDir).map((p) => [p, readFileSync(p, "utf8")] as const);
@@ -62,13 +64,33 @@ describe("hyparquet and the gazetteer client are dynamic imports only", () => {
   });
 
   it("the consumers reach resolve.ts dynamically", () => {
-    for (const rel of ["places/placesMap.svelte.ts", "places/Places.svelte"]) {
+    for (const rel of ["places/placesMap.svelte.ts", "places/placeSearch.svelte.ts"]) {
       const src = readFileSync(join(srcDir, rel), "utf8");
       expect(
         dynamicImportsOf(src).some((s) => s.endsWith("gazetteer/resolve")),
         rel,
       ).toBe(true);
     }
+  });
+
+  it("`@oceanmetrics/places/alias` imports nothing (so its static import brings no client and no parquet reader)", () => {
+    const alias = readFileSync(
+      fileURLToPath(
+        new URL("../../node_modules/@oceanmetrics/places/dist/alias.js", import.meta.url),
+      ),
+      "utf8",
+    );
+    expect(staticImportsOf(alias)).toEqual([]);
+    expect(dynamicImportsOf(alias)).toEqual([]);
+    expect(
+      staticImportsOf('import { canonicalColl } from "@oceanmetrics/places/alias";\n').filter(LAZY),
+    ).toEqual([]);
+    expect(
+      staticImportsOf('import { search } from "@oceanmetrics/places";\n').filter(LAZY),
+    ).toHaveLength(1);
+    expect(
+      staticImportsOf('import { x } from "@oceanmetrics/places/aliasx";\n').filter(LAZY),
+    ).toHaveLength(1);
   });
 
   it("SEEDED FAULT: the same scan flags a static import", () => {

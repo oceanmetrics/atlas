@@ -13,7 +13,12 @@
   // call, offline-safe (CHANGELOG.md).
   import { uid } from "../../lib/ui/uid";
   import { announce } from "../../lib/ui/announcer";
-  import { scoresSearch, scoresSearchDefault, type ScoresSearchMatch } from "./search";
+  import {
+    SEARCH_GROUP_LABEL,
+    scoresSearch,
+    scoresSearchDefault,
+    type ScoresSearchMatch,
+  } from "./search";
 
   interface Props {
     boot: unknown;
@@ -42,14 +47,9 @@
   // the dropdown itself is open whenever the field has focus (matches SpeciesPicker's own
   // `dropdownVisible`).
   const dropdownVisible = $derived(open);
-  // group headers ("Regions" / "Program Areas") ahead of the first item of each kind -- a plain,
-  // presentational label, never an `option` itself; a `coord` match (at most one, always first
-  // when present) gets no header, same as before this change.
-  const GROUP_LABEL: Record<ScoresSearchMatch["kind"], string | null> = {
-    region: "Regions",
-    zone: "Program Areas",
-    coord: null,
-  };
+  // group headers ahead of the first item of each kind (`SEARCH_GROUP_LABEL`: they say what a pick does) -- a plain,
+  // presentational label, never an `option` itself; a `coord` match (at most one, always first when present) gets none.
+  const GROUP_LABEL = SEARCH_GROUP_LABEL;
   function groupHeaderFor(i: number): string | null {
     const r = results[i];
     if (i > 0 && results[i - 1].kind === r.kind) return null; // same group as the previous row

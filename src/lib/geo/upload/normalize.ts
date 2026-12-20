@@ -39,7 +39,8 @@ export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_ZIP_UNCOMPRESSED_BYTES = 50 * 1024 * 1024;
 export const MAX_ZIP_ENTRIES = 200;
 export const MAX_VERTICES = 50_000;
-export const MAX_PLACES = 20;
+/** at most this many places from one file: the Places list's cap (`places/limits.ts`, 50 since 0.13.0; pinned equal by tests/places/invariants.test.ts). */
+export const MAX_PLACES = 50;
 /** the panel's inline-rename cap (Deliverable 1), applied here so a file cannot exceed it. */
 export const MAX_NAME_CHARS = 60;
 /**

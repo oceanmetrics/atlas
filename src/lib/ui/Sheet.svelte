@@ -176,7 +176,10 @@
      so this degrades to the old, simpler `92svh` if ever rendered somewhere neither custom
      property is defined (never happens today -- Sheet.svelte only ever mounts on the phone
      layout, inside `.panel-region`). */
-  .sheet.detent-full {
+  /* a body part that asks for room (`data-sheet-full`: the Places search while it is in use, ATL-08) stands the sheet
+     at the full height whatever its detent, so a phone shows the hits, not one row of them */
+  .sheet.detent-full,
+  .sheet:has(.sheet-body :global([data-sheet-full])) {
     height: min(
       92svh,
       calc(100svh - var(--size-nav, 0px) - var(--size-topbar, 0px) - var(--size-rail-row, 0px))

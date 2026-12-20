@@ -4,8 +4,8 @@
 // (scripts/instance.mjs#renderInstanceHtml), with `%release.registry%` filled from the instance. An
 // instance without a release gets nothing. It is plain ES5 so it runs before any bundle parses.
 //
-// It kicks off the registry (latest.txt, versions.json) and session.json before the app bundle even
-// starts parsing, then chains {ver}/manifest.json and {ver}/app/boot.json off the release this host
+// It kicks off the registry (latest.txt, versions.json) before the app bundle even starts parsing
+// (session.json only where the decision needs it), then chains {ver}/manifest.json and {ver}/app/boot.json off the release this host
 // is allowed to render. Everything lands on window.__early as promises; nothing here throws -- a
 // missing file (GitHub Pages has no session.json) or a network error is swallowed and resolved to a
 // safe default, never an unhandled rejection.
@@ -84,26 +84,34 @@
     });
 
   // --- session.json: the one same-origin fetch, and the one door into preview (D6) ----
-  // started now, but only AWAITED when a restricted release is in play (below), so the
-  // public path never blocks on it. 404 / network error / bad JSON / no preview key = public.
-  var session = fetch("session.json", { cache: "no-cache" })
-    .then(function (r) {
-      if (!r.ok) return { preview: false, raw: null };
-      return r
-        .json()
-        .then(function (body) {
-          return {
-            preview: !!(body && typeof body === "object" && body.preview === true),
-            raw: body,
-          };
+  // requested only when deciding the page needs it (requiresSession below: a version in the
+  // path, the preview host's shape, or a restricted release in play), so the public host, where
+  // the file never exists, never asks for it and logs no 404 (MS-02, 0.13.0). The public path
+  // never blocks on it. 404 / network error / bad JSON / no preview key = public.
+  var PUBLIC_SESSION = { preview: false, raw: null };
+  var sessionP = null;
+  function session() {
+    return (sessionP =
+      sessionP ||
+      fetch("session.json", { cache: "no-cache" })
+        .then(function (r) {
+          if (!r.ok) return PUBLIC_SESSION;
+          return r
+            .json()
+            .then(function (body) {
+              return {
+                preview: !!(body && typeof body === "object" && body.preview === true),
+                raw: body,
+              };
+            })
+            .catch(function () {
+              return PUBLIC_SESSION;
+            });
         })
         .catch(function () {
-          return { preview: false, raw: null };
-        });
-    })
-    .catch(function () {
-      return { preview: false, raw: null };
-    });
+          return PUBLIC_SESSION;
+        }));
+  }
 
   // --- the access gate (mirrors src/lib/release/access.ts) ----------------------------
   function accessOf(rows, ver) {
@@ -190,7 +198,7 @@
   var decision = Promise.all([latest, versions]).then(function (r) {
     var lat = r[0];
     var rows = r[1];
-    var gated = requiresSession(rows, requested, lat, pathVer) ? session : Promise.resolve(null);
+    var gated = requiresSession(rows, requested, lat, pathVer) ? session() : Promise.resolve(null);
     return gated.then(function (sess) {
       var d = decide(requested, lat, rows, sess);
       d.base = dataBase(d.ver, sess);
@@ -219,7 +227,10 @@
       return d.base;
     }),
     versions: versions,
-    session: session,
+    // the session the decision read; public when it read none (the file was never requested)
+    session: decision.then(function () {
+      return sessionP || PUBLIC_SESSION;
+    }),
     manifest: releaseJSON("manifest.json"),
     boot: releaseJSON("app/boot.json"),
   };

@@ -19,8 +19,9 @@ Brand: "OceanMetrics Atlas", supported by MMA and MBON (Neil's BioTrack collecti
 - External: MST titiler `https://titiler.marinesensitivity.org` (stock `/cog`), gazetteer
   `https://storage.oceanmetrics.io/gazetteer/` (`index/layers.json`, `<collection>/places.parquet|pmtiles`).
 - Platform packages from npm (`oceanmetrics/platform`): `@oceanmetrics/map` (^0.3.3: the MapLibre setup, the COG
-  provider, the h3 release slot with its tile costs (`stats()`) and `speciesForCell`), `@oceanmetrics/places` (the gazetteer client; called only from
-  `src/lib/gazetteer/resolve.ts`, a dynamic import, elsewhere `import type` only) and `@oceanmetrics/catalog` (^0.5.1: the
+  provider, the h3 release slot with its tile costs (`stats()`) and `speciesForCell`), `@oceanmetrics/places` (^0.6.0, the gazetteer client; called only from
+  `src/lib/gazetteer/resolve.ts`, a dynamic import, elsewhere `import type` only, except its `alias` subpath (no imports), read by
+  the URL parse through `src/lib/gazetteer/alias.ts`) and `@oceanmetrics/catalog` (^0.5.1: the
   `storage` subpath, the one rule for the storage host, `src/lib/catalog/storage.ts`; the `schemas/*.schema.json` the pipeline's profiles read). No vendored client.
 
 ## Commands
@@ -67,7 +68,7 @@ uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only 
 - **The place picker** (`src/lib/placePicker/`, `docs/gazetteer-places.md` "The place picker"): one dialog for the Layers
   panel's Boundaries ("Add boundaries" opens its chooser, a boundary's count its places; 0.10.0) and Summarize's "Pick
   from gazetteer". It ends in Draw (`ov=` with `ovp=` only these / `ovx=` all but these, `overlayUrl.ts`) or Summarize
-  these (`#pl=`, at most 20), worded by `pickerHost.ts` `pickerActions`; the host's own outcome is primary. The
+  these (`#pl=`, at most 50 since 0.13.0, `src/places/limits.ts`), worded by `pickerHost.ts` `pickerActions`; the host's own outcome is primary. The
   Boundaries section lists only the collections that are on (no list of switches); each row's swatch opens its style
   (0.11.0: one colour, a ramp, single places, outline, fill; `ovs=`, `overlayStyleUrl.ts`; rules in
   `src/places/overlayStyle*.ts` and `overlayLook.ts`, all lazy, never in the first load). The rules are plain
@@ -169,7 +170,7 @@ tests are not in CI (run `cd pipeline && uv run --group dev pytest -q`).
   capability (`release`, `seal`) names its modules (`eager` exports or `lazy` loaders), the source paths it `owns`, a
   `markers` string and its `tests`. `virtual:instance-modules` gives the shell each module or `null`; Shell.svelte never
   imports a table-owned module directly (`tests/instance-modules.test.ts`) and guards each instance-only branch with a
-  build flag (`__LENS_SCORES__`, `__LENS_COLLECTION__`, `__TOOL_REPORT__`, `__RELEASE__`, `__SEAL__`). A new lens or
+  build flag (`__LENS_SCORES__`, `__LENS_COLLECTION__`, `__TOOL_REPORT__`, `__TOOL_PLACES__`, `__RELEASE__`, `__SEAL__`). A new lens or
   tool: a table entry, a bridge module (`src/lens/<lens>/shell.ts`), its tests listed, and the d.ts in
   `src/vite-env.d.ts`. `check-instance-dist.mjs` (CI, every build) proves the dist carries only its instance's modules.
 - Tests run once per instance (`vitest.config.ts`: `logic:<id>`); a module's tests run under an instance that builds it.
@@ -180,7 +181,15 @@ mark?, label?, changes_href? }`; `NAV` (`lib/brand/instance.ts`) is `null` for `
   the top bar behind `__NAV__` and registers it with a dynamic `import('@oceanmetrics/nav/define')` (a 4.9 kB lazy chunk), so an
   instance with `nav: false` carries neither element nor chunk (`check-instance-dist.mjs`, the `nav` capability's markers are
   `<om-nav` and `om-nav-search`, never the bare tag: shell.css's `om-nav:not(:defined)` is in every build). The shell grid's
-  extra row is `.app:has(> om-nav)`; the bar follows the shell's theme (`theme` attribute) and its place search goes to the places site.
+  extra row is `.app:has(> om-nav)`; the bar follows the shell's theme (`theme` attribute). With the Places tool (`__TOOL_PLACES__`)
+  the bar has `nosearch` and the top bar's own search finds places (one search, 0.13.0: `src/places/TopPlaceSearch.svelte`, lazy;
+  "Search places" on Collections, "Search species and places" on Species); without it the bar's place search goes to the places site.
+- **Places and links** (0.13.0): the built-in gazetteer collection is `noaa_sanctuaries` (ids `ONMS:<CODE>`); a link's legacy
+  `places` slug and `NMS:<CODE>` ids are read as those by the URL parse (`src/lib/gazetteer/alias.ts`, over
+  `@oceanmetrics/places/alias`: `#pl=`, `ov`, `ovp`/`ovx`, `ovs`, `filter=coll:`), and the manifest's `places` row is unlisted
+  beside it. `?place=<id>` (repeatable; an instance with the Places tool) adds and selects a gazetteer place and frames it; it is
+  never written back (`src/lib/gazetteer/placeLink.ts`). A selected gazetteer place links to its page in the Places app
+  (`placePageUrl`, `<places.site>p/<id>/`). Search hits fold the copies of one place (`foldHits`, the client's `groupHits`).
 - The two instances: `oceanmetrics` (Collections, Species; Places rail; index, catalog; 450/150 KB) and
   `marinesensitivity` (Scores, Species; Report rail; index, report; the marine-atlas release registry with the access
   gate; the MMA seal; 472/150 KB (470 plus 2 for the registry lens's copy assets; CI measures 1.4 KB over a laptop), raised from 0.10.93's 460 because this codebase carries maplibre-gl 6.15 (the

@@ -498,15 +498,15 @@ describe("rule 9 · one place per feature, or one union", () => {
     expect(places.map((p) => p.name)).toEqual(["zones 1", "zones 2"]);
   });
 
-  it("refuses more than 20, rather than silently keeping the first 20", async () => {
-    const r = refusalOf(await geo(many(21), "zones.geojson", { nameProperty: "label" }));
+  it("refuses more than 50, rather than silently keeping the first 50", async () => {
+    const r = refusalOf(await geo(many(51), "zones.geojson", { nameProperty: "label" }));
     expect(r.rule).toBe("tooManyFeatures");
-    expect(r.what).toContain("21");
-    expect(MAX_PLACES).toBe(20);
+    expect(r.what).toContain("51");
+    expect(MAX_PLACES).toBe(50);
   });
 
   it("union makes ONE place of any number of features", async () => {
-    const places = placesOf(await geo(many(30), "zones.geojson", { multiFeature: "union" }));
+    const places = placesOf(await geo(many(60), "zones.geojson", { multiFeature: "union" }));
     expect(places).toHaveLength(1);
     expect(places[0].geometry.type).toBe("MultiPolygon");
     expect(places[0].sourceIndex).toBe(-1);

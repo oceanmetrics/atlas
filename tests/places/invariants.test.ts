@@ -97,12 +97,12 @@ describe("a name is never inserted as HTML — every {@html} would bypass Svelte
 describe("MAX_PLACES: two independent constants (places/model.ts's own cap and geo/upload/normalize.ts's per-file cap) pinned equal", () => {
   // atlas-6 fix round 1 (Opus review): the two were never DERIVED from one shared source (they
   // answer different questions -- "places total" vs "places from one file" -- so one importing
-  // the other would be the wrong fix), but both happen to be 20 and a drift between them (either
-  // file bumped without the other) would be a real, silent behaviour change nobody would notice
-  // without this.
-  it("both are 20", () => {
-    expect(MODEL_MAX_PLACES).toBe(20);
-    expect(NORMALIZE_MAX_PLACES).toBe(20);
+  // the other would be the wrong fix), but both are the same number (20 until 0.13.0, 50 since: a whole
+  // series fits, ATL-05) and a drift between them (either file bumped without the other) would be a
+  // real, silent behaviour change nobody would notice without this.
+  it("both are 50", () => {
+    expect(MODEL_MAX_PLACES).toBe(50);
+    expect(NORMALIZE_MAX_PLACES).toBe(50);
   });
 
   it("stays pinned to each other, whatever the shared number is", () => {

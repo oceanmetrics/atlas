@@ -11,6 +11,7 @@ import {
   matchRegions,
   matchZones,
   parseCoordinateQuery,
+  SEARCH_GROUP_LABEL,
   scoresSearch,
   scoresSearchDefault,
 } from "../../../src/lens/scores/search";
@@ -370,5 +371,15 @@ describe("scoresSearch", () => {
     expect(results.findIndex((r) => r.kind === "region")).toBeLessThan(
       results.findIndex((r) => r.kind === "zone"),
     );
+  });
+});
+
+// MS-02 (audit ATL-10, reproduced on the built marinesensitivity instance: "Gulf of America" -> `?area=GA`, the map moves,
+// Selection stays "nothing selected"): a region is a camera, never a selection, so its heading says so
+describe("the dropdown's headings say what a pick does", () => {
+  it("a region zooms, a Program Area is selected, a coordinate has no heading", () => {
+    expect(SEARCH_GROUP_LABEL.region).toBe("Zoom to a region");
+    expect(SEARCH_GROUP_LABEL.zone).toBe("Select a Program Area");
+    expect(SEARCH_GROUP_LABEL.coord).toBeNull();
   });
 });

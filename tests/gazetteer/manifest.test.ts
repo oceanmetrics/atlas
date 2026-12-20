@@ -45,3 +45,15 @@ describe("layers.json", () => {
     await expect(fetchLayersManifest(f2, BASE)).rejects.toThrow(/HTTP 500/);
   });
 });
+
+describe("the legacy sanctuary collection is not offered beside its replacement", () => {
+  const row = (slug: string) => ({ ...ROW, slug, pmtiles: `https://x/${slug}/places.pmtiles` });
+  it("`places` is read as unlisted when `noaa_sanctuaries` is in the manifest", () => {
+    const out = layersFromManifest([row("places"), row("noaa_sanctuaries"), row("mr_eez")], BASE);
+    expect(out.map((l) => [l.slug, l.access ?? "public"])).toEqual([
+      ["places", "unlisted"],
+      ["noaa_sanctuaries", "public"],
+      ["mr_eez", "public"],
+    ]);
+  });
+});

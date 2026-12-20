@@ -276,12 +276,12 @@
   // --- "Pick from gazetteer" (gazetteer-places, plan P2 item 10) ----------------------------------
   // Shows a gazetteer PMTiles collection on the map (the composeStyle `gazetteer` input, through
   // `mapStore.setGazetteer`) and adds the clicked polygon BY REFERENCE: a `p.` token carrying the
-  // place_id, never the geometry (placeCodec.ts). The built-in `places` collection (NMS:*, MRGID:*,
-  // PSGID:*) is always offered; the others come from layers.json, which answers 403 until it is
-  // published -- then the select simply lists only `places`.
+  // place_id, never the geometry (placeCodec.ts). The built-in collection, the sanctuaries
+  // (`noaa_sanctuaries`, ONMS:* since 0.13.0), is always offered; the others come from layers.json,
+  // and without it the select lists only the sanctuaries.
   const PLACES_LAYER: GazPickLayer = {
     slug: PLACES_SLUG,
-    title: "Sanctuaries and regions",
+    title: "National Marine Sanctuaries",
     pmtiles: placesTilesUrl(gazetteerDataBase()),
     sourceLayer: PLACES_SOURCE_LAYER,
     attribution: PLACES_ATTRIBUTION,

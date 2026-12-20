@@ -46,3 +46,34 @@ export function centerZoomForBbox([x0, y0, x1, y1]: readonly [
 export function centerZoomForGeometry(geom: AreaGeometry): CenterZoom {
   return centerZoomForBbox(bboxOf(geom));
 }
+
+/** a place as framing reads it: a drawn place carries its geometry, a gazetteer place is read by id (`placeCodec.ts`'s kinds). */
+export type FramedPlace =
+  | { kind: "geom"; geometry: AreaGeometry }
+  | { kind: "gaz"; id: string }
+  | { kind: "zone" | "upload" };
+
+/**
+ * Where to fly to frame `list` (0.13.0: the map follows a place when it is added, or named by a link): the centre and zoom
+ * of the union of their bboxes, once every gazetteer place in it is read or has failed (`"wait"` until then); `null` when
+ * none has a geometry (a legacy zone place, an upload without one, every gazetteer place failed).
+ */
+export function placesFrame(
+  list: readonly FramedPlace[],
+  geometryOf: (id: string) => AreaGeometry | undefined,
+  failed: (id: string) => boolean,
+): CenterZoom | null | "wait" {
+  let box: [number, number, number, number] | null = null;
+  for (const p of list) {
+    const g = p.kind === "geom" ? p.geometry : p.kind === "gaz" ? geometryOf(p.id) : undefined;
+    if (!g) {
+      if (p.kind === "gaz" && !failed(p.id)) return "wait";
+      continue;
+    }
+    const [x0, y0, x1, y1] = bboxOf(g);
+    box = box
+      ? [Math.min(box[0], x0), Math.min(box[1], y0), Math.max(box[2], x1), Math.max(box[3], y1)]
+      : [x0, y0, x1, y1];
+  }
+  return box ? centerZoomForBbox(box) : null;
+}

@@ -402,26 +402,29 @@ describe("buildCard", () => {
 });
 
 describe("groupCards", () => {
-  it("groups the loaded fixture catalog OceanMetrics / v7 / v8, in catalog order, dropping empty groups", async () => {
+  it("groups the loaded fixture catalog by theme (never by publisher), in catalog order, dropping empty themes", async () => {
     const f = fakeFetch();
     const cache: CatalogCache = new Map();
     const res = await loadCatalog({ base: FIXTURE_BASE, fetchImpl: f.fetch, cache });
     if (!res.ok) throw new Error("catalog failed");
     const groups = groupCards(res.value.entries);
+    // the fixture's MarineSensitivity collections carry no `sdm:response_type`: "Other"
     expect(groups.map((g) => [g.group, g.label, g.cards.map((c) => c.id)])).toEqual([
-      ["oceanmetrics", "OceanMetrics", ["aquamaps_eov", "biotrack_indicators"]],
-      ["mst-v7", "MarineSensitivity v7", ["am_0.05", "rng_iucn"]],
-      ["mst-v8", "MarineSensitivity v8", ["gm", "nc"]],
+      ["summaries", "Biodiversity summaries", ["aquamaps_eov", "biotrack_indicators"]],
+      ["other", "Other", ["am_0.05", "rng_iucn", "gm", "nc"]],
     ]);
+    expect(groups.map((g) => g.label).join(" ")).not.toMatch(/OceanMetrics|MarineSensitivity/);
   });
-  it("lists an unavailable external collection inside its own group", async () => {
+  it("lists an unavailable external collection (its theme unknown) under Other", async () => {
     const f = fakeFetch((url) =>
       url.includes("/v8/nc/") ? new Response("", { status: 503 }) : undefined,
     );
     const res = await loadCatalog({ base: FIXTURE_BASE, fetchImpl: f.fetch, cache: new Map() });
     if (!res.ok) throw new Error("catalog failed");
-    const v8 = groupCards(res.value.entries).find((g) => g.group === "mst-v8");
-    expect(v8?.cards.map((c) => [c.id, c.status])).toEqual([
+    const other = groupCards(res.value.entries).find((g) => g.group === "other");
+    expect(
+      other?.cards.filter((c) => c.id === "gm" || c.id === "nc").map((c) => [c.id, c.status]),
+    ).toEqual([
       ["gm", "ok"],
       ["nc", "unavailable"],
     ]);

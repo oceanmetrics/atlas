@@ -106,8 +106,8 @@ describe("resolveGazPlace", () => {
   });
 });
 
-describe("the built-in `places` authorities do not need layers.json", () => {
-  it("NMS:/MRGID:/PSGID: ids are read from the `places` collection directly (slug hint)", async () => {
+describe("the built-in sanctuary collection's ids do not need layers.json", () => {
+  it("ONMS: (and a legacy NMS:) ids are read from `noaa_sanctuaries` directly (slug hint); MRGID:/PSGID: no longer are", async () => {
     const calls: unknown[] = [];
     const stub: GazetteerClient = {
       ...client,
@@ -131,8 +131,14 @@ describe("the built-in `places` authorities do not need layers.json", () => {
         };
       },
     };
+    await resolveGazPlace("ONMS:CINMS", stub);
+    expect(calls).toEqual([{ unwrap: true, slug: "noaa_sanctuaries" }]);
+    calls.length = 0;
     await resolveGazPlace("NMS:CINMS", stub);
-    expect(calls).toEqual([{ unwrap: true, slug: "places" }]);
+    expect(calls).toEqual([{ unwrap: true, slug: "noaa_sanctuaries" }]);
+    calls.length = 0;
+    await resolveGazPlace("MRGID:8439", stub);
+    expect(calls).toEqual([{ unwrap: true }]);
     calls.length = 0;
     await resolveGazPlace("BOEM:OCS-P 0562", stub);
     expect(calls).toEqual([{ unwrap: true }]); // everything else goes through the manifest
@@ -147,9 +153,9 @@ describe("the built-in `places` authorities do not need layers.json", () => {
         return opts?.slug ? null : await client.getPlace("FX:A-1", opts); // second call finds it
       },
     };
-    const r = await resolveGazPlace("NMS:MOVED", stub);
+    const r = await resolveGazPlace("ONMS:MOVED", stub);
     expect(r.name).toBe("Alpha lease");
-    expect(calls).toEqual([{ unwrap: true, slug: "places" }, { unwrap: true }]);
+    expect(calls).toEqual([{ unwrap: true, slug: "noaa_sanctuaries" }, { unwrap: true }]);
   });
 });
 
@@ -293,6 +299,91 @@ describe("searchGazetteer: areas from the index, one per place_id", () => {
     ];
     const out = await searchGazetteer("z", { limit: 3 }, searcher(rows));
     expect(out.map((h) => h.id)).toEqual(["Z:0", "Z:1", "Z:2"]);
+  });
+});
+
+// ATL-03: "Florida Keys" was eight hits, seven of them the same sanctuary (its copies in seven collections share a
+// `group_id`); the rows below are the live index's, trimmed
+describe("foldHits: one hit per place, its other collections in `also`", () => {
+  const G = "mpa_inventory/MPAINV:NMS4";
+  const row = (over: Record<string, unknown>) =>
+    ({
+      place_id: "X:1",
+      name: "Florida Keys National Marine Sanctuary",
+      authority: "X",
+      place_type: "sanctuary",
+      geom_type: "MultiPolygon",
+      collection: "x",
+      bbox: [-83, 24, -80, 26],
+      centroid: [-81.5, 25],
+      area_km2: 9900,
+      attribution: "",
+      group_id: G,
+      ...over,
+    }) as never;
+  const keys = [
+    row({ place_id: "MPAINV:NMS4", collection: "mpa_inventory" }),
+    row({ place_id: "NMS:FKNMS", collection: "places", authority: "NMS" }),
+    row({ place_id: "PSGID:NMS4", collection: "protectedseas" }),
+    row({
+      place_id: "ONMS:FKNMS",
+      collection: "noaa_sanctuaries",
+      authority: "ONMS",
+      area_km2: 11764,
+    }),
+    row({ place_id: "NMFS:HAPC:20", collection: "nmfs_efh_hapc", name: "Florida Keys NMS HAPC" }),
+    row({
+      place_id: "NMFS:HAPC:181",
+      collection: "nmfs_efh_hapc",
+      name: "Florida Keys NMS HAPC 2",
+    }),
+    row({ place_id: "BOEM:FK", collection: "boem_x", name: "Florida Keys lease", group_id: null }),
+  ];
+
+  it("the seven copies are one hit: the sanctuary collection's, the other collections listed once each", async () => {
+    const { foldHits } = await import("../../src/lib/gazetteer/resolve");
+    const out = foldHits(keys, 8);
+    expect(out.map((h) => [h.id, h.collection])).toEqual([
+      ["ONMS:FKNMS", "noaa_sanctuaries"],
+      ["BOEM:FK", "boem_x"],
+    ]);
+    expect(out[0].areaKm2).toBe(11764);
+    // the legacy `places` copy is the hit itself under its old id: not listed as another collection
+    expect(out[0].also).toEqual([
+      { id: "MPAINV:NMS4", collection: "mpa_inventory" },
+      { id: "PSGID:NMS4", collection: "protectedseas" },
+      { id: "NMFS:HAPC:20", collection: "nmfs_efh_hapc" },
+      { id: "NMFS:HAPC:181", collection: "nmfs_efh_hapc" },
+    ]);
+    expect(out[1].also).toEqual([]);
+  });
+
+  it("a legacy `places` row with no canonical row beside it is offered under its canonical id", async () => {
+    const { foldHits } = await import("../../src/lib/gazetteer/resolve");
+    const out = foldHits([row({ place_id: "NMS:CINMS", collection: "places", group_id: null })], 8);
+    expect(out.map((h) => [h.id, h.collection])).toEqual([["ONMS:CINMS", "noaa_sanctuaries"]]);
+  });
+
+  it("the limit counts folded hits", async () => {
+    const { foldHits } = await import("../../src/lib/gazetteer/resolve");
+    expect(foldHits(keys, 1).map((h) => h.id)).toEqual(["ONMS:FKNMS"]);
+  });
+
+  it("searchGazetteer over-fetches so a folded group does not starve the list", async () => {
+    const { searchGazetteer } = await import("../../src/lib/gazetteer/resolve");
+    const asked: unknown[] = [];
+    const out = await searchGazetteer(
+      "florida keys",
+      { limit: 2 },
+      {
+        search: async (_q: string, o: unknown) => {
+          asked.push(o);
+          return keys as never;
+        },
+      },
+    );
+    expect(asked).toEqual([{ limit: 2 * 8 + 40 }]);
+    expect(out).toHaveLength(2);
   });
 });
 

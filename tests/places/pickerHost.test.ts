@@ -138,7 +138,8 @@ describe("the collections on offer", () => {
     });
   });
 
-  it("the chooser starts on the collection used last, else the sanctuaries, else the built-in one, else the first", () => {
+  it("the chooser starts on the collection used last, else the built-in one (the sanctuaries), else the first", () => {
+    expect(PLACES_SLUG).toBe("noaa_sanctuaries");
     const groups = (...slugs: string[]) => [
       { label: "", collections: slugs.map((s) => pickerCollectionOf(layer(s))) },
     ];
