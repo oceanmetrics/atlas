@@ -95,8 +95,10 @@
     const boundaryRect = boundary?.getBoundingClientRect();
     const top = boundaryRect?.top ?? 0;
     const bottom = boundaryRect?.bottom ?? window.innerHeight;
-    const spaceBelow = bottom - triggerRect.bottom - POPOVER_EDGE_MARGIN;
-    const spaceAbove = triggerRect.top - top - POPOVER_EDGE_MARGIN;
+    // the popover sits `--space-2` (8px) off the trigger, so that gap is room it cannot use either (0.11.0: without
+    // it a popover capped to the room below ended exactly on the panel's edge, its bottom border cut off)
+    const spaceBelow = bottom - triggerRect.bottom - 2 * POPOVER_EDGE_MARGIN;
+    const spaceAbove = triggerRect.top - top - 2 * POPOVER_EDGE_MARGIN;
     // the natural (uncapped) content height -- read BEFORE this effect's own max-height takes
     // effect on this render, so a re-open after a viewport resize re-measures the real content,
     // never a stale cap from the previous open.
