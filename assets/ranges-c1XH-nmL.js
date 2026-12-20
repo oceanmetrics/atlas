@@ -1,0 +1,1 @@
+var e=.5;function t(e){return e.id}function n(e){return{type:`vector`,url:`pmtiles://${e.pmtiles}`}}function r(e){return{id:e.id,type:`fill`,source:t(e),"source-layer":e.sourceLayer,filter:[`==`,[`get`,e.keyProperty],e.key],paint:{"fill-color":e.fillColor,"fill-opacity":e.opacity}}}export{r as n,n as r,e as t};

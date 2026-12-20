@@ -1,0 +1,1 @@
+var e=`#0b1635`,t=`#eaeef3`,n={navy:`#ffffff`,paper:`#001a57`},r=`#ff00aa`,i=`#ffffff`,a=`#0b1020`,o=`#3388ff`,s=`#3388ff`,c=`#ffffff`;export{e as a,r as c,a as i,n as l,s as n,t as o,i as r,o as s,c as t};
