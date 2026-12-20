@@ -8,6 +8,7 @@
   statistics service could not use this outline" instead of blaming the tile server.
 - **The top search box is gone from the Collections view**, where it answered nothing. The Species view's box
   says "Search species".
+- **marinesensitivity budget 475 -> 476 KB gzip:** the shared shell grew under 0.2 KB gzip (the top search box is shown on two lenses by one function); CI measured 475.0 KB for main and just over it here.
 
 ## 0.11.0 (2026-12-20)
 
