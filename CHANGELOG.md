@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.9.0 (2026-12-20)
+
+- **Summarize replaces Places and Table on the rail.** The OceanMetrics rail is now Layers, Details, Summarize.
+  The panel opens with one sentence ("Summarize <the layer> over the places you choose.") and two views:
+  **Places** (the list to compute over: pick from the gazetteer, draw, coordinates, upload; unchanged) and
+  **Table** (the current layer summarized over those places, with the CSV download; the number of chosen places
+  sits on the tab). With no place chosen the Table view says so and offers a button to the Places view. In the
+  Species lens, which has no summary over places, the Table view says so in one line.
+- **Old links still open**: `?tool=table` and a shared `ui=` token naming the Table tool open Summarize on its
+  Table view. A shared link now writes `ui=5.<tool>.<side>.<size>.<detent>.<row>.<view>` (`p` = Places, `t` =
+  Table); tokens of versions 1 to 4 still read.
+- **The species Table moved to Details**: the selected model's inputs are the "Inputs" section under the species
+  card in Details, with the same table.
+- **Layers panel: "Boundaries"** replaces the group heading "Places" over the gazetteer outlines, with a helper
+  line ("Outlines to look at. To compute over places, use Summarize.") whose "Summarize" opens that tool.
+- **A default collection for summarizing, per instance**: `places.summarize` in `instance.json` names the
+  collection the Summarize picker opens on when the layers manifest draws it. OceanMetrics sets `mr_eez` (Marine
+  Regions Exclusive Economic Zones); until the manifest row has a `pmtiles` the picker opens as before
+  (sanctuaries, then the built-in places), and EEZs become the start with no further change. The collection
+  used last still wins. MarineSensitivity is unchanged (its rail keeps Table).
+- The loading skeleton's rail has one pill per tool of the instance (`<!--instance:rail-items-->`), so a
+  three-tool rail does not shift when it hydrates.
+
 ## 0.8.0 (2026-12-20)
 
 - **A place picker: one dialog with a map and a table of a collection's places**, opened from two places.

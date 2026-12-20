@@ -68,7 +68,12 @@ uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only 
   panel's "Place layers" rows (which places of a collection are drawn: `ovp=` only these, `ovx=` all but these,
   `overlayUrl.ts`) and the Places panel's "Pick from gazetteer" (which places are in the list). The rules are plain
   TypeScript that import nothing outside their folder but MapLibre's types (they are to move to a platform package);
-  `PlacePicker.svelte` only wires them and reads no URL and no gazetteer. Hosts reach the dialog and
+  `PlacePicker.svelte` only wires them and reads no URL and no gazetteer. The Layers panel's group is "Boundaries"
+  (display only); the rail's **Summarize** tool (0.9.0; `src/places/SummarizePanel.svelte`) holds the Places list and
+  the summary Table as two tabs, the view kept in the `ui=` token (v5, last field) and an old `?tool=table` or `t`
+  token opening its Table view (`TABLE_FOLDED`, `src/lib/state/legacy.ts`); an instance whose `tools` still name
+  `table` (MarineSensitivity) keeps the Table tool. The picker opens on `places.summarize` of `instance.json` when the
+  manifest draws it (`firstPickSlug`; `mr_eez` for OceanMetrics, listed once its row has `pmtiles`). Hosts reach the dialog and
   `src/places/pickerHost.ts` only through `loadPickerKit()` (`src/places/pickerKit.ts`), a dynamic import
   (`tests/placePicker/wiring.test.ts`); never import either statically.
 
