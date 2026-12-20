@@ -399,21 +399,21 @@ test("Layers: Summarize these adds the ticked places to Summarize, says so, and 
   ).toBeVisible();
 });
 
-test("Layers: what does not fit Summarize's 20 places is counted, in the dialog and after", async ({
+test("Layers: what does not fit Summarize's 50 places is counted, in the dialog and after", async ({
   page,
 }) => {
-  const held = Array.from({ length: 18 }, (_, i) => `p.H${i}.Held${i}`).join("~");
+  const held = Array.from({ length: 48 }, (_, i) => `p.H${i}.Held${i}`).join("~");
   await boot(page, `#pl=${held}`);
   await addFromLayers(page);
   await page.getByTestId("place-picker-all").click();
   await expect(page.getByTestId("place-picker-note")).toContainText(
-    "2 will be added to Summarize; 3 will not fit (at most 20 places).",
+    "2 will be added to Summarize; 3 will not fit (at most 50 places).",
   );
   await page.getByTestId("place-picker-summarize").click();
   await expect(
-    page.locator(".toast").filter({ hasText: "3 did not fit: Summarize takes at most 20 places." }),
+    page.locator(".toast").filter({ hasText: "3 did not fit: Summarize takes at most 50 places." }),
   ).toBeVisible();
-  await expect.poll(() => plHash(page).split("~").length).toBe(20);
+  await expect.poll(() => plHash(page).split("~").length).toBe(50);
 });
 
 test("Summarize: Pick from gazetteer opens the chooser of areas; Summarize these adds and drops by reference", async ({

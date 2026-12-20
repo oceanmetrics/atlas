@@ -17,15 +17,19 @@ const DESKTOP = { width: 1280, height: 800 };
 test.describe("the topbar search field is the SAME width in both lenses, with no doubled inset border", () => {
   test.use({ viewport: DESKTOP });
 
-  test("the Collections lens has no search field; the Species input fills its pill, borderless", async ({
+  test("the Collections lens' field finds places; the Species input fills its pill, borderless", async ({
     page,
   }) => {
     // v7, public -- no preview session needed (species-hermetic.ts's own default fixture set is v9).
     await gotoSpecies(page, "/", "v7");
 
-    // the Collections lens (the default on load with no `?sp=`/`?lens=`) has no search field at all
-    // (ATL-02): the box answered nothing there
-    await expect(page.locator(".search-field")).toHaveCount(0);
+    // the Collections lens (the default on load with no `?sp=`/`?lens=`): the field finds places (0.13.0, ATL-09: one
+    // search; before, ATL-02, there was none, as the box answered nothing there), and it says so
+    await expect(page.locator(".search-field")).toHaveCount(1);
+    await expect(page.locator(".search-field").getByRole("searchbox")).toHaveAttribute(
+      "placeholder",
+      "Search places",
+    );
 
     await page.locator(".topbar").getByRole("button", { name: "Species" }).click();
     const speciesInput = page.locator(".search-field .picker-input");
