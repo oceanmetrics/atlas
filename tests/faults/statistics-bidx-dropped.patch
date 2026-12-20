@@ -1,8 +1,8 @@
 diff --git a/src/lib/raster/statistics.ts b/src/lib/raster/statistics.ts
-index c81fc446..685172f1 100644
+index ed20813..2213952 100644
 --- a/src/lib/raster/statistics.ts
 +++ b/src/lib/raster/statistics.ts
-@@ -197,7 +197,9 @@ export function createTitilerStatisticsSource(
+@@ -146,7 +146,9 @@ export function createTitilerStatisticsSource(
  ): StatisticsSource {
    return {
      async statistics(req) {
@@ -10,6 +10,6 @@ index c81fc446..685172f1 100644
 +      // SEEDED FAULT (tests/faults/statistics-bidx-dropped.patch): the band is never sent, so a
 +      // multi-band COG summarises band 1 whatever the map draws.
 +      const url = titilerStatisticsUrl(config, req.cogUrl);
-       const usableGeometry = dropDegenerateRings(wrapForRaster(req.geometry));
-       if (!usableGeometry) {
-         return { ok: false, error: { kind: "schema", url, message: NO_AREA_MESSAGE } };
+       const body: Feature = {
+         type: "Feature",
+         properties: {},

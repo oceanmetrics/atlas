@@ -289,7 +289,7 @@
           data-tour="map"
         ></div>
         <p id="map-table-equivalent" class="visually-hidden">
-          The values shown on the map are also available as text under the Table and Details tools.
+          The values shown on the map are also available as text in Details and in the Table.
         </p>
 
         <nav
@@ -300,14 +300,12 @@
           data-tour="rail"
           data-control="rail"
         >
-          <!-- R4-B: the spine has FOUR entries (Layers, Details, Table, Places) and is attached to the
+          <!-- R4-B: the spine has one entry per tool of the instance (OceanMetrics: Layers, Details, Summarize;
+               MarineSensitivity: Layers, Details, Table, Report) and is attached to the
                panel's outer edge -- on the LEFT by default (shell.css `.rail-region`/`.panel-region`
                read `--rail-offset`); the skeleton mirrors both. -->
           <div class="sk-rail" aria-hidden="true">
-            <span class="sk-railitem is-pressed"></span>
-            <span class="sk-railitem"></span>
-            <span class="sk-railitem"></span>
-            <span class="sk-railitem"></span>
+            <!--instance:rail-items-->
           </div>
         </nav>
 

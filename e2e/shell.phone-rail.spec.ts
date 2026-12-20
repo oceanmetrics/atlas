@@ -56,15 +56,15 @@ test.describe("B4: the phone tool rail is reachable at every sheet detent", () =
 
       // the real tap: Playwright refuses to click a target another element visually covers, so
       // this alone reproduces the bug (a timeout) on unfixed CSS -- no custom hit-testing needed.
-      await page.locator("#rail-region button[aria-label='Places']").click({ timeout: 5_000 });
+      await page.locator("#rail-region button[aria-label='Summarize']").click({ timeout: 5_000 });
 
       // Places is now the active entry, and its header context with no place added is the tool's own
-      // label ("Places").
-      await expect(page.locator("#rail-region button[aria-label='Places']")).toHaveAttribute(
+      // label ("Summarize").
+      await expect(page.locator("#rail-region button[aria-label='Summarize']")).toHaveAttribute(
         "aria-current",
         "true",
       );
-      await expect(page.locator(".sheet-title")).toHaveText("Places");
+      await expect(page.locator(".sheet-title")).toHaveText("Summarize");
     });
   }
 

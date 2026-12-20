@@ -2,8 +2,10 @@
 // draw order, the group's visibility and opacity) and that no input means no trace of them.
 import { describe, expect, it } from "vitest";
 import { RELEASE_KEYS } from "../../src/lib/state/types";
+import { featureFilter, validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
 import {
   OVERLAY_FILL_OPACITY,
+  overlayFilter,
   overlayHitLayerIds,
   overlayLayers,
   overlaySource,
@@ -152,5 +154,60 @@ describe("the 'Place layers' stack group", () => {
     expect(LAYER_GROUP_IN_PANEL["data-overlays"]).toBe(true);
     // the rail's tool button is named "Places"; a row label containing it breaks that locator
     expect(LAYER_GROUP_LABEL["data-overlays"]).not.toMatch(/places/i);
+  });
+});
+
+// the place picker's subsets (`?ovp=` / `?ovx=`): only the chosen places of a collection are drawn
+describe("an overlay with a subset draws only its places", () => {
+  const feature = (place_id?: string) => ({
+    type: 1 as const,
+    properties: place_id === undefined ? {} : { place_id },
+    geometry: [],
+  });
+  const passes = (filter: unknown, place_id?: string) =>
+    featureFilter(filter as never, "layers[0].filter").filter(
+      { zoom: 3 } as never,
+      feature(place_id) as never,
+    );
+
+  it("no subset: no filter at all, on any layer (a link from before the picker draws as it did)", () => {
+    expect(overlayFilter(POLY)).toBeUndefined();
+    for (const spec of [POLY, LINE, POINT]) {
+      for (const { layer } of overlayLayers(spec)) expect(layer).not.toHaveProperty("filter");
+    }
+  });
+
+  it("'only' keeps the features whose place_id is listed", () => {
+    const filter = overlayFilter({ subset: { mode: "only", ids: ["ONMS:FKNMS", "ONMS:CINMS"] } });
+    expect(filter).toEqual(["in", ["get", "place_id"], ["literal", ["ONMS:FKNMS", "ONMS:CINMS"]]]);
+    expect(passes(filter, "ONMS:FKNMS")).toBe(true);
+    expect(passes(filter, "ONMS:MBNMS")).toBe(false);
+    expect(passes(filter)).toBe(false); // a feature without an id is in no list
+  });
+
+  it("'except' keeps every other feature", () => {
+    const filter = overlayFilter({ subset: { mode: "except", ids: ["ONMS:FKNMS"] } });
+    expect(passes(filter, "ONMS:FKNMS")).toBe(false);
+    expect(passes(filter, "ONMS:MBNMS")).toBe(true);
+    expect(passes(filter)).toBe(true);
+  });
+
+  it("every layer of the overlay carries the same filter: fill and line, line, circle", () => {
+    const subset = { mode: "only" as const, ids: ["A:1"] };
+    for (const spec of [POLY, LINE, POINT]) {
+      const layers = overlayLayers({ ...spec, subset });
+      expect(layers.length).toBeGreaterThan(0);
+      for (const { layer } of layers) {
+        expect((layer as { filter?: unknown }).filter).toEqual(overlayFilter({ subset }));
+      }
+    }
+  });
+
+  it("the composed style with a subset is a valid style, and the hit layers are unchanged", () => {
+    const withSubset = { ...POLY, subset: { mode: "except" as const, ids: ["ONMS:FKNMS"] } };
+    const style = compose({ placeOverlays: [withSubset] });
+    expect(validateStyleMin(style as never)).toEqual([]);
+    expect(ids(style)).toEqual(ids(compose({ placeOverlays: [POLY] })));
+    expect(overlayHitLayerIds([withSubset])).toEqual(overlayHitLayerIds([POLY]));
   });
 });

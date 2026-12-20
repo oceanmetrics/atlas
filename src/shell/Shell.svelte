@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { topSearchShown, topSearchPlaceholder } from "./topSearch";
   import Wordmark from "../lib/brand/Wordmark.svelte";
   // The hydrated shell. Reads and writes view state ONLY through src/lib/state (createSelStore ->
   // history.replaceState, never pushState -- CLAUDE.md "URL-is-the-view"; see
@@ -24,7 +23,13 @@
     type PanelContext,
     type ToolName,
   } from "./tools";
-  import { PLACES_FLOW_TOOL, legacyToolFromParams } from "../lib/state/legacy";
+  import {
+    PLACES_FLOW_TOOL,
+    TABLE_FOLDED,
+    legacyToolFromParams,
+    summarizeViewOfTool,
+    type SummarizeView,
+  } from "../lib/state/legacy";
   import { DETAILS_LINK_ATTR } from "../lib/map/popup";
   // R3-W8 item 3: the `ui=` token's parse/format core — see that module's own header for what it
   // carries and why it is a separate token from Sel's own query keys.
@@ -266,6 +271,13 @@
   let activeTool = $state<ToolName>(
     initialUi?.tool ?? legacyToolFromParams(new URLSearchParams(location.search)) ?? "layers",
   );
+  // the Summarize tool's view (Places | Table), chrome like `activeTool`: restored from a `ui=` token, or from
+  // an old `?tool=table` link (the retired Table tool opens Summarize on its Table view)
+  let summarizeView = $state<SummarizeView>(
+    initialUi
+      ? initialUi.view
+      : summarizeViewOfTool(new URLSearchParams(location.search).get("tool")),
+  );
   const railItems = $derived(buildRailItems());
 
   // the panel/sheet header says what is being SHOWN, not the spine entry's name --
@@ -359,7 +371,18 @@
     selectTool(name);
   }
 
+  // the Layers panel's "Boundaries" helper line: open Summarize on its Places view when it has no Places
+  // rail entry to open (an instance whose rail has the Report tool opens that)
+  function openSummarize() {
+    selectTool(PLACES_FLOW_TOOL);
+  }
+
   function selectTool(name: string) {
+    // the Table tool is folded into Summarize on an instance whose rail has no Table of its own
+    if (name === "table" && TABLE_FOLDED) {
+      summarizeView = "table";
+      name = PLACES_FLOW_TOOL;
+    }
     activeTool = name as ToolName;
     armRailFocusRestore(name);
     // usability M3: a rail click used to leave a collapsed desktop panel collapsed -- only the
@@ -407,6 +430,7 @@
         size: panelGeom.size,
         detent: sheetGeom.detent,
         expandedRow: toUiExpandedRow(expandedRow),
+        view: summarizeView,
       }),
     );
     return url.toString();
@@ -1714,7 +1738,7 @@
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let NotFoundModalComp = $state<Component<any> | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let PlacesComp = $state<Component<any> | null>(null);
+  let PlacesComp = $state<Component<any> | null>(null); // SummarizePanel.svelte: the Places | Table panel
   // WP4: the Collections lens' "Table" tool (the places summary), lazy on first open
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let PlaceSummaryTableComp = $state<Component<any> | null>(null);
@@ -1890,7 +1914,7 @@
   // Places is its own tool; its chunk loads whenever that tool opens, on either lens.
   $effect(() => {
     if (activeTool === "places" && !PlacesComp) {
-      import("../places/Places.svelte")
+      import("../places/SummarizePanel.svelte")
         .then((mod) => (PlacesComp = mod.default))
         .catch(() => announceChunkFailure("the Places panel"));
     }
@@ -1903,7 +1927,7 @@
       sel.lens === "collection" &&
       c &&
       summaries &&
-      activeTool === "table" &&
+      (activeTool === "table" || (activeTool === "places" && summarizeView === "table")) &&
       !PlaceSummaryTableComp
     ) {
       c.SummaryTable()
@@ -1915,7 +1939,13 @@
   // loaded only once the species lens' Table tool is actually opened -- same on-demand convention
   // as places above.
   $effect(() => {
-    if (sel.lens === "species" && activeTool === "table" && !SpeciesInputsTableComp) {
+    // the Inputs section of the species lens' Details (with the Table tool folded into Summarize), or its
+    // Table tool where the rail has one
+    if (
+      sel.lens === "species" &&
+      (activeTool === "table" || (TABLE_FOLDED && activeTool === "details")) &&
+      !SpeciesInputsTableComp
+    ) {
       import("../lens/species/SpeciesInputsTable.svelte")
         .then((mod) => (SpeciesInputsTableComp = mod.default))
         .catch(() => announceChunkFailure("the species inputs table"));
@@ -1996,39 +2026,37 @@
     />
   </div>
 
-  {#if topSearchShown(sel.lens)}
-    <label class="search-field topbar-desktop-only" data-tour="search" data-control="search">
-      <Icon name="search" size={16} />
-      {#if sel.lens === "species" && SpeciesPickerComp}
-        {@const Comp = SpeciesPickerComp}
-        <Comp
-          index={speciesLens.taxaIndex}
-          selected={sel.sp}
-          usOnly={sel.us}
-          onSelect={(key: string) => speciesLens.selectSpecies(key)}
-          onSetUsOnly={(enabled: boolean) => speciesLens.setUsOnly(enabled)}
-          onSearchLogged={(query: string) => analytics.track("search_species", { query })}
-          onFocusIndex={() => speciesLens.ensureTaxaIndex()}
-        />
-      {:else if __LENS_SCORES__ && sel.lens === "scores" && ScoresSearchComp && scoresLens}
-        <!-- the Scores lens' Program Area / coordinate / region search: resolves a match into the
+  <label class="search-field topbar-desktop-only" data-tour="search" data-control="search">
+    <Icon name="search" size={16} />
+    {#if sel.lens === "species" && SpeciesPickerComp}
+      {@const Comp = SpeciesPickerComp}
+      <Comp
+        index={speciesLens.taxaIndex}
+        selected={sel.sp}
+        usOnly={sel.us}
+        onSelect={(key: string) => speciesLens.selectSpecies(key)}
+        onSetUsOnly={(enabled: boolean) => speciesLens.setUsOnly(enabled)}
+        onSearchLogged={(query: string) => analytics.track("search_species", { query })}
+        onFocusIndex={() => speciesLens.ensureTaxaIndex()}
+      />
+    {:else if __LENS_SCORES__ && sel.lens === "scores" && ScoresSearchComp && scoresLens}
+      <!-- the Scores lens' Program Area / coordinate / region search: resolves a match into the
            lens' own selectZone / selectCoordinate / selectRegion -->
-        {@const SearchComp = ScoresSearchComp}
-        <SearchComp
-          {boot}
-          onSelectZone={(unit: string, key: string) => scoresLens?.selectZone(unit, key)}
-          onSelectCoord={(lon: number, lat: number) => void scoresLens?.selectCoordinate(lon, lat)}
-          onSelectRegion={(key: string) => scoresLens?.selectRegion(key)}
-        />
-      {:else}
-        <input
-          type="search"
-          aria-label={topSearchPlaceholder(sel.lens)}
-          placeholder={topSearchPlaceholder(sel.lens)}
-        />
-      {/if}
-    </label>
-  {/if}
+      {@const SearchComp = ScoresSearchComp}
+      <SearchComp
+        {boot}
+        onSelectZone={(unit: string, key: string) => scoresLens?.selectZone(unit, key)}
+        onSelectCoord={(lon: number, lat: number) => void scoresLens?.selectCoordinate(lon, lat)}
+        onSelectRegion={(key: string) => scoresLens?.selectRegion(key)}
+      />
+    {:else}
+      <input
+        type="search"
+        aria-label="Search species and places"
+        placeholder="Search species and places"
+      />
+    {/if}
+  </label>
 
   <span class="spacer"></span>
 
@@ -2203,18 +2231,16 @@
        this width) and opens the SAME search content in a modal -- see `openPhoneSearch`'s own
        header comment. Desktop never renders this (`topbar-phone-only`, the same class the ⋯
        trigger itself carries). -->
-  {#if topSearchShown(sel.lens)}
-    <button
-      type="button"
-      class="tool topbar-phone-only"
-      data-tour="search-phone"
-      data-control="search-phone"
-      aria-label={sel.lens === "scores" ? "Search regions" : "Search species"}
-      onclick={openPhoneSearch}
-    >
-      <Icon name="search" size={18} />
-    </button>
-  {/if}
+  <button
+    type="button"
+    class="tool topbar-phone-only"
+    data-tour="search-phone"
+    data-control="search-phone"
+    aria-label="Search species and places"
+    onclick={openPhoneSearch}
+  >
+    <Icon name="search" size={18} />
+  </button>
   <!-- R2 (docs/usability.md §7): About + Feedback + the phone ⋯ menu -- ONE mount line, per this
        round's own instructions (U5/U6 touch the rail and Report/Help/theme in parallel; see
        TopBarActions.svelte's header for why this stays a separate component). Its "Docs" item
@@ -2312,7 +2338,7 @@
   <!-- (SC 1.1.1): the map announces itself as an image and nothing more -- a sighted user reads
        colour-by-value on the map; the same numbers are in the Table tool and the cell panel. -->
   <p id="map-table-equivalent" class="visually-hidden">
-    The values shown on the map are also available as text under the Table and Details tools.
+    The values shown on the map are also available as text in Details and in the Table.
   </p>
 
   <!-- usability M4: a light loader until the first raster/basemap tile paints (8-21s measured,
@@ -2505,6 +2531,9 @@
             {mapHandle}
             mapStore={placesMap}
             summaries={summaries ?? undefined}
+            view={summarizeView}
+            onview={(v: SummarizeView) => (summarizeView = v)}
+            TableComp={PlaceSummaryTableComp}
           />
         {:else}
           <p>{TOOL_BODY[activeTool]}</p>
@@ -2551,6 +2580,7 @@
             onExpandedRowChange={(id: LayerGroupId | null) => (expandedRow = id)}
             part={activeTool === "details" ? "details" : "layers"}
             overlays={placesMap.overlays}
+            onOpenSummarize={openSummarize}
           />
         {:else}
           <p>{TOOL_BODY[activeTool]}</p>
@@ -2587,7 +2617,20 @@
             onExpandedRowChange={(id: LayerGroupId | null) => (expandedRow = id)}
             part={activeTool === "details" ? "details" : "layers"}
             overlays={placesMap.overlays}
+            onOpenSummarize={openSummarize}
           />
+          {#if TABLE_FOLDED && activeTool === "details" && SpeciesInputsTableComp}
+            <!-- the species lens' old Table tool, folded into Details as its own headed section: the
+                 selected model's inputs (`SpeciesInputsTable.svelte`, whose own heading is "Model inputs") -->
+            {@const Inputs = SpeciesInputsTableComp}
+            <section class="species-inputs" aria-label="Inputs" data-testid="species-inputs">
+              <Inputs
+                bar={speciesLens.bar}
+                loading={speciesLens.loading}
+                cardError={!!speciesLens.cardError}
+              />
+            </section>
+          {/if}
         {:else}
           <p>{TOOL_BODY[activeTool]}</p>
         {/if}
@@ -2801,8 +2844,8 @@
           <input
             type="search"
             class="search-field-phone-input"
-            aria-label={topSearchPlaceholder(sel.lens)}
-            placeholder={topSearchPlaceholder(sel.lens)}
+            aria-label="Search species and places"
+            placeholder="Search species and places"
           />
         {/if}
       </div>

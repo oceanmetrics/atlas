@@ -13,9 +13,10 @@ const FULL: UiState = {
   size: 420,
   detent: "full",
   expandedRow: "data-zones",
+  view: "places",
 };
 
-describe("formatUi / parseUi: round trip (v4)", () => {
+describe("formatUi / parseUi: round trip (v5)", () => {
   it("round-trips every tool, including details", () => {
     for (const tool of ["layers", "details", "table", "report"] as const) {
       expect(parseUi(formatUi({ ...FULL, tool }))).toEqual({ ...FULL, tool });
@@ -41,9 +42,9 @@ describe("formatUi / parseUi: round trip (v4)", () => {
   });
 
   // R4-D: the report-tab field is retired; a fresh token has 6 fields and carries none.
-  it("a fresh v4 token has six fields and no report-tab field", () => {
-    expect(formatUi(FULL)).toBe("4.t.l.420.f.z");
-    expect(formatUi(FULL).split(".")).toHaveLength(6);
+  it("a fresh v5 token has seven fields: the six, then the Summarize view", () => {
+    expect(formatUi(FULL)).toBe("5.t.l.420.f.z.p");
+    expect(formatUi(FULL).split(".")).toHaveLength(7);
   });
 
   it("a pre-R4-D v4 token (seven fields) still parses; its report-tab field is ignored", () => {
@@ -56,16 +57,16 @@ describe("formatUi / parseUi: round trip (v4)", () => {
     expect(parseUi(formatUi({ ...FULL, size: PANEL_SIZE_MAX }))?.size).toBe(PANEL_SIZE_MAX);
   });
 
-  it("the token starts with version 4 and has 6 dot-separated fields (no tab fields)", () => {
+  it("the token starts with version 5 and has 7 dot-separated fields (no tab fields)", () => {
     const token = formatUi(FULL);
-    expect(UI_TOKEN_VERSION).toBe("4");
-    expect(token.startsWith("4.")).toBe(true);
-    expect(token.split(".")).toHaveLength(6);
+    expect(UI_TOKEN_VERSION).toBe("5");
+    expect(token.startsWith("5.")).toBe(true);
+    expect(token.split(".")).toHaveLength(7);
   });
 
   it("the tool field is the one that carries Details (regression: ui-token-tab-dropped)", () => {
     expect(formatUi({ ...FULL, tool: "details" }).split(".")[1]).toBe("d");
-    expect(parseUi("4.d.l.380.h.d")?.tool).toBe("details");
+    expect(parseUi("5.d.l.380.h.d.p")?.tool).toBe("details");
   });
 });
 
@@ -76,7 +77,7 @@ describe("parseUi: unknown/malformed input is ignored entirely (never a partial 
   });
 
   it("a wrong version is rejected whole", () => {
-    expect(parseUi("5.l.r.380.h.d.1")).toBeNull();
+    expect(parseUi("6.l.r.380.h.d.p")).toBeNull();
   });
 
   it("a wrong field count is rejected whole (v4 is 6 fields, or 7 from before R4-D)", () => {
@@ -118,7 +119,7 @@ describe("formatUi: size is clamped, never emitted out of range", () => {
   });
 });
 
-const BASE = { size: 380, detent: "half", expandedRow: "data-raster" } as const;
+const BASE = { size: 380, detent: "half", expandedRow: "data-raster", view: "places" } as const;
 
 describe("parseUi: version-3 backward compatibility (R4-B mapping)", () => {
   it("tab=info on the layers tool opens Details", () => {

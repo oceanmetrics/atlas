@@ -1,15 +1,123 @@
 # Changelog
 
-## Unreleased
+## 0.12.0 (2026-12-20)
 
-- **Places: a clearer failure for an outline the statistics service refuses.** Rings of fewer than four
-  points (left by coordinate rounding, 94 of them in Florida Keys) are dropped before the request, so that
-  sanctuary now gets its summary; an outline with no area left is not sent. A 4xx answer now reads "the
-  statistics service could not use this outline" instead of blaming the tile server.
-- **The top search box is gone from the Collections view**, where it answered nothing. The Species view's box
-  says "Search species".
-- **Back works.** Changing the collection or adding, removing or selecting a place adds a browser history
-  entry; map moves, sliders and typing still replace it. Back and Forward restore the view from the URL.
+- **Back works.** Changing the collection, or adding or removing a place (picking one in the place picker,
+  drawing or deleting one), adds a browser history entry; Back and Forward restore the view from the URL.
+  Map moves, sliders, typing, layer and boundary toggles and styles, and selecting a feature (a place row, a
+  cell, a zone) still replace the entry, so Back does not walk through every tweak or click.
+
+## 0.11.0 (2026-12-20)
+
+- **Boundaries: each drawn collection has a style.** The colour swatch on its row is now a button ("Style of
+  <collection>: <the style in words>. Change style") that opens a small panel. **One colour** (the default): the
+  first collection keeps its published colours, each one added after it takes the next colour of the Okabe-Ito
+  palette (colour-blind safe), so two collections never look alike; pick one of the seven swatches or any colour
+  (the browser's colour input). **From a ramp**: every place of the collection its own colour from Distinct
+  colours (Okabe-Ito, repeated), Viridis, Cividis, Magma or Spectral, by A to Z order of the places' names over the
+  whole collection, so a place keeps its colour whatever is ticked. Only for collections of at most 1,000 places:
+  past that the choice is off and says why (the colours are one entry each in the map's paint; `protectedseas_mpa`
+  has 13,061). **Single places**: on top of either, up to 20 places a collection in a colour of their own (search
+  by name, a colour input and Remove each); at 20 the search is off and says so. **Outline** thin, medium or thick;
+  **Fill** none, faint or medium (areas only). "Back to the default style" clears it.
+- The row's swatch shows the style: the colour, the ramp as a strip, a dot when single places have their own
+  colour. The map legend does not list boundaries, so the swatch is the only key.
+- **Links: one new key, `ovs=`**, written only for a collection whose style is not the default:
+  `ovs=fx_other:c56b4e9,w3;fx_picker:rviridis,pd55e00FXP:GULF` (`c` a colour, `r` a ramp, `w2|w3` the outline,
+  `f0|f2` the fill, `p<colour><id>` a place; entries by slug, `;` between; ids escaped as in `ovp`). An optional
+  `v1;` leads; another version, a malformed entry or token is ignored, the first of a repeat wins, at most 40
+  collections and 4,000 characters. A link without `ovs` draws as before, except that a second and later
+  collection now take palette colours rather than all sharing the published orange.
+- The style rules, the grammar and the ramps load beside the gazetteer manifest and the editor on first open, so
+  the first load grows by 0.4 KB gzip (oceanmetrics 443.9 of 450 KB, marinesensitivity 473.5 of 475 KB).
+- A popover capped to the room below its trigger keeps the 8 px gap to the panel's edge (`Popover.svelte`).
+- Points of a styled collection take its outline width as their stroke.
+- The shared top bar's door reads "Dashboards" where it read "Reports", and links to `/dashboards/`
+  (`@oceanmetrics/nav` 0.4.0).
+
+## 0.10.0 (2026-12-20)
+
+- **Layers: the Boundaries section lists only what is drawn.** The 41 switches are gone. Each collection that is
+  on is one row: its colour, its title, "all 18" or "2 of 18" (a button that reopens the place picker on it),
+  About and Remove. Below, **Add boundaries** and the line to Summarize; with none on, one sentence and the
+  button. "Remove all" appears with two or more. The stack row that holds the section is called "Boundaries"
+  (was "Place layers"), and its credits "Boundary credits". No hide-without-removing (eye) toggle: a collection
+  drawn whole that is switched off leaves no trace in the link, so it would need a new key; Remove keeps a
+  collection's chosen places for when it is added again, as switching it off did.
+- **The place picker opens on a chooser** from "Add boundaries" and from Summarize's "Pick from gazetteer": a
+  search box (title, agency or kind of place) and the collections under their authority (the manifest's
+  `authority`, headed by the source title most of them share, else the code; "Other" last), each with its
+  number of places, its kind of place and a "drawn" mark. Choosing one shows its map and table; "All
+  collections" goes back. Arrow keys, Home and End move along the chooser, Enter opens one. It opens on the
+  collection used last (either way in), else the instance's `places.summarize` when drawable, else the first.
+  A row's count still opens straight on that collection.
+- **Two outcomes, said in words**: **Draw** ("Draw all 18", "Draw 3 of 18": nothing ticked draws every place;
+  at most 100 single places in a link, as before) and **Summarize these** (the ticked places added to the
+  Summarize list of at most 20; the footer says beforehand how many will not fit, the message after how many
+  were added and how many did not fit; from Layers, Summarize then opens). From Layers, Draw is the primary
+  action; from Summarize, Summarize these, which also takes out a place of the list you untick, as Apply did.
+  Summarize offers only collections of areas; from Layers a collection of lines or points can be drawn, not
+  summarized, and the button says why. A place may be both drawn and summarized.
+- **`"download": false`** on a manifest row (Marine Regions): the layer is read and drawn like any other, and
+  its About dialog links its source page instead of its `places.parquet` and `places.pmtiles`.
+- Links: no new key. `ov`, `ovp`, `ovx`, `pl` and `ui` read and write as in 0.9.0.
+- The Collections tour's Layers step mentions adding boundaries.
+- e2e: the hermetic routes answer the gazetteer on the storage host the app reads
+  (`https://storage.oceanmetrics.io/gazetteer/`) as well as on the bucket's path-style url (`gazetteerPath`,
+  `e2e/hermetic.ts`); before, `index/layers.json` went to the live network, or 404 in `places.overlays`.
+
+## 0.9.0 (2026-12-20)
+
+- **Summarize replaces Places and Table on the rail.** The OceanMetrics rail is now Layers, Details, Summarize.
+  The panel opens with one sentence ("Summarize <the layer> over the places you choose.") and two views:
+  **Places** (the list to compute over: pick from the gazetteer, draw, coordinates, upload; unchanged) and
+  **Table** (the current layer summarized over those places, with the CSV download; the number of chosen places
+  sits on the tab). With no place chosen the Table view says so and offers a button to the Places view. In the
+  Species lens, which has no summary over places, the Table view says so in one line.
+- **Old links still open**: `?tool=table` and a shared `ui=` token naming the Table tool open Summarize on its
+  Table view. A shared link now writes `ui=5.<tool>.<side>.<size>.<detent>.<row>.<view>` (`p` = Places, `t` =
+  Table); tokens of versions 1 to 4 still read.
+- **The species Table moved to Details**: the selected model's inputs are the "Inputs" section under the species
+  card in Details, with the same table.
+- **Layers panel: "Boundaries"** replaces the group heading "Places" over the gazetteer outlines, with a helper
+  line ("Outlines to look at. To compute over places, use Summarize.") whose "Summarize" opens that tool.
+- **A default collection for summarizing, per instance**: `places.summarize` in `instance.json` names the
+  collection the Summarize picker opens on when the layers manifest draws it. OceanMetrics sets `mr_eez` (Marine
+  Regions Exclusive Economic Zones); until the manifest row has a `pmtiles` the picker opens as before
+  (sanctuaries, then the built-in places), and EEZs become the start with no further change. The collection
+  used last still wins. MarineSensitivity is unchanged (its rail keeps Table).
+- The loading skeleton's rail has one pill per tool of the instance (`<!--instance:rail-items-->`), so a
+  three-tool rail does not shift when it hydrates.
+- The rail shows a long label whole: "Summarize" was drawn as "Summa…" (63 px needed pressed, 56 given). A label
+  of more than 8 characters takes the item's full width a pixel smaller, with the same line box, so the item
+  and its loading skeleton keep their height.
+- **marinesensitivity budget 474 -> 475 KB gzip.** The shared shell grew 0.6 KB gzip (the Places | Table view in
+  the `ui=` token, the old-link rules, the rail label rule) and that instance had 0.3 KB of room: CI measured
+  473.7 KB on 0.8.0 and 474.3 KB here. The oceanmetrics build is at 445 of 450.
+- The seeded fault `theme-default-reverts-to-auto` is rebuilt against the instance file's new `tools` line.
+
+## 0.8.0 (2026-12-20)
+
+- **A place picker: one dialog with a map and a table of a collection's places**, opened from two places.
+  In the Layers panel each "Place layers" row's count is now a button ("18", then "3 of 18") that opens the
+  picker on that collection, so single places can be drawn or left out: the layer then draws only the chosen
+  places. In the Places panel "Pick from gazetteer" opens the same dialog with a collection chooser, grouped
+  as the Layers panel groups them, to add places to your list or take them out (several collections in one
+  go; the list's limit of 20 still holds). The dialog draws the collection on its own map beside a table
+  (name, id, area; a filter by name or id; "Choose all" / "Choose none" of the rows shown; "Chosen only"; 100
+  rows a page): a click on a row or on a polygon chooses, and a hover on one lights the other. Nothing changes
+  until Apply; Escape or Cancel leaves everything as it was, and focus returns to the button that opened it.
+  On a phone the map sits above the table.
+- **A link keeps the places of a layer**: `ovp=<slug>:<id>,<id>` draws only those places of a collection and
+  `ovx=<slug>:<id>,<id>` every place but those, several collections joined by `;`
+  (`?ov=noaa_sanctuaries&ovp=noaa_sanctuaries:ONMS:FKNMS,ONMS:CINMS`). The shorter of the two lists is the one
+  written, at most 100 ids a collection; a link without them draws every place, as before, and a layer's
+  choice is kept while the layer is switched off. Like `ov`, the two keys are part of the page address the
+  optional analytics may see (collection slugs and public place ids).
+- The Places panel's on-map "Pick from gazetteer" mode (a collection drawn on the main map, a click adds the
+  place) is replaced by the dialog; a click on a place of a layer that is on still offers "Add to Places".
+- The shared top bar's door reads "Reports" where it read "Indicators" (`@oceanmetrics/nav` 0.3.0); its address
+  is unchanged.
 
 ## 0.7.0 (2026-11-13)
 

@@ -9,6 +9,7 @@
 import { analysisGeometry } from "../geo/analysisGeometry";
 import { MAX_ID_CHARS, encodeName } from "../geo/placeCodec";
 import { isAreaGeometry, type AreaGeometry } from "../geo/types";
+import { sortPickRows, type PickRow } from "../placePicker/rows";
 import { createClient } from "@oceanmetrics/places";
 import type { IndexPlace, Layer, PlaceFeature, SearchOptions } from "@oceanmetrics/places";
 import {
@@ -225,6 +226,39 @@ export async function searchGazetteer(
     if (out.length >= limit) break;
   }
   return out;
+}
+
+/** the most places the picker lists of one collection (the largest today holds about 13,000). */
+export const MAX_PICK_ROWS = 100_000;
+
+/**
+ * Every place of one collection, for the place picker's table (`lib/placePicker/rows.ts`), from the places
+ * index (read once, then local): its id, name, area and bbox, by name. `areasOnly` keeps what can be a place of
+ * the Places list: an area (a polygon, or a row without a geometry type) whose id fits a `p.` token. One row per
+ * place_id. Rejects when the index cannot be read; the caller shows a retry.
+ */
+export async function listCollectionPlaces(
+  collection: string,
+  opts: { areasOnly?: boolean } = {},
+  client: GazetteerSearcher = gazetteerClient() as unknown as GazetteerSearcher,
+): Promise<PickRow[]> {
+  const raw = await client.search("", { collection, limit: MAX_PICK_ROWS });
+  const seen = new Set<string>();
+  const out: PickRow[] = [];
+  for (const h of raw) {
+    if (h.collection !== collection || seen.has(h.place_id)) continue;
+    if (opts.areasOnly) {
+      if (!isAreaType(h.geom_type) || encodeName(h.place_id).length > MAX_ID_CHARS) continue;
+    }
+    seen.add(h.place_id);
+    out.push({
+      id: h.place_id,
+      name: h.name,
+      areaKm2: h.area_km2,
+      bbox: h.bbox && h.bbox.every(Number.isFinite) ? h.bbox : null,
+    });
+  }
+  return sortPickRows(out);
 }
 
 /** a place's collection and its H3 membership (the h3 layer's place filter, `src/lens/collection/h3/placeFilter.ts`) */

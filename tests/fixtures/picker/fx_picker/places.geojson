@@ -1,0 +1,100 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "place_id": "FXP:KEYS",
+        "name": "Keys Reef Area"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-83, 24],
+            [-80, 24],
+            [-80, 26],
+            [-83, 26],
+            [-83, 24]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "place_id": "FXP:GULF",
+        "name": "Gulf Banks Area"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-94, 27],
+            [-92, 27],
+            [-92, 29],
+            [-94, 29],
+            [-94, 27]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "place_id": "FXP:CHAN",
+        "name": "Channel Shelf Area"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-121, 33],
+            [-119, 33],
+            [-119, 35],
+            [-121, 35],
+            [-121, 33]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "place_id": "FXP:BAY",
+        "name": "Bay Canyon Area"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-123.5, 36],
+            [-121.5, 36],
+            [-121.5, 38],
+            [-123.5, 38],
+            [-123.5, 36]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "place_id": "FXP:ISLE",
+        "name": "Isle Shoal Area"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-158, 20],
+            [-155, 20],
+            [-155, 22],
+            [-158, 22],
+            [-158, 20]
+          ]
+        ]
+      }
+    }
+  ]
+}

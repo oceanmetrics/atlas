@@ -113,6 +113,25 @@ function randomSel(rng: Rng): Sel {
       () => Array.from({ length: rng.int(0, 3) }, (_, i) => `ov${rng.int(0, 999)}.v-${i}`),
       0.4,
     ),
+    // the place picker's subsets: per collection, only these places or all but these
+    ovs: rng.maybe(
+      () =>
+        Object.fromEntries(
+          Array.from({ length: rng.int(1, 3) }, (_, i) => [
+            `coll_${i}`,
+            {
+              mode: rng.pick(["only", "except"] as const),
+              // ids are unique within a list; some carry the characters the grammar escapes
+              ids: Array.from(
+                { length: rng.int(1, 4) },
+                (_, j) =>
+                  `${rng.pick(["ONMS:", "PSGID:", "a,b;", "50%"])}${j}-${rng.int(0, 99999)}`,
+              ),
+            },
+          ]),
+        ),
+      0.3,
+    ),
     covf: rng.maybe(() => true as const, 0.3),
     // the overlay feature filters: id -> an option value, `all`, or a range
     cff: rng.maybe(

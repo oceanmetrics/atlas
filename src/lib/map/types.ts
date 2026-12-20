@@ -4,7 +4,12 @@
 // time — that is what keeps `style.ts` and `layers/*` unit-testable under vitest's node
 // environment (CLAUDE.md "Testing pyramid": the test asserts the function, the component calls it).
 import type { FeatureCollection } from "geojson";
-import type { LayerSpecification, SourceSpecification, StyleSpecification } from "maplibre-gl";
+import type {
+  ExpressionSpecification,
+  LayerSpecification,
+  SourceSpecification,
+  StyleSpecification,
+} from "maplibre-gl";
 import type { MapView, Projection, ResolvedTheme } from "../state/types";
 
 export type { LayerSpecification, SourceSpecification, StyleSpecification };
@@ -157,6 +162,15 @@ export interface PlaceOverlaySpec {
   lineWidth: number;
   /** the collection's credit; also MapLibre's own `attribution` source field. */
   attribution: string;
+  /** single places chosen in the place picker (`?ovp=` / `?ovx=`): only these, or all but these, by the tiles'
+   * `place_id`. Absent: every place of the collection. */
+  subset?: { mode: "only" | "except"; ids: readonly string[] };
+  /** 0.11.0, the boundary's style (`places/overlayStyle.ts`): a per-place colour paint (a MapLibre `match` on
+   * `place_id`) for the fill and the outline, in place of `fillColor` / `lineColor`; absent = those colours. */
+  fillPaint?: ExpressionSpecification;
+  linePaint?: ExpressionSpecification;
+  /** the fill's opacity (0 hides it but keeps it for hover and click); absent = `OVERLAY_FILL_OPACITY`. */
+  fillOpacity?: number;
 }
 
 /** the selection highlight (atlas-4 §6.6 / §7: a cell ring or a zone outline, in

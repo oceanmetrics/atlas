@@ -55,6 +55,8 @@
     /** WP11: the gazetteer "Place layers" list, mounted through `LayersPanel`'s `placeLayers` snippet
      * exactly as the Collections lens does (the overlays are drawn in either lens). */
     overlays?: PlaceOverlays;
+    /** opens the Summarize tool (the Boundaries helper line's link). */
+    onOpenSummarize?: () => void;
   }
 
   // `boot` stays a declared prop (Shell.svelte always passes it, and a lens prop this narrow is
@@ -72,6 +74,7 @@
     onExpandedRowChange,
     part = "layers",
     overlays,
+    onOpenSummarize,
   }: Props = $props();
 
   // Orchestrator hand-off (Opus UI review of main, 2026-09-25): "in the Species lens HIDE the
@@ -136,7 +139,7 @@
   </div>
 {/snippet}
 {#snippet placeLayers()}
-  {#if overlays}<PlaceLayerList {overlays} />{/if}
+  {#if overlays}<PlaceLayerList {overlays} {selStore} {onOpenSummarize} />{/if}
 {/snippet}
 
 {#if part === "details"}

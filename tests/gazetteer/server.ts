@@ -8,7 +8,11 @@ import type { AddressInfo } from "node:net";
 
 export const FIXTURES = new URL("../fixtures/gazetteer/", import.meta.url).pathname;
 
-export async function serveFixtures() {
+/** the place picker's own small tree (tests/fixtures/picker/README.md): an index with `collection` and
+ * `geom_type` columns, two collections, their PMTiles. */
+export const PICKER_FIXTURES = new URL("../fixtures/picker/", import.meta.url).pathname;
+
+export async function serveFixtures(root: string = FIXTURES) {
   const requests: string[] = [];
   const server = createServer(async (req, res) => {
     try {
@@ -16,8 +20,8 @@ export async function serveFixtures() {
         /^\/+/,
         "",
       );
-      const file = join(FIXTURES, path);
-      if (!file.startsWith(FIXTURES)) throw new Error("outside");
+      const file = join(root, path);
+      if (!file.startsWith(root)) throw new Error("outside");
       const size = (await stat(file)).size;
       requests.push(`${req.method} ${path} ${req.headers.range ?? ""}`.trim());
       const type = path.endsWith(".json") ? "application/json" : "application/octet-stream";

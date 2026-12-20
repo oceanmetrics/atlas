@@ -48,7 +48,7 @@ uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only 
 ## Rules carried over from the MST atlas (still enforced by tests and scripts)
 
 - Relative base (`base: "./"`); never an absolute `/assets/` URL. URL is the view: every view state lives in the
-  query string or hash, written with `replaceState`, except a change of collection or of place (`src/lib/state/historyMode.ts`), which pushes an entry so Back returns to it; `popstate`/`hashchange` re-read the URL into the store. Places use the `g1` codec in the hash; gazetteer places by
+  query string or hash, written with `replaceState`, except a change of collection or of the places list (`src/lib/state/historyMode.ts`), which pushes an entry so Back returns to it; `popstate`/`hashchange` re-read the URL into the store. Places use the `g1` codec in the hash; gazetteer places by
   reference use the `p.` token (`docs/gazetteer-places.md`).
 - Data origins are formed in exactly one place (`src/lib/catalog/base.ts`), absolute, on the storage host chosen once in `src/lib/catalog/storage.ts` (`onStorage()` moves any storage-host url read from a release table onto it; other hosts pass through).
 - Numbers never come from the tile server: values come from Parquet (DuckDB-WASM or hyparquet); a raster Item with
@@ -64,6 +64,22 @@ uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only 
   `pmtiles://`, lazy `cog://`); worker chunks are named `.mjs` (`vite.config.ts`).
 - Size budget 450 KB gzip static path + 150 KB workers. Lazy modules stay dynamic imports.
 - Every gate ships with a seeded fault that proves it can fail. A bug fix adds a named regression test.
+- **The place picker** (`src/lib/placePicker/`, `docs/gazetteer-places.md` "The place picker"): one dialog for the Layers
+  panel's Boundaries ("Add boundaries" opens its chooser, a boundary's count its places; 0.10.0) and Summarize's "Pick
+  from gazetteer". It ends in Draw (`ov=` with `ovp=` only these / `ovx=` all but these, `overlayUrl.ts`) or Summarize
+  these (`#pl=`, at most 20), worded by `pickerHost.ts` `pickerActions`; the host's own outcome is primary. The
+  Boundaries section lists only the collections that are on (no list of switches); each row's swatch opens its style
+  (0.11.0: one colour, a ramp, single places, outline, fill; `ovs=`, `overlayStyleUrl.ts`; rules in
+  `src/places/overlayStyle*.ts` and `overlayLook.ts`, all lazy, never in the first load). The rules are plain
+  TypeScript that import nothing outside their folder but MapLibre's types (they are to move to a platform package);
+  `PlacePicker.svelte` only wires them and reads no URL and no gazetteer. The Layers panel's group is "Boundaries"
+  (display only); the rail's **Summarize** tool (0.9.0; `src/places/SummarizePanel.svelte`) holds the Places list and
+  the summary Table as two tabs, the view kept in the `ui=` token (v5, last field) and an old `?tool=table` or `t`
+  token opening its Table view (`TABLE_FOLDED`, `src/lib/state/legacy.ts`); an instance whose `tools` still name
+  `table` (MarineSensitivity) keeps the Table tool. The picker opens on `places.summarize` of `instance.json` when the
+  manifest draws it (`firstPickSlug`; `mr_eez` for OceanMetrics, listed once its row has `pmtiles`). Hosts reach the dialog and
+  `src/places/pickerHost.ts` only through `loadPickerKit()` (`src/places/pickerKit.ts`), a dynamic import
+  (`tests/placePicker/wiring.test.ts`); never import either statically.
 
 ## Catalog contract (what pipeline writes and the app reads)
 

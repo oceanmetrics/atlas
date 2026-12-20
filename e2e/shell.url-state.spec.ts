@@ -58,7 +58,7 @@ test("opening every rail tool and every panel-size control never touches the URL
 }) => {
   await gotoShell(page);
   const rail = page.locator("#rail-region [role='toolbar']");
-  for (const label of ["Layers", "Details", "Table", "Places"]) {
+  for (const label of ["Layers", "Details", "Summarize"]) {
     await rail.locator(`button[aria-label="${label}"]`).click();
     expect(urlTail(page)).toBe("");
   }
@@ -86,12 +86,16 @@ test("a full interaction walk never calls history.pushState, and never grows his
   await page.locator(".topbar").getByRole("button", { name: "Collections" }).click();
   await page.locator('[data-control="theme"]').click();
   const rail = page.locator("#rail-region [role='toolbar']");
-  for (const label of ["Layers", "Details", "Table", "Places"]) {
+  for (const label of ["Layers", "Details", "Summarize"]) {
     await rail.locator(`button[aria-label="${label}"]`).click();
   }
   const panel = page.locator("#panel-region");
   await panel.locator('[data-panel-control="collapse"]').click();
   await panel.locator("button.panel-pill").click();
+  // the desktop search field and the phone-search trigger button (CSS-hidden here, still in the DOM)
+  // share the label; the role picks the field
+  await page.getByRole("searchbox", { name: /Search species and places/ }).click();
+  await page.keyboard.type("leatherback");
 
   const pushStateCalls = await page.evaluate(
     () => (window as unknown as { __pushStateCalls: unknown[] }).__pushStateCalls,

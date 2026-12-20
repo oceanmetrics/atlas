@@ -11,12 +11,11 @@
   // including this one) -- UI-1 (round 3): every message here is USER-INITIATED (a pick, an add,
   // a remove, a download, a draw hint, an error), so every one now goes through `notify()`
   // (announces AND shows a visible toast) rather than the screen-reader-only `announce()`.
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import Icon from "../lib/ui/Icon.svelte";
   import Pill from "../lib/ui/Pill.svelte";
   import Chip from "../lib/ui/Chip.svelte";
   import Accordion from "../lib/ui/Accordion.svelte";
-  import Select from "../lib/ui/Select.svelte";
   import Switch from "../lib/ui/Switch.svelte";
   import { notify } from "../lib/ui/announcer";
   import { encodePlace, type Place } from "../lib/geo/placeCodec";
@@ -42,15 +41,15 @@
   } from "./model";
   import { approxAreaKm2 } from "./area";
   import { centerZoomForGeometry } from "./camera";
-  import { installGazPick, type GazPickHandle, type GazPickMapLike } from "./gazPick";
+  import { loadPickerKit, loadPickerRows, type PickerKit } from "./pickerKit";
+  import type { PickerResult } from "../lib/placePicker/types";
   import {
     PLACES_ATTRIBUTION,
-    PLACES_SLUG,
     PLACES_SOURCE_LAYER,
     gazetteerDataBase,
     placesTilesUrl,
   } from "../lib/gazetteer/config";
-  import type { GazHit, GazPickLayer } from "../lib/gazetteer/resolve";
+  import type { GazHit } from "../lib/gazetteer/resolve";
   import { clearRecents, loadRecents, pushRecent, recentPlace } from "./recents";
   import { downloadGeoJson, placesToGeoJson } from "./download";
   import {
@@ -96,15 +95,6 @@
   const places = $derived(placesFromHash(sel.pl));
   const selectedIndex = $derived(selectedPlaceIndex(sel.sel));
 
-  /**
-   * The raw MapLibre `Map` (`docs/map.md`: "for `on`/`off` and `queryRenderedFeatures`; never for
-   * `addLayer`") bridged to the narrow, test-double-friendly shape `gazPick.ts` declares -- one
-   * explicit cast here rather than widening that interface to import maplibre-gl's types.
-   */
-  function rawMap(): GazPickMapLike | undefined {
-    return mapHandle && (mapHandle.map as unknown as GazPickMapLike);
-  }
-
   function storage(): Storage | null {
     try {
       return window.localStorage;
@@ -132,8 +122,6 @@
   // mid session) -- releasing the interaction override is always safe (falls straight back to the
   // store's own baseline, `placesMap.svelte.ts`), so this runs unconditionally.
   onDestroy(() => {
-    gazHandle?.uninstall();
-    mapStore.setGazetteer(null);
     mapStore.setOutline(null);
   });
 
@@ -201,46 +189,6 @@
 
   onDestroy(() => clearTimeout(searchTimer));
 
-  // --- "Pick from gazetteer" (gazetteer-places, plan P2 item 10) ----------------------------------
-  // Shows a gazetteer PMTiles collection on the map (the composeStyle `gazetteer` input, through
-  // `mapStore.setGazetteer`) and adds the clicked polygon BY REFERENCE: a `p.` token carrying the
-  // place_id, never the geometry (placeCodec.ts). The built-in `places` collection (NMS:*, MRGID:*,
-  // PSGID:*) is always offered; the others come from layers.json, which answers 403 until it is
-  // published -- then the select simply lists only `places`.
-  const PLACES_LAYER: GazPickLayer = {
-    slug: PLACES_SLUG,
-    title: "Sanctuaries and regions",
-    pmtiles: placesTilesUrl(gazetteerDataBase()),
-    sourceLayer: PLACES_SOURCE_LAYER,
-    attribution: PLACES_ATTRIBUTION,
-  };
-  let gazOn = $state(false);
-  let gazLayers = $state<GazPickLayer[]>([PLACES_LAYER]);
-  let gazSlug = $state(PLACES_SLUG);
-  let gazHandle: GazPickHandle | undefined;
-  let gazManifestAsked = false;
-
-  function gazLayer(): GazPickLayer {
-    return gazLayers.find((l) => l.slug === gazSlug) ?? PLACES_LAYER;
-  }
-
-  function showGazLayer() {
-    const l = gazLayer();
-    mapStore.setGazetteer({
-      slug: l.slug,
-      pmtiles: l.pmtiles,
-      sourceLayer: l.sourceLayer,
-      attribution: l.attribution,
-    });
-  }
-
-  function stopGazPick() {
-    gazHandle?.uninstall();
-    gazHandle = undefined;
-    gazOn = false;
-    mapStore.setGazetteer(null);
-  }
-
   function addGazPicked(pick: { id: string; name: string }) {
     const result = addGazPlace(places, pick.id, pick.name);
     if (!result.ok) {
@@ -252,45 +200,102 @@
     notify(`Added ${pick.name || pick.id} to places.`);
   }
 
-  async function toggleGazPick() {
-    if (gazOn) {
-      stopGazPick();
-      notify("Gazetteer picker off.");
-      return;
-    }
-    const map = rawMap();
-    if (!map) {
-      notify("The map isn't ready yet.");
-      return;
-    }
-    if (drawMode) {
-      drawSession?.stop();
-      drawSession = undefined;
-      drawMode = null;
-    }
-    gazOn = true;
-    showGazLayer();
-    gazHandle = installGazPick(map, addGazPicked);
-    notify("Gazetteer picker on. Click a place on the map to add it.");
-    if (!gazManifestAsked) {
-      gazManifestAsked = true;
-      try {
-        const { loadPickLayers } = await import("../lib/gazetteer/resolve");
-        const more = await loadPickLayers();
-        if (more) {
-          gazLayers = [PLACES_LAYER, ...more.filter((l) => l.slug !== PLACES_SLUG)];
-        } else {
-          gazManifestAsked = false; // not published yet: ask again next time it is opened
-        }
-      } catch {
-        gazManifestAsked = false; // lazy chunk failed: the built-in collection still works
-      }
+  // --- "Pick from gazetteer": the place picker (lib/placePicker/, a lazy chunk) -------------------
+  // One dialog that opens on a chooser of the collections whose places are areas (grouped by authority, the
+  // same manifest as the Layers panel's Boundaries, `mapStore.overlays`), then a map of a collection's places
+  // and a table of them. Its primary action is Summarize these: a ticked place is in the list BY REFERENCE (a
+  // `p.` token carrying the place_id, never the geometry), a place of the list that is unticked leaves it, and
+  // what does not fit the list of 20 is counted and said. Its other action, Draw, draws the collection on the
+  // map (Layers' Boundaries). The rules are `pickerHost.ts`; while the manifest cannot be read the built-in
+  // collection is the one on offer.
+  let pickOpen = $state(false);
+  let kit = $state.raw<PickerKit | null>(null);
+  let pickBusy = $state(false);
+  let pickOpener: HTMLElement | null = null;
+  let pickBar: HTMLElement | undefined = $state();
+
+  const offered = $derived(mapStore.overlays.groups.flatMap((g) => g.layers));
+  const pickGroups = $derived.by(() => {
+    if (!kit || !pickOpen) return [];
+    const groups = kit.host.chooserGroups(
+      offered,
+      mapStore.overlays.on,
+      kit.host.isAreaLayer,
+      mapStore.overlays.groups,
+    );
+    return groups.length
+      ? groups
+      : kit.host.builtInGroup({
+          pmtiles: placesTilesUrl(gazetteerDataBase()),
+          sourceLayer: PLACES_SOURCE_LAYER,
+          attribution: PLACES_ATTRIBUTION,
+        });
+  });
+  const pickSlug = $derived(
+    kit && pickOpen ? kit.host.firstPickSlug(pickGroups, kit.host.lastPick()) : null,
+  );
+  const overlayOf = (slug: string) => mapStore.overlays.layers.find((l) => l.slug === slug);
+
+  async function openPicker() {
+    if (pickBusy) return;
+    stopDraw(); // a draw session and the dialog would both want the pointer
+    pickOpener = pickBar?.querySelector<HTMLElement>("button") ?? null;
+    pickBusy = true;
+    try {
+      kit ??= await loadPickerKit();
+      pickOpen = true;
+    } catch {
+      notify("The place picker could not be loaded. Try again.");
+    } finally {
+      pickBusy = false;
     }
   }
 
-  function chooseGazLayer(slug: string) {
-    gazSlug = slug;
-    if (gazOn) showGazLayer();
+  function closePicker() {
+    pickOpen = false;
+    const opener = pickOpener;
+    pickOpener = null;
+    void tick().then(() => {
+      if (opener?.isConnected) opener.focus();
+    });
+  }
+
+  function applyPicker(results: PickerResult[], shown: string, action: string) {
+    if (!kit) return;
+    const { applyToPlaces, changeWords, indexAfter } = kit.host;
+    kit.host.rememberPick(shown); // the next opening (either host) starts where this one was
+    if (action === kit.host.DRAW) {
+      const layer = overlayOf(shown);
+      const result = results.find((r) => r.slug === shown);
+      if (!layer || !result) return;
+      const choice = kit.host.drawChoice(result);
+      if (typeof choice === "object" && "tooMany" in choice) return;
+      mapStore.overlays.choose(layer.slug, choice);
+      notify(
+        `${kit.host.drawWords(choice, layer.label, mapStore.overlays.countWords(layer))} It is listed under Boundaries in Layers.`,
+      );
+      return;
+    }
+    const change = applyToPlaces(places, results, { drop: true });
+    if (!change.added.length && !change.removed.length) {
+      notify(change.refused ?? changeWords(change));
+      return;
+    }
+    for (const p of change.added) remember(p);
+    // a row this draw session mapped to a removed index no longer exists (drawFeatures.ts), last first
+    for (const i of [...change.removed].reverse()) drawFeatures = withoutDrawPlace(drawFeatures, i);
+    const kept = indexAfter(selectedIndex, change.removed);
+    selStore.set({
+      pl: hashFromPlaces(change.places),
+      sel: change.added.length
+        ? `place:${change.places.length - 1}`
+        : kept === null
+          ? selectedIndex === null
+            ? sel.sel
+            : undefined
+          : `place:${kept}`,
+    });
+    notify(change.refused ? `${changeWords(change)} ${change.refused}` : changeWords(change));
   }
 
   // --- draw (Deliverable 3): terra-draw is a LAZY chunk, loaded once per panel lifetime ----------
@@ -310,7 +315,7 @@
   // click dispatch can skip a lens' own click handler while THIS panel has an active pick/draw
   // session claiming clicks.
   $effect(() => {
-    mapStore.setInteractionOwned(gazOn || drawMode !== null);
+    mapStore.setInteractionOwned(drawMode !== null);
   });
 
   /** Deliverable 7's `place_draw` param -- counts a vertex, never carries a coordinate. */
@@ -364,7 +369,8 @@
   }
 
   async function ensureDrawSession(): Promise<DrawSession | undefined> {
-    const map = rawMap();
+    // the raw MapLibre map (docs/map.md: for `on`/`off` and queries; never for `addLayer`)
+    const map = mapHandle?.map;
     if (!map) {
       notify("The map isn't ready yet.");
       return undefined;
@@ -385,7 +391,6 @@
   }
 
   async function startDraw(shape: DrawShape) {
-    stopGazPick(); // the picker and a draw session both claim map clicks
     const session = await ensureDrawSession();
     if (!session) return;
     session.setMode(shape);
@@ -714,23 +719,41 @@
     {/if}
   </section>
 
-  <section class="pick-bar" aria-label="Pick from gazetteer">
-    <Pill
-      label="Pick from gazetteer"
-      pressed={gazOn}
-      disabled={!mapHandle}
-      disabledReason={mapHandle ? undefined : "The map isn't ready yet."}
-      onclick={toggleGazPick}
-    />
-    {#if gazOn && gazLayers.length > 1}
-      <Select
-        label="Gazetteer layer"
-        value={gazSlug}
-        onchange={chooseGazLayer}
-        options={gazLayers.map((l) => ({ value: l.slug, label: l.title }))}
-      />
-    {/if}
+  <section class="pick-bar" aria-label="Pick from gazetteer" bind:this={pickBar}>
+    <Pill label="Pick from gazetteer" pressed={pickOpen} onclick={openPicker} />
+    <span class="pick-note">A map and a table of each collection's places</span>
   </section>
+
+  {#if pickOpen && kit && pickSlug}
+    {@const host = kit.host}
+    {@const theme = host.pickerTheme(document.documentElement.dataset.theme)}
+    {@const held = host.placesCap(places).held}
+    <kit.Picker
+      open={true}
+      title="Pick places"
+      groups={pickGroups}
+      slug={pickSlug}
+      start="chooser"
+      {theme}
+      colors={host.pickerColors(theme)}
+      loadRows={(slug) => loadPickerRows(slug, { areasOnly: true })}
+      initial={(_slug, rows) => host.placesInitial(held, rows)}
+      actions={(results, shown) => {
+        const all = host.pickerActions({
+          host: "summarize",
+          results,
+          shown,
+          n: shown ? (overlayOf(shown.slug)?.n ?? null) : null,
+          places,
+          summarizable: () => true,
+        });
+        // the built-in collection (the manifest could not be read) is no boundary the Layers panel can draw
+        return all.filter((a) => a.id !== host.DRAW || (shown && overlayOf(shown.slug)));
+      }}
+      onapply={applyPicker}
+      onclose={closePicker}
+    />
+  {/if}
 
   <section class="draw-bar" aria-label="Draw a place" role="group">
     <button
@@ -839,6 +862,11 @@
     align-items: center;
     gap: var(--space-2);
     flex-wrap: wrap;
+  }
+
+  .pick-note {
+    font-size: var(--text-xs);
+    color: var(--text-secondary);
   }
 
   .summary-bar {

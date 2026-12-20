@@ -1,0 +1,17 @@
+diff --git a/src/lib/map/layers/overlays.ts b/src/lib/map/layers/overlays.ts
+index ac02e7c1..a1396e74 100644
+--- a/src/lib/map/layers/overlays.ts
++++ b/src/lib/map/layers/overlays.ts
+@@ -35,8 +35,10 @@ export function overlayFilter(spec: Pick<PlaceOverlaySpec, "subset">): unknown[]
+ 
+ /** `layer` with the overlay's subset filter, when it has one. */
+ function filtered(spec: PlaceOverlaySpec, layer: LayerSpecification): LayerSpecification {
+-  const filter = overlayFilter(spec);
+-  return filter ? ({ ...layer, filter } as LayerSpecification) : layer;
++  // SEEDED FAULT (tests/faults/overlay-subset-filter-dropped.patch): the subset's filter never reaches the
++  // layers, so a link naming three places of a collection still draws all of them
++  void overlayFilter(spec);
++  return layer;
+ }
+ 
+ export function overlaySource(spec: PlaceOverlaySpec): SourceSpecification {

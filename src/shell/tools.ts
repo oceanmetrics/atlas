@@ -6,8 +6,11 @@
 // `<script module>` named exports the way svelte-check can, so `ToolRailItem` is a plain,
 // structurally-matching local type instead.
 //
-// The rail is the SPINE -- it changes the SURFACE, and it has FOUR entries, in this order, in both
-// lenses and on every viewport: Layers - Details - Table - Places. "Details" holds the species
+// The rail is the SPINE -- it changes the SURFACE, and it has THREE entries on the OceanMetrics instance, in
+// this order, in both lenses and on every viewport: Layers - Details - Summarize (the Places tool, whose
+// panel holds two views: Places, the list to compute over, and Table, the current item summarised over it;
+// the Table rail entry is folded in, `TABLE_FOLDED` in lib/state/legacy.ts). An instance whose `tools` still
+// name `table` (MarineSensitivity: Layers - Details - Table - Report) keeps it. "Details" holds the species
 // information (Species lens) and the clicked-cell detail (Collection lens); neither lens needs its
 // own entry. Every tool is active in both lenses, so `buildRailItems` needs no lens argument or
 // inactive/inactiveReason concept.
@@ -41,7 +44,7 @@ export const TOOL_LABEL: Record<ToolName, string> = {
   layers: "Layers",
   details: "Details",
   table: "Table",
-  places: "Places",
+  places: "Summarize",
   report: "Report",
 };
 
@@ -63,7 +66,7 @@ export const TOOL_BODY: Record<ToolName, string> = {
   layers: "Layers and options arrive in a later phase.",
   details: "Select a cell or an area on the map to see its details.",
   table: "The tables arrive in a later phase.",
-  places: "Draw, upload or pick a place.",
+  places: "Choose places to summarize the layer over.",
   report: "Draw, upload or pick a place, then open its report.",
 };
 
