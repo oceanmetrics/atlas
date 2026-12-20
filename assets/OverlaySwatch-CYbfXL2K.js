@@ -1,0 +1,1 @@
+import{Mt as e,St as t,bt as n,ct as r,st as i}from"./licenses-CEgaTvCF.js";var a=t(`<span aria-hidden="true"></span>`);function o(t,o){var s=a();let c;e(()=>{r(s,1,`ov-swatch ov-swatch--${o.geometry??``}`,`svelte-e8777l`),c=i(s,``,c,{"--ov-color":o.color})}),n(t,s)}export{o as t};
