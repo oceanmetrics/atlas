@@ -1,14 +1,10 @@
 // What the top-bar search box answers on each lens. The Species and Scores lenses mount their own
 // picker; the Collections lens has none, so the box is not shown there (a box that cannot answer is
-// a dead control). The placeholder says only what the box searches on that lens.
+// a dead control). The words say only what the box searches on that lens.
 import type { Lens } from "../lib/state/types";
 
-/** whether the top-bar search (desktop field and phone button) is shown on `lens`. */
-export function topSearchShown(lens: Lens): boolean {
-  return lens !== "collection";
-}
-
-/** the placeholder of the stand-in input shown while a lens' picker chunk loads. */
-export function topSearchPlaceholder(lens: Lens): string {
-  return lens === "scores" ? "Search regions" : "Search species";
+/** the label and placeholder of the top-bar search (desktop field, phone button and modal) on `lens`;
+ * `null` = the search is not shown there. */
+export function topSearchLabel(lens: Lens): string | null {
+  return lens === "collection" ? null : lens === "scores" ? "Search regions" : "Search species";
 }

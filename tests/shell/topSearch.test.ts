@@ -1,18 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { topSearchPlaceholder, topSearchShown } from "../../src/shell/topSearch";
+import { topSearchLabel } from "../../src/shell/topSearch";
 
 describe("top-bar search", () => {
   it("is hidden on the Collections lens, where nothing answers it (ATL-02)", () => {
-    expect(topSearchShown("collection")).toBe(false);
+    expect(topSearchLabel("collection")).toBeNull();
   });
-  it("is shown on the lenses that mount a picker", () => {
-    expect(topSearchShown("species")).toBe(true);
-    expect(topSearchShown("scores")).toBe(true);
+  it("is shown on the lenses that mount a picker, and says what it searches", () => {
+    expect(topSearchLabel("species")).toBe("Search species");
+    expect(topSearchLabel("scores")).toBe("Search regions");
   });
   it("never promises places it does not search", () => {
     for (const l of ["collection", "species", "scores"] as const) {
-      expect(topSearchPlaceholder(l)).not.toMatch(/places/i);
+      expect(topSearchLabel(l) ?? "").not.toMatch(/places/i);
     }
-    expect(topSearchPlaceholder("species")).toBe("Search species");
   });
 });

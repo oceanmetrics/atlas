@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { topSearchShown, topSearchPlaceholder } from "./topSearch";
+  import { topSearchLabel } from "./topSearch";
   import Wordmark from "../lib/brand/Wordmark.svelte";
   // The hydrated shell. Reads and writes view state ONLY through src/lib/state (createSelStore ->
   // history.replaceState, never pushState -- CLAUDE.md "URL-is-the-view"; see
@@ -236,7 +236,7 @@
     }
   });
   // the top-bar search (desktop field, phone button and modal): what it searches on this lens
-  const searchLabel = $derived(topSearchPlaceholder(sel.lens));
+  const searchLabel = $derived(topSearchLabel(sel.lens));
   const resolvedTheme = $derived(resolveTheme(sel.theme, prefersDark));
   // the Ocean Metrics bar (@oceanmetrics/nav): registered by a dynamic import, only in an instance
   // with `nav` (`__NAV__`), so the bar's 4.9 kB stays out of the static path and out of an instance
@@ -2029,7 +2029,7 @@
     />
   </div>
 
-  {#if topSearchShown(sel.lens)}
+  {#if searchLabel}
     <label class="search-field topbar-desktop-only" data-tour="search" data-control="search">
       <Icon name="search" size={16} />
       {#if sel.lens === "species" && SpeciesPickerComp}
@@ -2232,7 +2232,7 @@
        this width) and opens the SAME search content in a modal -- see `openPhoneSearch`'s own
        header comment. Desktop never renders this (`topbar-phone-only`, the same class the ⋯
        trigger itself carries). -->
-  {#if topSearchShown(sel.lens)}
+  {#if searchLabel}
     <button
       type="button"
       class="tool topbar-phone-only"
