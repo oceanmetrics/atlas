@@ -31,9 +31,19 @@ export const EXPECTED_MISSING_FILES = new Set(["boot.json"]);
 export const ATLAS_BASE = "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/atlas/";
 /** the MarineSensitivity STAC the catalog links by reference. */
 export const MST_STAC_BASE = "https://file.marinesensitivity.org/stac/";
-/** the gazetteer tree (`index/layers.json` = the place-layer manifest). */
+/** the gazetteer tree (`index/layers.json` = the place-layer manifest), path-style on the bucket. */
 export const GAZETTEER_BASE =
   "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/gazetteer/";
+/** the same tree on the storage host the app reads by default since catalog 0.6.0 (`src/lib/catalog/storage.ts`):
+ * a route for the gazetteer must answer both, or the app's own request goes to the live network (before 0.10.0
+ * `index/layers.json` on this host was not routed at all, and specs that 404 its other files saw no list). */
+export const STORAGE_GAZETTEER_BASE = "https://storage.oceanmetrics.io/gazetteer/";
+/** the path of a gazetteer url under either base (`index/layers.json`), or `null` for any other url. */
+export function gazetteerPath(href: string): string | null {
+  for (const base of [GAZETTEER_BASE, STORAGE_GAZETTEER_BASE])
+    if (href.startsWith(base)) return href.slice(base.length).split("?")[0];
+  return null;
+}
 
 // any PMTiles archive the shell asks for (a collection's hex grid, a gazetteer layer) is answered by one
 // small real archive, so a 404 never reaches the console; its layer name matches nothing, so nothing paints
@@ -102,7 +112,7 @@ export const GAZETTEER_MANIFEST = {
  */
 export async function routeNoPlaceLayers(page: Page) {
   await page.route(
-    `${GAZETTEER_BASE}index/layers.json`,
+    (url) => gazetteerPath(url.href) === "index/layers.json",
     safeRoute((route) => route.fulfill({ status: 200, json: { layers: [] } })),
   );
 }
@@ -117,12 +127,13 @@ export async function routeAtlasData(page: Page, opts: { frameEov?: boolean } = 
     (url) =>
       url.href.startsWith(ATLAS_BASE) ||
       url.href.startsWith(MST_STAC_BASE) ||
-      url.href.startsWith(GAZETTEER_BASE),
+      gazetteerPath(url.href) !== null,
     safeRoute((route) => {
       const href = route.request().url();
       if (href.split("?")[0].endsWith(".pmtiles")) return fulfillRanged(route, ANY_PMTILES);
-      if (href.startsWith(GAZETTEER_BASE)) {
-        return href.endsWith("index/layers.json")
+      const gaz = gazetteerPath(href);
+      if (gaz !== null) {
+        return gaz === "index/layers.json"
           ? route.fulfill({ status: 200, json: GAZETTEER_MANIFEST })
           : route.fulfill({ status: 404, body: "" });
       }
