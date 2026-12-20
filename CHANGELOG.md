@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.8.0 (2026-12-20)
+
+- **A place picker: one dialog with a map and a table of a collection's places**, opened from two places.
+  In the Layers panel each "Place layers" row's count is now a button ("18", then "3 of 18") that opens the
+  picker on that collection, so single places can be drawn or left out: the layer then draws only the chosen
+  places. In the Places panel "Pick from gazetteer" opens the same dialog with a collection chooser, grouped
+  as the Layers panel groups them, to add places to your list or take them out (several collections in one
+  go; the list's limit of 20 still holds). The dialog draws the collection on its own map beside a table
+  (name, id, area; a filter by name or id; "Choose all" / "Choose none" of the rows shown; "Chosen only"; 100
+  rows a page): a click on a row or on a polygon chooses, and a hover on one lights the other. Nothing changes
+  until Apply; Escape or Cancel leaves everything as it was, and focus returns to the button that opened it.
+  On a phone the map sits above the table.
+- **A link keeps the places of a layer**: `ovp=<slug>:<id>,<id>` draws only those places of a collection and
+  `ovx=<slug>:<id>,<id>` every place but those, several collections joined by `;`
+  (`?ov=noaa_sanctuaries&ovp=noaa_sanctuaries:ONMS:FKNMS,ONMS:CINMS`). The shorter of the two lists is the one
+  written, at most 100 ids a collection; a link without them draws every place, as before, and a layer's
+  choice is kept while the layer is switched off. Like `ov`, the two keys are part of the page address the
+  optional analytics may see (collection slugs and public place ids).
+- The Places panel's on-map "Pick from gazetteer" mode (a collection drawn on the main map, a click adds the
+  place) is replaced by the dialog; a click on a place of a layer that is on still offers "Add to Places".
+
 ## 0.7.0 (2026-11-13)
 
 - **A collection's own vector layers** (`atlas:overlays`, for vetting NOAA SEFSC's Gulf surveys with the

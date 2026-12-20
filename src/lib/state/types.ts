@@ -15,7 +15,7 @@
 // live there). Importing them here is the SAME cross-domain precedent `../map/layers/zones.ts`
 // already sets in the other direction (it imports `Outline` FROM this file) — this module still has
 // no svelte/DOM/MapLibre dependency, only a plain type import.
-import type { PlaceFilter } from "../gazetteer/overlayUrl";
+import type { OvSubsets, PlaceFilter } from "../gazetteer/overlayUrl";
 import type { LayerStackEntry } from "../map/layerStack";
 import { INSTANCE } from "../brand/instance";
 export type { LayerStackEntry } from "../map/layerStack";
@@ -126,6 +126,11 @@ export interface Sel {
    * the default set (none since 2026-10-15), never written; `[]` = none (`ov=`).
    * `../gazetteer/overlayUrl.ts`. */
   ov?: readonly string[];
+  /** single places of a place layer, chosen in the place picker (`?ovp=<slug>:<id>,<id>` only these,
+   * `?ovx=<slug>:<id>` all but these); a collection without an entry draws every place, `undefined` = none has
+   * one. Kept for a collection that is off, so switching it on again brings its places back.
+   * `../gazetteer/overlayUrl.ts`. */
+  ovs?: OvSubsets;
   /** a collection's own overlays that are on (`?cov=a,b`, ids of its `atlas:overlays`); `undefined` = the
    * collection's `default: true` ones (never written); `[]` = none (`cov=`). An unknown id is ignored. */
   cov?: readonly string[];
@@ -182,6 +187,8 @@ export const QUERY_KEYS = [
   "catalog",
   "collection",
   "ov",
+  "ovp",
+  "ovx",
   "filter",
 ] as const;
 
@@ -330,6 +337,7 @@ export const DEFAULT_SEL: Sel = {
   catalog: undefined,
   collection: undefined,
   ov: undefined,
+  ovs: undefined,
   cov: undefined,
   covf: undefined,
   cff: undefined,

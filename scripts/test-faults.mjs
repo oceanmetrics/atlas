@@ -680,6 +680,39 @@ export const FAULTS = [
       "loses both end years",
     gate: ["npx", "vitest", "run", "tests/catalog/featureFilters.test.ts", "-t", "inclusive"],
   },
+  // --- 0.8.0: the place picker and a place layer's subset ------------------------------------------
+  {
+    id: "overlay-subset-filter-dropped",
+    patch: "tests/faults/overlay-subset-filter-dropped.patch",
+    describe:
+      "a place layer's subset filter never reaches its layers -- a link naming three places of a " +
+      "collection (ovp=) still draws all of them",
+    gate: ["npx", "vitest", "run", "tests/map/overlays.test.ts", "-t", "draws only its places"],
+  },
+  {
+    id: "ov-subset-id-unescaped",
+    patch: "tests/faults/ov-subset-id-unescaped.patch",
+    describe:
+      "ovp= / ovx= write a place id as it is -- an id holding a comma or a semicolon reads back as two " +
+      "places, or as another collection's pair",
+    gate: ["npx", "vitest", "run", "tests/gazetteer/overlayUrl.test.ts", "-t", "survives"],
+  },
+  {
+    id: "picker-subset-longer-list-written",
+    patch: "tests/faults/picker-subset-longer-list-written.patch",
+    describe:
+      "subsetFor() writes the LONGER of 'only these' and 'all but these' -- 3 of 18 chosen becomes all " +
+      "but the other 15, and a large collection hits the link's limit",
+    gate: ["npx", "vitest", "run", "tests/placePicker/selection.test.ts", "-t", "subsetFor"],
+  },
+  {
+    id: "picker-statically-imported",
+    patch: "tests/faults/picker-statically-imported.patch",
+    describe:
+      "a host imports the picker dialog statically -- the picker and its map wiring ride in the first " +
+      "load of every page that shows the Layers panel",
+    gate: ["npx", "vitest", "run", "tests/placePicker/wiring.test.ts", "-t", "no static import"],
+  },
   {
     id: "cog-tile-url-drops-band",
     patch: "tests/faults/cog-tile-url-drops-band.patch",

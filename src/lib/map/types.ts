@@ -157,6 +157,9 @@ export interface PlaceOverlaySpec {
   lineWidth: number;
   /** the collection's credit; also MapLibre's own `attribution` source field. */
   attribution: string;
+  /** single places chosen in the place picker (`?ovp=` / `?ovx=`): only these, or all but these, by the tiles'
+   * `place_id`. Absent: every place of the collection. */
+  subset?: { mode: "only" | "except"; ids: readonly string[] };
 }
 
 /** the selection highlight (atlas-4 §6.6 / §7: a cell ring or a zone outline, in

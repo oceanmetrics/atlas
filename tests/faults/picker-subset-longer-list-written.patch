@@ -1,0 +1,15 @@
+diff --git a/src/lib/placePicker/selection.ts b/src/lib/placePicker/selection.ts
+index 86e9e994..833312fa 100644
+--- a/src/lib/placePicker/selection.ts
++++ b/src/lib/placePicker/selection.ts
+@@ -84,7 +84,9 @@ export function subsetFor(
+   if (chosen.length === 0) return { mode: "none" };
+   if (chosen.length === allSet.size) return { mode: "all" };
+   const left = [...allSet].filter((id) => !selected.has(id));
+-  const only = chosen.length <= left.length;
++  // SEEDED FAULT (tests/faults/picker-subset-longer-list-written.patch): the comparison is turned round, so
++  // 3 of 18 chosen is written as "all but" the other 15 (and a large collection hits the link's limit)
++  const only = chosen.length >= left.length;
+   const ids = only ? chosen : left;
+   if (ids.length > max) return { mode: "too-many", n: ids.length };
+   return { mode: only ? "only" : "except", ids: ordered(ids) };

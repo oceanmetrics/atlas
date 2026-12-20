@@ -18,6 +18,27 @@ export const overlayFillId = (slug: string): string => `ov-${slug}-fill`;
 export const overlayLineId = (slug: string): string => `ov-${slug}-line`;
 export const overlayCircleId = (slug: string): string => `ov-${slug}-circle`;
 
+/** the tile property a subset's ids are matched against (every gazetteer collection's own column). */
+export const OVERLAY_ID_PROPERTY = "place_id";
+
+/**
+ * The filter of an overlay with a subset (the place picker's choice): the features whose `place_id` is one of
+ * its ids, or is none of them. `undefined` without a subset, so an overlay drawn whole carries no filter at all.
+ * A feature without a `place_id` is in no list: "only" leaves it out, "except" keeps it.
+ */
+export function overlayFilter(spec: Pick<PlaceOverlaySpec, "subset">): unknown[] | undefined {
+  const subset = spec.subset;
+  if (!subset) return undefined;
+  const listed = ["in", ["get", OVERLAY_ID_PROPERTY], ["literal", [...subset.ids]]];
+  return subset.mode === "only" ? listed : ["!", listed];
+}
+
+/** `layer` with the overlay's subset filter, when it has one. */
+function filtered(spec: PlaceOverlaySpec, layer: LayerSpecification): LayerSpecification {
+  const filter = overlayFilter(spec);
+  return filter ? ({ ...layer, filter } as LayerSpecification) : layer;
+}
+
 export function overlaySource(spec: PlaceOverlaySpec): SourceSpecification {
   return {
     type: "vector",
@@ -27,27 +48,27 @@ export function overlaySource(spec: PlaceOverlaySpec): SourceSpecification {
 }
 
 export function overlayFillLayer(spec: PlaceOverlaySpec): LayerSpecification {
-  return {
+  return filtered(spec, {
     id: overlayFillId(spec.slug),
     type: "fill",
     source: overlaySourceId(spec.slug),
     "source-layer": spec.sourceLayer,
     paint: { "fill-color": spec.fillColor, "fill-opacity": OVERLAY_FILL_OPACITY },
-  };
+  });
 }
 
 export function overlayLineLayer(spec: PlaceOverlaySpec): LayerSpecification {
-  return {
+  return filtered(spec, {
     id: overlayLineId(spec.slug),
     type: "line",
     source: overlaySourceId(spec.slug),
     "source-layer": spec.sourceLayer,
     paint: { "line-color": spec.lineColor, "line-width": spec.lineWidth },
-  };
+  });
 }
 
 export function overlayCircleLayer(spec: PlaceOverlaySpec): LayerSpecification {
-  return {
+  return filtered(spec, {
     id: overlayCircleId(spec.slug),
     type: "circle",
     source: overlaySourceId(spec.slug),
@@ -58,7 +79,7 @@ export function overlayCircleLayer(spec: PlaceOverlaySpec): LayerSpecification {
       "circle-stroke-color": spec.lineColor,
       "circle-stroke-width": 1,
     },
-  };
+  });
 }
 
 /** the `[role, layer]` pairs of one overlay, by geometry kind (the roles are `style.ts` roles). */

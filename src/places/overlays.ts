@@ -10,6 +10,8 @@ import { joinCredits } from "../lib/gazetteer/config";
 import type { Layer } from "@oceanmetrics/places";
 import type { TiledLayer } from "../lib/gazetteer/manifest";
 import type { PlaceOverlaySpec } from "../lib/map/types";
+import type { OvSubsets } from "../lib/gazetteer/overlayUrl";
+import { countWords } from "../lib/placePicker/selection";
 
 export type OverlayKind = PlaceOverlaySpec["kind"];
 
@@ -172,10 +174,13 @@ export function groupOverlays(layers: readonly OverlayLayer[]): OverlayGroup[] {
 // --- what the map draws -------------------------------------------------------------------------------
 
 /** the composeStyle inputs for the layers that are ON (and listed): unknown slugs are skipped, order
- * follows `on` (so a link's order is the draw order), duplicates once. */
+ * follows `on` (so a link's order is the draw order), duplicates once. A collection with a subset (the
+ * place picker's choice, `?ovp=` / `?ovx=`) carries it, so only those places are drawn; one without draws
+ * every place, as a link from before the picker did. */
 export function overlaySpecs(
   layers: readonly OverlayLayer[],
   on: readonly string[],
+  subsets: OvSubsets = {},
 ): PlaceOverlaySpec[] {
   const bySlug = new Map(layers.map((l) => [l.slug, l]));
   const out: PlaceOverlaySpec[] = [];
@@ -194,9 +199,20 @@ export function overlaySpecs(
       lineColor: l.lineColor,
       lineWidth: l.lineWidth,
       attribution: l.attribution,
+      ...(Object.hasOwn(subsets, slug)
+        ? { subset: { mode: subsets[slug].mode, ids: [...subsets[slug].ids] } }
+        : {}),
     });
   }
   return out;
+}
+
+/** what a collection's row says beside its name: its number of places, or "3 of 18" with a subset. */
+export function overlayCountWords(
+  layer: Pick<OverlayLayer, "slug" | "n">,
+  subsets: OvSubsets = {},
+): string {
+  return countWords(Object.hasOwn(subsets, layer.slug) ? subsets[layer.slug] : null, layer.n);
 }
 
 // --- credits ------------------------------------------------------------------------------------------

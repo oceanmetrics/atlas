@@ -64,6 +64,13 @@ uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only 
   `pmtiles://`, lazy `cog://`); worker chunks are named `.mjs` (`vite.config.ts`).
 - Size budget 450 KB gzip static path + 150 KB workers. Lazy modules stay dynamic imports.
 - Every gate ships with a seeded fault that proves it can fail. A bug fix adds a named regression test.
+- **The place picker** (`src/lib/placePicker/`, `docs/gazetteer-places.md` "The place picker"): one dialog for the Layers
+  panel's "Place layers" rows (which places of a collection are drawn: `ovp=` only these, `ovx=` all but these,
+  `overlayUrl.ts`) and the Places panel's "Pick from gazetteer" (which places are in the list). The rules are plain
+  TypeScript that import nothing outside their folder but MapLibre's types (they are to move to a platform package);
+  `PlacePicker.svelte` only wires them and reads no URL and no gazetteer. Hosts reach the dialog and
+  `src/places/pickerHost.ts` only through `loadPickerKit()` (`src/places/pickerKit.ts`), a dynamic import
+  (`tests/placePicker/wiring.test.ts`); never import either statically.
 
 ## Catalog contract (what pipeline writes and the app reads)
 

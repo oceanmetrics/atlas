@@ -1,0 +1,15 @@
+diff --git a/src/places/PlaceLayerList.svelte b/src/places/PlaceLayerList.svelte
+index 14a9cccd..78722e58 100644
+--- a/src/places/PlaceLayerList.svelte
++++ b/src/places/PlaceLayerList.svelte
+@@ -9,6 +9,10 @@
+   import type { PlaceOverlays } from "./overlays.svelte";
+   import { swatchColor, type OverlayLayer } from "./overlays";
+   import { loadPickerKit, loadPickerRows, type PickerKit } from "./pickerKit";
++  // SEEDED FAULT (tests/faults/picker-statically-imported.patch): the dialog imported statically, which
++  // puts the picker (and its map wiring) in the first load of every page that shows the Layers panel
++  import StaticPicker from "../lib/placePicker/PlacePicker.svelte";
++  void StaticPicker;
+   import Icon from "../lib/ui/Icon.svelte";
+   import { notify } from "../lib/ui/announcer";
+   import type { PickerResult } from "../lib/placePicker/types";
