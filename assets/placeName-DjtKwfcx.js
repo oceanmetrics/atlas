@@ -1,0 +1,1 @@
+var e=/[A-Za-z0-9_-]/;function t(t){let n=``;for(let r of new TextEncoder().encode(t)){let t=String.fromCharCode(r);n+=e.test(t)?t:`%`+r.toString(16).toUpperCase().padStart(2,`0`)}return n}export{t as n,e as t};

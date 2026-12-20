@@ -1,0 +1,1 @@
+var e=`noaa_sanctuaries`,t=`ONMS:`,n=`places`,r=`NMS:`;function i(e){return e.startsWith(`NMS:`)?t+e.slice(4):e}function a(t){return t===`places`?e:t}export{a,t as i,r as n,i as o,e as r,n as t};
