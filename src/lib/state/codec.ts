@@ -12,10 +12,12 @@ import {
   formatCff,
   formatCov,
   formatOv,
+  formatOvSubsets,
   parseCff,
   parseCov,
   parseFilter,
   parseOv,
+  parseOvSubsets,
 } from "../gazetteer/overlayUrl";
 import { formatLayerStack, parseLayerStack } from "../map/layerStack";
 import { isVersionLabel } from "../release/version";
@@ -244,6 +246,7 @@ function parseSelUnsafe(loc: UrlLike, alias: AliasLookup): Sel {
     catalog: validateCatalogBase(params.get("catalog")) ?? undefined,
     collection: validateCollectionUrl(params.get("collection")) ?? undefined,
     ov: parseOv(params.get("ov")),
+    ovs: parseOvSubsets(params.get("ovp"), params.get("ovx")),
     cov: parseCov(coll("cov")),
     covf: coll("covf") === "1" ? true : undefined,
     cff: parseCff(coll("cff")),
@@ -331,6 +334,9 @@ export function formatSel(input: Sel): { search: string; hash: string } {
   if (sel.collection) params.set("collection", sel.collection);
   const ovToken = formatOv(sel.ov);
   if (ovToken !== null) params.set("ov", ovToken);
+  const ovSubsets = formatOvSubsets(sel.ovs);
+  if (ovSubsets.ovp !== null) params.set("ovp", ovSubsets.ovp);
+  if (ovSubsets.ovx !== null) params.set("ovx", ovSubsets.ovx);
   const covToken = COLLECTION_KEYS ? formatCov(sel.cov) : null;
   if (covToken !== null) params.set("cov", covToken);
   if (COLLECTION_KEYS && sel.covf === true) params.set("covf", "1");

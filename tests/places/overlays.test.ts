@@ -3,6 +3,7 @@ import {
   groupOverlays,
   kindOf,
   listedOverlays,
+  overlayCountWords,
   overlayCreditLine,
   overlayCreditsFor,
   overlayLayerOf,
@@ -170,6 +171,40 @@ describe("specs for the map: only the layers that are ON and listed", () => {
   });
   it("none on: no specs", () => {
     expect(overlaySpecs(LAYERS, [])).toEqual([]);
+  });
+});
+
+// the place picker's subsets (`?ovp=` / `?ovx=`)
+describe("a collection's subset: which of its places the map draws, and what its row says", () => {
+  const subsets = {
+    noaa_sanctuaries: { mode: "only" as const, ids: ["ONMS:FKNMS", "ONMS:CINMS"] },
+    mpa_inventory: { mode: "except" as const, ids: ["MPA:1"] },
+  };
+
+  it("a collection that is on carries its subset; one without draws every place", () => {
+    const specs = overlaySpecs(LAYERS, ["noaa_sanctuaries", "boem_wind_leases"], subsets);
+    expect(specs[0].subset).toEqual({ mode: "only", ids: ["ONMS:FKNMS", "ONMS:CINMS"] });
+    expect(specs[1]).not.toHaveProperty("subset");
+  });
+
+  it("a subset of a collection that is off draws nothing: it only waits", () => {
+    expect(overlaySpecs(LAYERS, ["boem_wind_leases"], subsets).map((s) => s.slug)).toEqual([
+      "boem_wind_leases",
+    ]);
+  });
+
+  it("regression: a slug named like an Object method is not a subset", () => {
+    const odd = overlaySpecs(LAYERS, ["noaa_sanctuaries"], {});
+    expect(odd[0]).not.toHaveProperty("subset");
+    expect(overlayCountWords({ slug: "constructor", n: 4 }, {})).toBe("4");
+  });
+
+  it("the row says the collection's count, or 'n of N' with a subset", () => {
+    expect(overlayCountWords({ slug: "noaa_sanctuaries", n: 18 }, subsets)).toBe("2 of 18");
+    expect(overlayCountWords({ slug: "mpa_inventory", n: 981 }, subsets)).toBe("980 of 981");
+    expect(overlayCountWords({ slug: "boem_wind_leases", n: 52 }, subsets)).toBe("52");
+    expect(overlayCountWords({ slug: "boem_wind_leases", n: 52 })).toBe("52");
+    expect(overlayCountWords({ slug: "noaa_sanctuaries", n: null }, subsets)).toBe("2 places");
   });
 });
 

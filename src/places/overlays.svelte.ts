@@ -8,7 +8,13 @@
 // (`overlays.ts`, `lib/gazetteer/overlayUrl.ts`, `lib/gazetteer/manifest.ts`, `overlayInteraction.ts`).
 // Hover and click on the overlays are installed here too, while at least one overlay is on.
 import { untrack } from "svelte";
-import { effectiveOv, toggledOv } from "../lib/gazetteer/overlayUrl";
+import {
+  chosenOv,
+  effectiveOv,
+  toggledOv,
+  type OvSubset,
+  type OvSubsets,
+} from "../lib/gazetteer/overlayUrl";
 import { fetchLayersManifest } from "../lib/gazetteer/manifest";
 import { overlayHitLayerIds } from "../lib/map/layers/overlays";
 import type { MapHandle } from "../lib/map/map";
@@ -20,6 +26,7 @@ import { overlayCredits as defaultCredits, type OverlayCreditsStore } from "./ov
 import {
   groupOverlays,
   listedOverlays,
+  overlayCountWords,
   overlayCreditLine,
   overlayCreditsFor,
   overlayLayersFrom,
@@ -47,8 +54,19 @@ export interface PlaceOverlays {
   readonly credits: readonly OverlayCredit[];
   /** the joined credit line (map attribution); "" when none is on. */
   readonly creditLine: string;
+  /** the single places chosen per collection (`?ovp=` / `?ovx=`); a collection without an entry draws all. */
+  readonly subsets: OvSubsets;
   isOn(slug: string): boolean;
   toggle(slug: string, on?: boolean): void;
+  /** a collection's subset, `null` when it draws every place. */
+  subsetOf(slug: string): OvSubset | null;
+  /** what a collection's row says beside its name: "18", or "3 of 18" with a subset. */
+  countWords(layer: Pick<OverlayLayer, "slug" | "n">): string;
+  /**
+   * The place picker's answer for one collection, in ONE url write: `"all"` switches it on with every place,
+   * `"none"` switches it off, a subset switches it on with only those places drawn.
+   */
+  choose(slug: string, choice: "all" | "none" | OvSubset): void;
   /** switch every overlay off (`?ov=`). */
   clear(): void;
   reload(): void;
@@ -107,7 +125,8 @@ export function createPlaceOverlays(deps: PlaceOverlaysDeps): PlaceOverlays {
 
   const on = $derived(effectiveOv(selStore.sel.ov));
   const enabled = $derived(deps.enabled?.() ?? true);
-  const specs = $derived(enabled ? overlaySpecs(layers, on) : []);
+  const subsets = $derived<OvSubsets>(selStore.sel.ovs ?? {});
+  const specs = $derived(enabled ? overlaySpecs(layers, on, subsets) : []);
   const credits = $derived(enabled ? overlayCreditsFor(layers, on) : []);
   const creditLine = $derived(overlayCreditLine(credits));
   const groups = $derived(groupOverlays(listedOverlays(layers, on)));
@@ -150,6 +169,10 @@ export function createPlaceOverlays(deps: PlaceOverlaysDeps): PlaceOverlays {
     selStore.set({ ov: toggledOv(selStore.sel.ov, slug, next) });
   }
 
+  function choose(slug: string, choice: "all" | "none" | OvSubset): void {
+    selStore.set(chosenOv(selStore.sel.ov, selStore.sel.ovs, slug, choice));
+  }
+
   return {
     get phase() {
       return phase;
@@ -175,9 +198,15 @@ export function createPlaceOverlays(deps: PlaceOverlaysDeps): PlaceOverlays {
     get creditLine() {
       return creditLine;
     },
+    get subsets() {
+      return subsets;
+    },
     manifestRow: (slug) => rows.find((r) => r.slug === slug),
     isOn: (slug) => on.includes(slug),
     toggle,
+    subsetOf: (slug) => (Object.hasOwn(subsets, slug) ? subsets[slug] : null),
+    countWords: (layer) => overlayCountWords(layer, subsets),
+    choose,
     clear() {
       selStore.set({ ov: [] });
     },

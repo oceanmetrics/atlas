@@ -55,6 +55,105 @@ export function toggledOv(
   return sameSet(next, DEFAULT_OVERLAYS) ? undefined : next;
 }
 
+// `?ovp=` and `?ovx=` -- single places of a place layer, chosen in the place picker. `ov=` still says which
+// collections are on; these two say which of a collection's places are drawn while it is:
+//   - `ovp=<slug>:<id>,<id>;<slug>:<id>`  only these places of each collection
+//   - `ovx=<slug>:<id>,<id>`              every place of the collection but these
+// A collection in neither key draws every place, so a link from before the picker (`ov=a,b`) reads exactly as it
+// did. An id is written with its `%`, `,` and `;` escaped (`%25`, `%2C`, `%3B`), so a list always splits where it
+// was joined; the slug ends at the first `:`. A malformed pair, a pair with no id, an id over `MAX_ID_LENGTH` and
+// ids past `MAX_SUBSET_IDS` are dropped on read, never thrown on. A collection named in both keys is read from
+// `ovp`. Pairs are written sorted by slug, so a link is stable.
+
+/** single places of one collection: only these, or all but these. */
+export interface OvSubset {
+  mode: "only" | "except";
+  ids: readonly string[];
+}
+/** collection slug -> its subset; a collection without an entry draws every place. */
+export type OvSubsets = Readonly<Record<string, OvSubset>>;
+
+/** the most ids a link carries for one collection (the picker refuses a longer list). */
+export const MAX_SUBSET_IDS = 100;
+const MAX_ID_LENGTH = 200;
+
+const escapeId = (id: string): string =>
+  id.replace(/%/g, "%25").replace(/,/g, "%2C").replace(/;/g, "%3B");
+const unescapeId = (id: string): string =>
+  id.replace(/%(25|2C|3B)/gi, (_, h: string) =>
+    h === "25" ? "%" : h.toUpperCase() === "2C" ? "," : ";",
+  );
+
+function parseSubsetKey(v: string | null, mode: OvSubset["mode"], into: Record<string, OvSubset>) {
+  if (v === null) return;
+  for (const pair of v.split(";")) {
+    const i = pair.indexOf(":");
+    if (i <= 0) continue;
+    const slug = pair.slice(0, i).trim();
+    if (!SLUG_RE.test(slug) || Object.hasOwn(into, slug)) continue;
+    const seen = new Set<string>();
+    for (const part of pair.slice(i + 1).split(",")) {
+      const id = unescapeId(part.trim());
+      if (id && id.length <= MAX_ID_LENGTH) seen.add(id);
+      if (seen.size >= MAX_SUBSET_IDS) break;
+    }
+    if (seen.size > 0 && Object.keys(into).length < MAX_OVERLAYS)
+      into[slug] = { mode, ids: [...seen] };
+  }
+}
+
+/** the `ovp=` and `ovx=` values -> subsets by collection; nothing valid (or both absent) -> `undefined`. */
+export function parseOvSubsets(ovp: string | null, ovx: string | null): OvSubsets | undefined {
+  const out: Record<string, OvSubset> = {};
+  parseSubsetKey(ovp, "only", out);
+  parseSubsetKey(ovx, "except", out);
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** the values to write for the two keys, `null` for a key with nothing to say. */
+export function formatOvSubsets(subsets: OvSubsets | undefined): {
+  ovp: string | null;
+  ovx: string | null;
+} {
+  const pairs = (mode: OvSubset["mode"]): string | null => {
+    const out = Object.entries(subsets ?? {})
+      .filter(([slug, s]) => SLUG_RE.test(slug) && s.mode === mode && s.ids.length > 0)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([slug, s]) => `${slug}:${s.ids.slice(0, MAX_SUBSET_IDS).map(escapeId).join(",")}`);
+    return out.length > 0 ? out.join(";") : null;
+  };
+  return { ovp: pairs("only"), ovx: pairs("except") };
+}
+
+/** the subsets with `slug`'s replaced (or, with `null`, removed: every place again); none left -> `undefined`. */
+export function withOvSubset(
+  subsets: OvSubsets | undefined,
+  slug: string,
+  subset: OvSubset | null,
+): OvSubsets | undefined {
+  const next: Record<string, OvSubset> = { ...(subsets ?? {}) };
+  if (subset && subset.ids.length > 0) next[slug] = { mode: subset.mode, ids: [...subset.ids] };
+  else delete next[slug];
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/**
+ * The place picker's answer for one collection as the two URL fields, written together: `"all"` switches the
+ * collection on and drops its subset (every place), `"none"` switches it off and drops its subset, a subset
+ * switches it on with only those places drawn. The other collections keep what they have.
+ */
+export function chosenOv(
+  ov: readonly string[] | undefined,
+  subsets: OvSubsets | undefined,
+  slug: string,
+  choice: "all" | "none" | OvSubset,
+): { ov: readonly string[] | undefined; ovs: OvSubsets | undefined } {
+  return {
+    ov: toggledOv(ov, slug, choice !== "none"),
+    ovs: withOvSubset(subsets, slug, typeof choice === "string" ? null : choice),
+  };
+}
+
 // `?cov=` -- which of a collection's own overlays (`atlas:overlays`, lib/catalog/overlays.ts) are on. The same
 // grammar as `ov=` with one difference: the default set belongs to the collection, so absent (`undefined`) is
 // "its defaults" and any list that is present is written back as it is (`cov=` = none). The Collections lens
