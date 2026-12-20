@@ -6,6 +6,7 @@
   drawing or deleting one), adds a browser history entry; Back and Forward restore the view from the URL.
   Map moves, sliders, typing, layer and boundary toggles and styles, and selecting a feature (a place row, a
   cell, a zone) still replace the entry, so Back does not walk through every tweak or click.
+- **marinesensitivity budget 475 -> 476 KB gzip:** the history and popstate handling of the selection store grew the shared entry under 0.2 KB gzip; CI measured 475.0 KB for main and just over it here.
 
 ## 0.11.0 (2026-12-20)
 
