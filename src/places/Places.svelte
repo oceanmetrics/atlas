@@ -201,21 +201,28 @@
   }
 
   // --- "Pick from gazetteer": the place picker (lib/placePicker/, a lazy chunk) -------------------
-  // One dialog: a collection chooser grouped as the Layers panel groups its place layers (the same
-  // manifest, `mapStore.overlays`), a map of the collection's places and a table of them. A ticked place
-  // is in the list BY REFERENCE (a `p.` token carrying the place_id, never the geometry); a place of the
-  // list that is unticked leaves it. The rules are `pickerHost.ts`; while the manifest cannot be read the
-  // built-in collection is the one on offer.
+  // One dialog that opens on a chooser of the collections whose places are areas (grouped by authority, the
+  // same manifest as the Layers panel's Boundaries, `mapStore.overlays`), then a map of a collection's places
+  // and a table of them. Its primary action is Summarize these: a ticked place is in the list BY REFERENCE (a
+  // `p.` token carrying the place_id, never the geometry), a place of the list that is unticked leaves it, and
+  // what does not fit the list of 20 is counted and said. Its other action, Draw, draws the collection on the
+  // map (Layers' Boundaries). The rules are `pickerHost.ts`; while the manifest cannot be read the built-in
+  // collection is the one on offer.
   let pickOpen = $state(false);
   let kit = $state.raw<PickerKit | null>(null);
   let pickBusy = $state(false);
   let pickOpener: HTMLElement | null = null;
-  let lastPickSlug: string | null = null;
   let pickBar: HTMLElement | undefined = $state();
 
+  const offered = $derived(mapStore.overlays.groups.flatMap((g) => g.layers));
   const pickGroups = $derived.by(() => {
     if (!kit || !pickOpen) return [];
-    const groups = kit.host.pickerGroups(mapStore.overlays.groups, kit.host.isAreaLayer);
+    const groups = kit.host.chooserGroups(
+      offered,
+      mapStore.overlays.on,
+      kit.host.isAreaLayer,
+      mapStore.overlays.groups,
+    );
     return groups.length
       ? groups
       : kit.host.builtInGroup({
@@ -225,8 +232,9 @@
         });
   });
   const pickSlug = $derived(
-    kit && pickOpen ? kit.host.firstPickSlug(pickGroups, lastPickSlug) : null,
+    kit && pickOpen ? kit.host.firstPickSlug(pickGroups, kit.host.lastPick()) : null,
   );
+  const overlayOf = (slug: string) => mapStore.overlays.layers.find((l) => l.slug === slug);
 
   async function openPicker() {
     if (pickBusy) return;
@@ -252,11 +260,23 @@
     });
   }
 
-  function applyPicker(results: PickerResult[], shown: string) {
+  function applyPicker(results: PickerResult[], shown: string, action: string) {
     if (!kit) return;
     const { applyToPlaces, changeWords, indexAfter } = kit.host;
-    lastPickSlug = shown; // the next opening starts where this one was
-    const change = applyToPlaces(places, results);
+    kit.host.rememberPick(shown); // the next opening (either host) starts where this one was
+    if (action === kit.host.DRAW) {
+      const layer = overlayOf(shown);
+      const result = results.find((r) => r.slug === shown);
+      if (!layer || !result) return;
+      const choice = kit.host.drawChoice(result);
+      if (typeof choice === "object" && "tooMany" in choice) return;
+      mapStore.overlays.choose(layer.slug, choice);
+      notify(
+        `${kit.host.drawWords(choice, layer.label, mapStore.overlays.countWords(layer))} It is listed under Boundaries in Layers.`,
+      );
+      return;
+    }
+    const change = applyToPlaces(places, results, { drop: true });
     if (!change.added.length && !change.removed.length) {
       notify(change.refused ?? changeWords(change));
       return;
@@ -707,18 +727,29 @@
   {#if pickOpen && kit && pickSlug}
     {@const host = kit.host}
     {@const theme = host.pickerTheme(document.documentElement.dataset.theme)}
-    {@const cap = host.placesCap(places)}
+    {@const held = host.placesCap(places).held}
     <kit.Picker
       open={true}
       title="Pick places"
       groups={pickGroups}
       slug={pickSlug}
+      start="chooser"
       {theme}
       colors={host.pickerColors(theme)}
       loadRows={(slug) => loadPickerRows(slug, { areasOnly: true })}
-      initial={(_slug, rows) => host.placesInitial(cap.held, rows)}
-      {cap}
-      applyLabel="Apply to my places"
+      initial={(_slug, rows) => host.placesInitial(held, rows)}
+      actions={(results, shown) => {
+        const all = host.pickerActions({
+          host: "summarize",
+          results,
+          shown,
+          n: shown ? (overlayOf(shown.slug)?.n ?? null) : null,
+          places,
+          summarizable: () => true,
+        });
+        // the built-in collection (the manifest could not be read) is no boundary the Layers panel can draw
+        return all.filter((a) => a.id !== host.DRAW || (shown && overlayOf(shown.slug)));
+      }}
       onapply={applyPicker}
       onclose={closePicker}
     />

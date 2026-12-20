@@ -139,7 +139,7 @@
   </div>
 {/snippet}
 {#snippet placeLayers()}
-  {#if overlays}<PlaceLayerList {overlays} {onOpenSummarize} />{/if}
+  {#if overlays}<PlaceLayerList {overlays} {selStore} {onOpenSummarize} />{/if}
 {/snippet}
 
 {#if part === "details"}
