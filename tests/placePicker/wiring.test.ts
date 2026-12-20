@@ -44,6 +44,7 @@ describe("the picker's rule modules can move to a package as they are", () => {
 
   it("finds them (an empty walk must not pass vacuously)", () => {
     expect(rules.map(([f]) => f.slice(pickerDir.length)).sort()).toEqual([
+      "chooser.ts",
       "mapStyle.ts",
       "rows.ts",
       "selection.ts",
