@@ -133,11 +133,15 @@ let lens: CollectionLens;
 let selStore: ReturnType<typeof createSelStore>;
 let stop: () => void;
 let onCellClick: Mock<() => void>;
+// a condition, never a count of ticks: poll (flushing effects) until `check` holds or the timeout
 const settle = (check: () => void) =>
-  vi.waitFor(() => {
-    flushSync();
-    check();
-  });
+  vi.waitFor(
+    () => {
+      flushSync();
+      check();
+    },
+    { timeout: 5000, interval: 10 },
+  );
 
 beforeEach(async () => {
   vi.stubGlobal("history", { state: null, replaceState: () => undefined });
@@ -178,9 +182,14 @@ beforeEach(async () => {
       onCellClick,
     });
   });
+  // wait for the overlays themselves: the lazy overlay runtime (a dynamic import) resolves after the
+  // entry and the Item, and the first tests read the overlays, their style and the filters at once
   await settle(() => {
     expect(lens.entry?.id).toBe("aquamaps_eov");
     expect(lens.item?.id).toBe("fish_risk");
+    expect(lens.overlays.some((o) => o.on)).toBe(true);
+    expect(lens.mapInputs.overlays?.layers.length ?? 0).toBeGreaterThan(0);
+    expect(lens.featureFilters).toHaveLength(3);
   });
 });
 afterEach(() => {

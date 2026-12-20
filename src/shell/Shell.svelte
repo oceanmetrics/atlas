@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { topSearchLabel } from "./topSearch";
   import Wordmark from "../lib/brand/Wordmark.svelte";
   // The hydrated shell. Reads and writes view state ONLY through src/lib/state (createSelStore ->
   // history.replaceState, never pushState -- CLAUDE.md "URL-is-the-view"; see
@@ -234,6 +235,8 @@
       prefersDark = null; // resolveTheme treats "unavailable" as navy, same as the pre-paint script
     }
   });
+  // the top-bar search (desktop field, phone button and modal): what it searches on this lens
+  const searchLabel = $derived(topSearchLabel(sel.lens));
   const resolvedTheme = $derived(resolveTheme(sel.theme, prefersDark));
   // the Ocean Metrics bar (@oceanmetrics/nav): registered by a dynamic import, only in an instance
   // with `nav` (`__NAV__`), so the bar's 4.9 kB stays out of the static path and out of an instance
@@ -2026,37 +2029,35 @@
     />
   </div>
 
-  <label class="search-field topbar-desktop-only" data-tour="search" data-control="search">
-    <Icon name="search" size={16} />
-    {#if sel.lens === "species" && SpeciesPickerComp}
-      {@const Comp = SpeciesPickerComp}
-      <Comp
-        index={speciesLens.taxaIndex}
-        selected={sel.sp}
-        usOnly={sel.us}
-        onSelect={(key: string) => speciesLens.selectSpecies(key)}
-        onSetUsOnly={(enabled: boolean) => speciesLens.setUsOnly(enabled)}
-        onSearchLogged={(query: string) => analytics.track("search_species", { query })}
-        onFocusIndex={() => speciesLens.ensureTaxaIndex()}
-      />
-    {:else if __LENS_SCORES__ && sel.lens === "scores" && ScoresSearchComp && scoresLens}
-      <!-- the Scores lens' Program Area / coordinate / region search: resolves a match into the
+  {#if searchLabel}
+    <label class="search-field topbar-desktop-only" data-tour="search" data-control="search">
+      <Icon name="search" size={16} />
+      {#if sel.lens === "species" && SpeciesPickerComp}
+        {@const Comp = SpeciesPickerComp}
+        <Comp
+          index={speciesLens.taxaIndex}
+          selected={sel.sp}
+          usOnly={sel.us}
+          onSelect={(key: string) => speciesLens.selectSpecies(key)}
+          onSetUsOnly={(enabled: boolean) => speciesLens.setUsOnly(enabled)}
+          onSearchLogged={(query: string) => analytics.track("search_species", { query })}
+          onFocusIndex={() => speciesLens.ensureTaxaIndex()}
+        />
+      {:else if __LENS_SCORES__ && sel.lens === "scores" && ScoresSearchComp && scoresLens}
+        <!-- the Scores lens' Program Area / coordinate / region search: resolves a match into the
            lens' own selectZone / selectCoordinate / selectRegion -->
-      {@const SearchComp = ScoresSearchComp}
-      <SearchComp
-        {boot}
-        onSelectZone={(unit: string, key: string) => scoresLens?.selectZone(unit, key)}
-        onSelectCoord={(lon: number, lat: number) => void scoresLens?.selectCoordinate(lon, lat)}
-        onSelectRegion={(key: string) => scoresLens?.selectRegion(key)}
-      />
-    {:else}
-      <input
-        type="search"
-        aria-label="Search species and places"
-        placeholder="Search species and places"
-      />
-    {/if}
-  </label>
+        {@const SearchComp = ScoresSearchComp}
+        <SearchComp
+          {boot}
+          onSelectZone={(unit: string, key: string) => scoresLens?.selectZone(unit, key)}
+          onSelectCoord={(lon: number, lat: number) => void scoresLens?.selectCoordinate(lon, lat)}
+          onSelectRegion={(key: string) => scoresLens?.selectRegion(key)}
+        />
+      {:else}
+        <input type="search" aria-label={searchLabel} placeholder={searchLabel} />
+      {/if}
+    </label>
+  {/if}
 
   <span class="spacer"></span>
 
@@ -2231,16 +2232,18 @@
        this width) and opens the SAME search content in a modal -- see `openPhoneSearch`'s own
        header comment. Desktop never renders this (`topbar-phone-only`, the same class the ⋯
        trigger itself carries). -->
-  <button
-    type="button"
-    class="tool topbar-phone-only"
-    data-tour="search-phone"
-    data-control="search-phone"
-    aria-label="Search species and places"
-    onclick={openPhoneSearch}
-  >
-    <Icon name="search" size={18} />
-  </button>
+  {#if searchLabel}
+    <button
+      type="button"
+      class="tool topbar-phone-only"
+      data-tour="search-phone"
+      data-control="search-phone"
+      aria-label={searchLabel}
+      onclick={openPhoneSearch}
+    >
+      <Icon name="search" size={18} />
+    </button>
+  {/if}
   <!-- R2 (docs/usability.md §7): About + Feedback + the phone ⋯ menu -- ONE mount line, per this
        round's own instructions (U5/U6 touch the rail and Report/Help/theme in parallel; see
        TopBarActions.svelte's header for why this stays a separate component). Its "Docs" item
@@ -2844,8 +2847,8 @@
           <input
             type="search"
             class="search-field-phone-input"
-            aria-label="Search species and places"
-            placeholder="Search species and places"
+            aria-label={searchLabel}
+            placeholder={searchLabel}
           />
         {/if}
       </div>

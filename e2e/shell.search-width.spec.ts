@@ -17,37 +17,26 @@ const DESKTOP = { width: 1280, height: 800 };
 test.describe("the topbar search field is the SAME width in both lenses, with no doubled inset border", () => {
   test.use({ viewport: DESKTOP });
 
-  test("the Collections and Species search inputs fill their shared .search-field pill equally, borderless", async ({
+  test("the Collections lens has no search field; the Species input fills its pill, borderless", async ({
     page,
   }) => {
     // v7, public -- no preview session needed (species-hermetic.ts's own default fixture set is v9).
     await gotoSpecies(page, "/", "v7");
 
-    const field = page.locator(".search-field");
-    const fieldBox = (await field.boundingBox())!;
-
-    // default lens on load with no `?sp=`/`?lens=` is "collection" (defaultLens()).
-    const collectionsInput = page.locator(".search-field input[type=search]");
-    await expect(collectionsInput).toBeVisible();
-    const collectionsBox = (await collectionsInput.boundingBox())!;
-    expect(
-      await collectionsInput.evaluate((el) => getComputedStyle(el).borderWidth),
-      "the Collections search input must carry no border of its own on the desktop field",
-    ).toBe("0px");
+    // the Collections lens (the default on load with no `?sp=`/`?lens=`) has no search field at all
+    // (ATL-02): the box answered nothing there
+    await expect(page.locator(".search-field")).toHaveCount(0);
 
     await page.locator(".topbar").getByRole("button", { name: "Species" }).click();
     const speciesInput = page.locator(".search-field .picker-input");
     await expect(speciesInput).toBeVisible();
     const speciesBox = (await speciesInput.boundingBox())!;
+    const fieldBox = (await page.locator(".search-field").boundingBox())!;
     expect(
       await speciesInput.evaluate((el) => getComputedStyle(el).borderWidth),
       "the species search input must carry no border of its own on the desktop field",
     ).toBe("0px");
 
-    expect(
-      Math.abs(speciesBox.width - collectionsBox.width),
-      `species (${speciesBox.width}px) and Collections (${collectionsBox.width}px) search inputs must be the same width`,
-    ).toBeLessThanOrEqual(0.5);
     // the field's own chrome (the search icon + its gap + the field's own horizontal padding,
     // shell.css's `.search-field`) accounts for the remaining ~50px -- this bounds it well under
     // the field's own 240px width, so a REGRESSION back to the bug (species alone losing another

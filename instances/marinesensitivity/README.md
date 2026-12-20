@@ -25,7 +25,7 @@ repo once that repo calls this one's `.github/workflows/build-instance.yml` at a
   `VITE_SEAL=1` (the thin repo's workflow sets it): About and the report cover.
 - **Report** title "Marine Sensitivity Report", export stem `MarineSensitivity`; feedback issues and the
   "Code on GitHub" link go to MarineSensitivity/atlas (`repo`); figures are named `marine-atlas_...`.
-- **Budget** 475 / 150 KB gzip (474 -> 475 with 0.9.0: the shared shell grew 0.6 KB for Summarize, see CHANGELOG). 0.10.93 held 460; this codebase carries maplibre-gl 6.15 (the
+- **Budget** 476 / 150 KB gzip (475 -> 476 on 2026-12-20: main was within 0.1 KB of 475 and the shared shell grew by under 0.2 KB more; 474 -> 475 with 0.9.0: the shared shell grew 0.6 KB for Summarize, see CHANGELOG). 0.10.93 held 460; this codebase carries maplibre-gl 6.15 (the
   `@oceanmetrics/map` peer range), about 10 KB gzip over 0.10.93's 6.10, and the shared Place layers.
   Measured with `scripts/size-budget.mjs`: 0.10.93 449.7 KB, this build 465.9 KB. Raised 470 -> 472 for the registry lens's
   copy assets (`lib/catalog/registry/item.ts`, `registry.svelte.ts`: +0.55 KB gzip in this instance's index, which carries
