@@ -65,8 +65,10 @@ uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only 
 - Size budget 450 KB gzip static path + 150 KB workers. Lazy modules stay dynamic imports.
 - Every gate ships with a seeded fault that proves it can fail. A bug fix adds a named regression test.
 - **The place picker** (`src/lib/placePicker/`, `docs/gazetteer-places.md` "The place picker"): one dialog for the Layers
-  panel's "Place layers" rows (which places of a collection are drawn: `ovp=` only these, `ovx=` all but these,
-  `overlayUrl.ts`) and the Places panel's "Pick from gazetteer" (which places are in the list). The rules are plain
+  panel's Boundaries ("Add boundaries" opens its chooser, a boundary's count its places; 0.10.0) and Summarize's "Pick
+  from gazetteer". It ends in Draw (`ov=` with `ovp=` only these / `ovx=` all but these, `overlayUrl.ts`) or Summarize
+  these (`#pl=`, at most 20), worded by `pickerHost.ts` `pickerActions`; the host's own outcome is primary. The
+  Boundaries section lists only the collections that are on (no list of switches). The rules are plain
   TypeScript that import nothing outside their folder but MapLibre's types (they are to move to a platform package);
   `PlacePicker.svelte` only wires them and reads no URL and no gazetteer. The Layers panel's group is "Boundaries"
   (display only); the rail's **Summarize** tool (0.9.0; `src/places/SummarizePanel.svelte`) holds the Places list and

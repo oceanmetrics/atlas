@@ -69,7 +69,8 @@ export const COLLECTION_TOUR_STEPS: TourStep[] = [
     element: '[data-tour="rail-layers"]',
     side: "right",
     title: "Layers",
-    description: "Choose the collection and its dimensions, such as group, season and metric.",
+    description:
+      "Choose the collection and its dimensions, such as group, season and metric. Add boundaries, such as sanctuaries, to outline places on the map.",
     before: (a) => a.selectTool("layers"),
   },
   {

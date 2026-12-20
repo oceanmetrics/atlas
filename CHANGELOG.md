@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.10.0 (2026-12-20)
+
+- **Layers: the Boundaries section lists only what is drawn.** The 41 switches are gone. Each collection that is
+  on is one row: its colour, its title, "all 18" or "2 of 18" (a button that reopens the place picker on it),
+  About and Remove. Below, **Add boundaries** and the line to Summarize; with none on, one sentence and the
+  button. "Remove all" appears with two or more. The stack row that holds the section is called "Boundaries"
+  (was "Place layers"), and its credits "Boundary credits". No hide-without-removing (eye) toggle: a collection
+  drawn whole that is switched off leaves no trace in the link, so it would need a new key; Remove keeps a
+  collection's chosen places for when it is added again, as switching it off did.
+- **The place picker opens on a chooser** from "Add boundaries" and from Summarize's "Pick from gazetteer": a
+  search box (title, agency or kind of place) and the collections under their authority (the manifest's
+  `authority`, headed by the source title most of them share, else the code; "Other" last), each with its
+  number of places, its kind of place and a "drawn" mark. Choosing one shows its map and table; "All
+  collections" goes back. Arrow keys, Home and End move along the chooser, Enter opens one. It opens on the
+  collection used last (either way in), else the instance's `places.summarize` when drawable, else the first.
+  A row's count still opens straight on that collection.
+- **Two outcomes, said in words**: **Draw** ("Draw all 18", "Draw 3 of 18": nothing ticked draws every place;
+  at most 100 single places in a link, as before) and **Summarize these** (the ticked places added to the
+  Summarize list of at most 20; the footer says beforehand how many will not fit, the message after how many
+  were added and how many did not fit; from Layers, Summarize then opens). From Layers, Draw is the primary
+  action; from Summarize, Summarize these, which also takes out a place of the list you untick, as Apply did.
+  Summarize offers only collections of areas; from Layers a collection of lines or points can be drawn, not
+  summarized, and the button says why. A place may be both drawn and summarized.
+- **`"download": false`** on a manifest row (Marine Regions): the layer is read and drawn like any other, and
+  its About dialog links its source page instead of its `places.parquet` and `places.pmtiles`.
+- Links: no new key. `ov`, `ovp`, `ovx`, `pl` and `ui` read and write as in 0.9.0.
+- The Collections tour's Layers step mentions adding boundaries.
+- e2e: the hermetic routes answer the gazetteer on the storage host the app reads
+  (`https://storage.oceanmetrics.io/gazetteer/`) as well as on the bucket's path-style url (`gazetteerPath`,
+  `e2e/hermetic.ts`); before, `index/layers.json` went to the live network, or 404 in `places.overlays`.
+
 ## 0.9.0 (2026-12-20)
 
 - **Summarize replaces Places and Table on the rail.** The OceanMetrics rail is now Layers, Details, Summarize.

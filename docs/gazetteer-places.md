@@ -98,9 +98,10 @@ A failed fetch never removes the token: the place stays in the link and the list
 
 ## WP4: overlays, search, summaries (2026-10-14)
 
-- **Place layers.** `src/places/overlays.ts` (pure model), `overlays.svelte.ts` (URL + manifest wiring),
-  `PlaceLayerList.svelte` (the list under the Layers panel's "Place layers" stack group,
-  `data-overlays`), `src/lib/map/layers/overlays.ts` (style objects), `overlayInteraction.ts` (hover,
+- **Boundaries** (the place layers; "Place layers" until 0.10.0). `src/places/overlays.ts` (pure model),
+  `overlays.svelte.ts` (URL + manifest wiring), `PlaceLayerList.svelte` (the body of the Layers panel's
+  "Boundaries" stack row, `data-overlays`: since 0.10.0 one row per collection that is on, `drawnLayers` and
+  `rowCountWords`, then "Add boundaries", which opens the place picker's chooser), `src/lib/map/layers/overlays.ts` (style objects), `overlayInteraction.ts` (hover,
   click, "Add <name> to Places"). The manifest is read with a plain `fetch`
   (`src/lib/gazetteer/manifest.ts`), never through the parquet client, so the overlay list adds nothing
   to the static graph beyond a few KB. `?ov=` grammar: `src/lib/gazetteer/overlayUrl.ts`. The overlays are
@@ -132,20 +133,30 @@ A failed fetch never removes the token: the place stays in the link and the list
 
 ## The place picker (0.8.0)
 
-One dialog, opened from a "Place layers" row (which places of that collection are drawn) and from the
-Places panel's "Pick from gazetteer" (which places are in the list).
+One dialog, opened from the Layers panel's Boundaries ("Add boundaries": its chooser; a boundary's count: that
+collection's places) and from Summarize's "Pick from gazetteer" (its chooser of areas). Since 0.10.0 it ends in
+one of two actions worded by `pickerHost.ts` `pickerActions`: **Draw** (`drawChoice`: nothing ticked is every
+place; the collection becomes `ov` with `ovp`/`ovx`) and **Summarize these** (`applyToPlaces`: the ticked places
+added to `#pl=` within 20, `notFit` counted; from Summarize a place unticked leaves the list). The host's own
+outcome is the primary button. The chooser (`chooser.ts`: search, the arrow keys, the words) groups the
+collections by the manifest's `authority` (`chooserGroups`, `authorityLabel`) and opens on the collection used
+last by either host (`lastPick`), else `places.summarize`, else the first (`firstPickSlug`). A manifest row with
+`"download": false` (Marine Regions) is drawn and read like any other; its About dialog links its `source_link`,
+never its files (`layerInfo.ts` `downloadable`).
 
 - **Rules in plain TypeScript, `src/lib/placePicker/`**, each with its tests in `tests/placePicker/`:
   `rows.ts` (the table: sort, the filter by name or id, pages of 100, the frame of a collection across the
   antimeridian, the words of the buttons), `selection.ts` (toggle, all / none of the rows shown under a
   cap, the subset a choice makes: the shorter of "only these" and "all but these", and the words "3 of
   18"), `mapStyle.ts` (the picker map's source and layers from a collection's PMTiles, chosen and hovered
-  by feature state), `types.ts`. They import nothing outside their folder but MapLibre's types, so the
+  by feature state), `chooser.ts` (the chooser's search, keys and words, 0.10.0), `types.ts` (with
+  `PickerAction`, a host's worded button). They import nothing outside their folder but MapLibre's types, so the
   folder can move to a platform package (`@oceanmetrics/places-ui`, plan Phase 5) with the component.
 - **`PlacePicker.svelte` only wires them**: the shared `Modal` (dialog role, focus trap, Escape, focus
   back to the opener), its own map through `createMap` and `composeStyle` + `withPicker` (one style,
   `applyStyle`), the table, and the two-way hover. It reads no URL and no gazetteer: the host hands it the
-  collections, the rows loader, the initial choice and an optional cap, and gets the choice back on Apply.
+  collections, the rows loader, the initial choice, where to start (chooser or places) and its actions, and
+  gets the choice back with the action taken.
 - **The hosts** (`PlaceLayerList.svelte`, `Places.svelte`) load the dialog and their own rules
   (`src/places/pickerHost.ts`: what Apply means for a layer and for the list, the words of the toast) as
   one lazy kit (`src/places/pickerKit.ts`), on the first open: nothing of the picker is in the static
