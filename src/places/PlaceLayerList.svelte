@@ -179,9 +179,11 @@
 
   <p class="note" data-testid="boundaries-help">
     Outlines to look at. To compute over places, use
-    {#if onOpenSummarize}<button type="button" class="link" onclick={onOpenSummarize}
-        >Summarize</button
-      >{:else}Summarize{/if}.
+    <span class="nowrap"
+      >{#if onOpenSummarize}<button type="button" class="link" onclick={onOpenSummarize}
+          >Summarize</button
+        >{:else}Summarize{/if}.</span
+    >
   </p>
 
   {#if infoSlug}
@@ -249,6 +251,9 @@
     color: var(--accent);
     text-decoration: underline;
     cursor: pointer;
+  }
+  .nowrap {
+    white-space: nowrap;
   }
   .note {
     margin: 0;

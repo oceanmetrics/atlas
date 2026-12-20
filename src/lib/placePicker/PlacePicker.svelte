@@ -563,40 +563,42 @@
           </p>
         </div>
         <div class="entries" bind:this={chooserEl}>
-          {#each shownGroups as group (group.label)}
-            <section class="entry-group" aria-label={group.label || "Collections"}>
-              {#if group.label}<h3>{group.label}</h3>{/if}
-              <ul>
-                {#each group.collections as c (c.slug)}
-                  {@const words = entryWords(c)}
-                  <li>
-                    <button
-                      type="button"
-                      class="entry"
-                      class:current={c.slug === focusSlug}
-                      tabindex={c.slug === tabSlug ? 0 : -1}
-                      data-slug={c.slug}
-                      data-testid="place-picker-entry"
-                      onclick={() => chooseCollection(c.slug)}
-                      onkeydown={onEntryKey}
-                      onfocus={() => (focusSlug = c.slug)}
-                    >
-                      <span
-                        class="swatch"
-                        style:background={c.paint.line || c.paint.fill}
-                        aria-hidden="true"
-                      ></span>
-                      <span class="entry-text">
-                        <span class="entry-title">{c.label}</span>
-                        {#if words}<span class="entry-words">{words}</span>{/if}
-                      </span>
-                      {#if c.drawn}<span class="drawn">drawn</span>{/if}
-                    </button>
-                  </li>
-                {/each}
-              </ul>
-            </section>
-          {/each}
+          <div class="cols">
+            {#each shownGroups as group (group.label)}
+              <section class="entry-group" aria-label={group.label || "Collections"}>
+                {#if group.label}<h3>{group.label}</h3>{/if}
+                <ul>
+                  {#each group.collections as c (c.slug)}
+                    {@const words = entryWords(c)}
+                    <li>
+                      <button
+                        type="button"
+                        class="entry"
+                        class:current={c.slug === focusSlug}
+                        tabindex={c.slug === tabSlug ? 0 : -1}
+                        data-slug={c.slug}
+                        data-testid="place-picker-entry"
+                        onclick={() => chooseCollection(c.slug)}
+                        onkeydown={onEntryKey}
+                        onfocus={() => (focusSlug = c.slug)}
+                      >
+                        <span
+                          class="swatch"
+                          style:background={c.paint.line || c.paint.fill}
+                          aria-hidden="true"
+                        ></span>
+                        <span class="entry-text">
+                          <span class="entry-title">{c.label}</span>
+                          {#if words}<span class="entry-words">{words}</span>{/if}
+                        </span>
+                        {#if c.drawn}<span class="drawn">drawn</span>{/if}
+                      </button>
+                    </li>
+                  {/each}
+                </ul>
+              </section>
+            {/each}
+          </div>
         </div>
       </div>
     {:else}
@@ -876,11 +878,16 @@
   .entries {
     min-height: 0;
     overflow: auto;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-    align-content: start;
-    gap: var(--space-3) var(--space-4);
     padding: var(--space-1);
+  }
+  /* columns of groups, each group whole in one column (no gaps under a short group) */
+  .cols {
+    columns: 19rem;
+    column-gap: var(--space-4);
+  }
+  .entry-group {
+    break-inside: avoid;
+    padding-bottom: var(--space-3);
   }
   .entry-group h3 {
     margin: 0 0 var(--space-1);
