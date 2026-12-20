@@ -25,6 +25,8 @@
   the first load grows by 0.4 KB gzip (oceanmetrics 443.9 of 450 KB, marinesensitivity 473.5 of 475 KB).
 - A popover capped to the room below its trigger keeps the 8 px gap to the panel's edge (`Popover.svelte`).
 - Points of a styled collection take its outline width as their stroke.
+- The shared top bar's door reads "Dashboards" where it read "Reports", and links to `/dashboards/`
+  (`@oceanmetrics/nav` 0.4.0).
 
 ## 0.10.0 (2026-12-20)
 
