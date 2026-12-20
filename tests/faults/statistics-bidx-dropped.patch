@@ -1,8 +1,8 @@
 diff --git a/src/lib/raster/statistics.ts b/src/lib/raster/statistics.ts
-index c81fc446..685172f1 100644
+index a467d089..d1471003 100644
 --- a/src/lib/raster/statistics.ts
 +++ b/src/lib/raster/statistics.ts
-@@ -197,7 +197,9 @@ export function createTitilerStatisticsSource(
+@@ -185,7 +185,9 @@ export function createTitilerStatisticsSource(
  ): StatisticsSource {
    return {
      async statistics(req) {
@@ -12,4 +12,4 @@ index c81fc446..685172f1 100644
 +      const url = titilerStatisticsUrl(config, req.cogUrl);
        const usableGeometry = dropDegenerateRings(wrapForRaster(req.geometry));
        if (!usableGeometry) {
-         return { ok: false, error: { kind: "schema", url, message: NO_AREA_MESSAGE } };
+         return { ok: false, error: { kind: "schema", url, message: REJECTED_MESSAGE } };

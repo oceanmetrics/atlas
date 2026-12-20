@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   createTitilerStatisticsSource,
   dropDegenerateRings,
-  NO_AREA_MESSAGE,
   REJECTED_MESSAGE,
   statisticsFailure,
 } from "../../src/lib/raster/statistics";
@@ -94,7 +93,7 @@ describe("the statistics source with degenerate rings", () => {
       geometry: { type: "Polygon", coordinates: [sliver] },
     });
     expect(calls).toBe(0);
-    expect(res).toMatchObject({ ok: false, error: { message: NO_AREA_MESSAGE } });
+    expect(res).toMatchObject({ ok: false, error: { message: REJECTED_MESSAGE } });
   });
   it("a 422 answer reads as a rejected outline", async () => {
     const src = createTitilerStatisticsSource(async () => {

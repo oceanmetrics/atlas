@@ -109,11 +109,9 @@ const MIN_RING_POSITIONS = 4;
  * left with no part is gone too. `null` = nothing usable is left (the outline has no area to send).
  */
 export function dropDegenerateRings(geometry: AreaGeometry): AreaGeometry | null {
-  const parts: Ring[][] = [];
-  for (const rings of polygonsOf(geometry)) {
-    if (!rings[0] || rings[0].length < MIN_RING_POSITIONS) continue;
-    parts.push(rings.filter((r) => r.length >= MIN_RING_POSITIONS));
-  }
+  const parts = polygonsOf(geometry)
+    .filter((rings) => (rings[0]?.length ?? 0) >= MIN_RING_POSITIONS)
+    .map((rings) => rings.filter((r) => r.length >= MIN_RING_POSITIONS));
   if (parts.length === 0) return null;
   return geometry.type === "Polygon"
     ? { type: "Polygon", coordinates: parts[0] }
@@ -122,30 +120,20 @@ export function dropDegenerateRings(geometry: AreaGeometry): AreaGeometry | null
 
 // --- the failures ---------------------------------------------------------------------------------
 
-/** the words for an outline with no usable area (never sent). */
-export const NO_AREA_MESSAGE = "this outline has no usable area for statistics";
-
-/** the words for an outline the statistics service answered with a 4xx. */
+/** the words for an outline the statistics service answered with a 4xx, or that has no area left to send. */
 export const REJECTED_MESSAGE = "the statistics service could not use this outline";
 
-/** the HTTP status a transport error carries (`fetchPostJson` sets `status`), else `null`. */
-function statusOf(e: unknown): number | null {
-  const status = (e as { status?: unknown } | null)?.status;
-  return typeof status === "number" ? status : null;
-}
-
 /**
- * A failed POST as a {@link LoadError}. The server WAS reached on a 4xx, so that is `kind: "http"`
- * and says the outline was rejected; a transport failure (offline, CORS) or a 5xx is `kind:
- * "network"`, which the UI words as "the tile server could not be reached".
+ * A failed POST as a {@link LoadError}. The server WAS reached on a 4xx (`fetchPostJson` puts the status on
+ * the error), so that is `kind: "http"` and says the outline was rejected; a transport failure (offline,
+ * CORS) or a 5xx is `kind: "network"`, which the UI words as "the tile server could not be reached".
  */
 export function statisticsFailure(url: string, e: unknown): LoadError {
-  const status = statusOf(e);
-  if (status !== null && status >= 400 && status < 500) {
+  const status = (e as { status?: unknown } | null)?.status;
+  if (typeof status === "number" && status >= 400 && status < 500) {
     return { kind: "http", url, status, message: REJECTED_MESSAGE };
   }
-  const message = e instanceof Error ? e.message : String(e);
-  return { kind: "network", url, message };
+  return { kind: "network", url, message: e instanceof Error ? e.message : String(e) };
 }
 
 // --- the response ---------------------------------------------------------------------------------
@@ -200,7 +188,7 @@ export function createTitilerStatisticsSource(
       const url = titilerStatisticsUrl(config, req.cogUrl, req.bidx);
       const usableGeometry = dropDegenerateRings(wrapForRaster(req.geometry));
       if (!usableGeometry) {
-        return { ok: false, error: { kind: "schema", url, message: NO_AREA_MESSAGE } };
+        return { ok: false, error: { kind: "schema", url, message: REJECTED_MESSAGE } };
       }
       const body: Feature = { type: "Feature", properties: {}, geometry: usableGeometry };
       let raw: unknown;

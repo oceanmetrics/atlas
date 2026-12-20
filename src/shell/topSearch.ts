@@ -10,5 +10,5 @@ export function topSearchShown(lens: Lens): boolean {
 
 /** the placeholder of the stand-in input shown while a lens' picker chunk loads. */
 export function topSearchPlaceholder(lens: Lens): string {
-  return lens === "scores" ? "Regions, Program Areas or lon, lat" : "Search species";
+  return lens === "scores" ? "Search regions" : "Search species";
 }

@@ -235,6 +235,8 @@
       prefersDark = null; // resolveTheme treats "unavailable" as navy, same as the pre-paint script
     }
   });
+  // the top-bar search (desktop field, phone button and modal): what it searches on this lens
+  const searchLabel = $derived(topSearchPlaceholder(sel.lens));
   const resolvedTheme = $derived(resolveTheme(sel.theme, prefersDark));
   // the Ocean Metrics bar (@oceanmetrics/nav): registered by a dynamic import, only in an instance
   // with `nav` (`__NAV__`), so the bar's 4.9 kB stays out of the static path and out of an instance
@@ -2052,11 +2054,7 @@
           onSelectRegion={(key: string) => scoresLens?.selectRegion(key)}
         />
       {:else}
-        <input
-          type="search"
-          aria-label={topSearchPlaceholder(sel.lens)}
-          placeholder={topSearchPlaceholder(sel.lens)}
-        />
+        <input type="search" aria-label={searchLabel} placeholder={searchLabel} />
       {/if}
     </label>
   {/if}
@@ -2240,7 +2238,7 @@
       class="tool topbar-phone-only"
       data-tour="search-phone"
       data-control="search-phone"
-      aria-label={sel.lens === "scores" ? "Search regions" : "Search species"}
+      aria-label={searchLabel}
       onclick={openPhoneSearch}
     >
       <Icon name="search" size={18} />
@@ -2849,8 +2847,8 @@
           <input
             type="search"
             class="search-field-phone-input"
-            aria-label={topSearchPlaceholder(sel.lens)}
-            placeholder={topSearchPlaceholder(sel.lens)}
+            aria-label={searchLabel}
+            placeholder={searchLabel}
           />
         {/if}
       </div>
