@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { ATLAS_BASE, GAZETTEER_BASE, routeBucket, waitForHydration } from "./hermetic";
-import { fulfillRanged } from "./map-hermetic";
+import { ZONES_PMTILES_PATH, fulfillRanged } from "./map-hermetic";
 import { safeRoute } from "./routeSafety";
 
 test.skip(({ browserName }) => browserName !== "chromium", "WebGL: chromium only");
@@ -50,6 +50,19 @@ function serveRelease(route: Route, rel: string, rewrite?: (json: string) => str
   return fulfillRanged(route, readFileSync(path));
 }
 
+const BASEMAP_PMTILES = readFileSync(ZONES_PMTILES_PATH);
+
+/** the GEBCO / land basemap tiers (`basemap/gebco/...`, `basemap/osm/...`) are PMTiles read by byte range from the
+ * storage host (which `routeStorageToBucket` moves onto the bucket). Nothing else routed them, so each map load sent
+ * dozens of range requests to the live bucket and the map's `areTilesLoaded()` waited on that network. Every such
+ * archive is answered by the shared fixture archive (as `routeAtlasData` does for the catalog's tiles). */
+async function routeBasemapTiers(page: Page) {
+  await page.route(
+    (url) => url.href.startsWith(`${S3_BUCKET}/basemap/`) && url.pathname.endsWith(".pmtiles"),
+    safeRoute((route) => fulfillRanged(route, BASEMAP_PMTILES)),
+  );
+}
+
 const catalogLinking = (href: string) => ({
   type: "Catalog",
   id: "atlas",
@@ -82,6 +95,7 @@ async function boot(
       return route.fulfill({ status: 404, body: "" });
     }),
   );
+  await routeBasemapTiers(page);
   await setup?.(page);
   await routeStorageToBucket(page);
   await page.goto(path);
@@ -261,6 +275,7 @@ test("catalog override: a staging catalog's release opens (a dry run), nothing r
       return route.fulfill({ status: 404, body: "" });
     }),
   );
+  await routeBasemapTiers(page);
   await routeStorageToBucket(page);
   await page.goto(
     `/?catalog=${encodeURIComponent(STAGING)}&c=obis_h3&i=all&res=2&map=-120,30,2.5&tour=off`,
@@ -270,7 +285,12 @@ test("catalog override: a staging catalog's release opens (a dry run), nothing r
     timeout: 30_000,
   });
   expect(requests.some((u) => u.startsWith(OBIS))).toBe(false);
-  expect(requests.some((u) => u.startsWith(`${STAGING}obis-h3/v20990101/all/res=2/`))).toBe(true);
+  // the footer comes from the collection; the first data read follows it, so wait for that request
+  await expect
+    .poll(() => requests.some((u) => u.startsWith(`${STAGING}obis-h3/v20990101/all/res=2/`)), {
+      timeout: 30_000,
+    })
+    .toBe(true);
 });
 
 test("a sea clears the place and flies", async ({ page }) => {
