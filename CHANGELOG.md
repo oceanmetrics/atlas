@@ -20,6 +20,8 @@
   optional analytics may see (collection slugs and public place ids).
 - The Places panel's on-map "Pick from gazetteer" mode (a collection drawn on the main map, a click adds the
   place) is replaced by the dialog; a click on a place of a layer that is on still offers "Add to Places".
+- The shared top bar's door reads "Reports" where it read "Indicators" (`@oceanmetrics/nav` 0.3.0); its address
+  is unchanged.
 
 ## 0.7.0 (2026-11-13)
 
