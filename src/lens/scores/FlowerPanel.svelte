@@ -153,6 +153,27 @@
       hollowAbsent: true,
     };
   });
+  // atlas 0.17.1: the national flower says what its 100 is, and the all-areas zone ("All US waters",
+  // the union of the region outlines, which leave out part of the nation's area) says why it does not
+  // score 100, from its own `pct_nation` companions.
+  // The words are a lazy module (`analysis/nationNote.ts`): this panel is on the static path.
+  let nationNote = $state<typeof import("../../lib/analysis/nationNote") | null>(null);
+  $effect(() => {
+    if (national && !nationNote)
+      void import("../../lib/analysis/nationNote").then((m) => (nationNote = m));
+  });
+  const nationNotes = $derived.by((): string[] => {
+    if (!national || !nationNote || !scopeOptions) return [];
+    const allAreas =
+      !selection ||
+      (selection.kind === "zone" && selection.unit === "subregion" && selection.key === allKey);
+    const row = allAreas ? zoneRows(boot, "subregion").find((z) => z.key === allKey) : undefined;
+    return nationNote.flowerNationNotes(
+      row?.metrics ?? null,
+      scopeOptions.componentKeys,
+      flowerTitle(null),
+    );
+  });
 </script>
 
 <div class="flower-panel">
@@ -168,6 +189,9 @@
       scoreHeader={national ? NATION_SCORE_HEADER : undefined}
       size={compactFlower ? FLOWER_SIZE_HALF_DETENT : undefined}
     />
+    {#each nationNotes as note, i (i)}
+      <p class="note" data-testid={i ? "flower-all-areas-note" : "flower-nation-note"}>{note}</p>
+    {/each}
   {:else if selection?.kind === "cell" && cellComponents === undefined}
     <p class="note">Loading the cell's component scores…</p>
   {:else if cellComponentsError}

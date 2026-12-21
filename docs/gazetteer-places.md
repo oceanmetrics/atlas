@@ -47,7 +47,10 @@ The geometry is fetched at load from the gazetteer tree
 2. **unwrap** the antimeridian split. The gazetteer cuts places at +/-180; every MultiPolygon part
    whose longitude centre is west of 0 is shifted by +360 when the place has a part touching +180 and a
    part touching -180, so longitudes run contiguously past 180 (`NMS:PMNM` spans 177.8 .. 199.0). This
-   is the atlas's (and g1's) unwrapped convention: g1 stores no wrapped ring;
+   is the atlas's (and g1's) unwrapped convention: g1 stores no wrapped ring. The client tests "touching"
+   to 1e-6 degrees; since 0.17.1 the atlas repeats the rule within 1e-3 (`geo/antimeridian.ts`
+   `joinCutParts`), for a place cut a little short of the line (`BOEM:PA:ALB`, at +/-179.9998, was two
+   parts at the two ends of the map and framed at longitude 0), and sets its cut vertices to 180;
 3. analyse `decode(encode(geometry))` like any other place (`analysisGeometry()`).
 
 R: read the same parquet with DuckDB (`bbox` struct pushdown, `WHERE place_id = ?`), apply

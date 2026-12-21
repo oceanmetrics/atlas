@@ -49,6 +49,45 @@ describe("resolveGazPlace", () => {
     expect(isUnwrapped(r.geometry)).toBe(true);
   });
 
+  it("regression BOEM:PA:ALB: a place cut short of 180 (at +/-179.9998) is framed as one place", async () => {
+    // the client's unwrap tests the cut to 1e-6 and returns ALB as stored: parts at both ends of the map
+    const stub: GazetteerClient = {
+      ...client,
+      getPlace: async (id) => ({
+        type: "Feature",
+        id,
+        properties: { name: "Aleutian Basin" },
+        geometry: {
+          type: "MultiPolygon",
+          coordinates: [
+            [
+              [
+                [173.5, 56],
+                [179.9998, 56],
+                [179.9998, 59],
+                [173.5, 59],
+                [173.5, 56],
+              ],
+            ],
+            [
+              [
+                [-179.9998, 56.5],
+                [-174, 56.5],
+                [-174, 58],
+                [-179.9998, 58],
+                [-179.9998, 56.5],
+              ],
+            ],
+          ],
+        } as AreaGeometry,
+      }),
+    };
+    const r = await resolveGazPlace("BOEM:PA:ALB", stub);
+    expect(bboxOf(r.geometry)).toEqual([173.5, 56, 186, 59]); // was -179.9998..179.9998: the globe
+    expect(isUnwrapped(r.geometry)).toBe(true);
+    expect(analysisGeometry(r.geometry)).toEqual(r.geometry);
+  });
+
   it("is already the geometry analyses run on: analysisGeometry() of it is a fixed point", async () => {
     const r = await resolveGazPlace("FX:PM", client);
     expect(analysisGeometry(r.geometry)).toEqual(r.geometry);

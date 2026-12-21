@@ -75,6 +75,44 @@ describe("allGeomPlacesOutline draws resolved gazetteer places", () => {
     expect(allGeomPlacesOutline(hash)).toBeNull();
     expect(allGeomPlacesOutline(hash, () => undefined)).toBeNull();
   });
+  it("regression BOEM:PA:ALA / ONMS:PMNM: a place cut at 180 is outlined without the cut", () => {
+    // two parts sharing the x = 180 edge (the client's unwrap): the fill keeps both, marked
+    // `outline: false` for the line layer, and the outline is a MultiLineString with no edge on 180
+    const cut: AreaGeometry = {
+      type: "MultiPolygon",
+      coordinates: [
+        [
+          [
+            [175, 50],
+            [180, 50],
+            [180, 55],
+            [175, 55],
+            [175, 50],
+          ],
+        ],
+        [
+          [
+            [180, 50],
+            [186, 50],
+            [186, 55],
+            [180, 55],
+            [180, 50],
+          ],
+        ],
+      ],
+    };
+    const fc = allGeomPlacesOutline(hash, (id) => (id === "NMS:CINMS" ? SQUARE : cut))!;
+    expect(fc.features.map((f) => [f.geometry.type, f.properties])).toEqual([
+      ["Polygon", {}],
+      ["MultiPolygon", { outline: false }],
+      ["MultiLineString", {}],
+    ]);
+    const lines = fc.features[2].geometry as unknown as { coordinates: [number, number][][] };
+    const onSeam = lines.coordinates.flatMap((p) =>
+      p.slice(1).filter((b, i) => b[0] === 180 && p[i][0] === 180),
+    );
+    expect(onSeam).toEqual([]);
+  });
 });
 
 describe("gazPickAtPoint / installGazPick", () => {

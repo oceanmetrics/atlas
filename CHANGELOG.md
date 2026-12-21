@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.17.1 (2026-12-21)
+
+- **The national flower says what its 100 is.** Under the flower in "Across the nation": "100 = the national average:
+  a component's amount per km² over every U.S. cell of the scoring grid." For All US waters a second line says why it
+  reads below 100: it is the union of the region outlines, which leave out part of the grid's U.S. area, and it says
+  how much of that area and of each component's national total lies outside (read from the zone's own `pct_nation`
+  companions). The numbers were right: the petals are the release's own values for the zone, and the centre is their
+  mean.
+- **The Aleutian Basin planning area (`BOEM:PA:ALB`) is one place across 180°.** The gazetteer stores it cut at
+  ±179.9998, short of the line, so the places client left its two parts at the two ends of the map and the camera
+  framed it at longitude 0. The atlas now joins a place cut within 1e-3 degrees of the line and frames ALB at 173.5 to 186. Its cells are the same: coverage brings every vertex into the grid's own longitudes, so each part covers what it
+  covered before.
+- **No line along 180° through a place cut there** (the Aleutian Arc, Aleutian Basin and Bowers Basin planning areas,
+  Papahānaumokuākea): the selection's outline leaves out the edges the parts share on the cut. An edge along 180 that is
+  the place's own (the Aleutian Basin's border with Navarin Basin north of 57.95° N) is still drawn.
+- Sizes: oceanmetrics 446.1 of 450 KB gzip (unchanged), marinesensitivity 474.2 of 476 KB (the flower's words are a lazy
+  module, `analysis/nationNote.ts`).
+
 ## 0.16.0 (2026-12-21)
 
 - **The place picker's map stays beside its table** (`@oceanmetrics/places-ui` 0.3.1). In a collection with many places

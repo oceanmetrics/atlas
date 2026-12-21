@@ -18,6 +18,12 @@ import { componentLabel } from "../../../src/lens/scores/flower";
 import { componentMetricKeys } from "../../../src/lib/analysis/queries";
 import { companionKey, rowScope } from "../../../src/lib/analysis/scope";
 import {
+  NATION_AVERAGE_DEFINITION,
+  allAreasNationNote,
+  flowerNationNotes,
+  nationCoverage,
+} from "../../../src/lib/analysis/nationNote";
+import {
   BOOT_V10,
   BOOT_V7,
   BOOT_V9,
@@ -207,5 +213,83 @@ describe("national component keys", () => {
     // productivity is no species range: no share of the world's
     expect(companionKey("primprod_v10", "pct_world")).toBeNull();
     expect(companionKey("extrisk_bird_ecoregion_rescaled", "pct_world")).toBeNull();
+  });
+});
+
+// atlas 0.17.1: the owner read "All US waters" at 91 against "100 = national average" and could not
+// tell whether that was right. It is: the national average is per km2 over EVERY U.S. cell of the
+// grid (msens `R/share.R`), and the all-areas zone is the union of the region outlines, which leaves
+// some of that area out. A synthetic zone (96 % of the area; 10, 6 and 20 % of three components'
+// totals outside) pins the arithmetic and the words.
+describe("what the national flower's 100 means (nationCoverage, allAreasNationNote)", () => {
+  const AREA = 96;
+  const zone = (pctNation: Record<string, number>, extra: Record<string, number> = {}) => {
+    const metrics: Record<string, number> = { ...extra };
+    for (const [cat, p] of Object.entries(pctNation)) {
+      metrics[`extrisk_${cat}_pct_nation_global`] = p;
+      metrics[`extrisk_${cat}_v10_global`] = (100 * p) / AREA;
+    }
+    return metrics;
+  };
+  const KEYS = [
+    "extrisk_bird_v10_global",
+    "extrisk_coral_v10_global",
+    "extrisk_fish_v10_global",
+    "primprod_v10",
+  ];
+
+  it("reads the zone's share of the nation's area and the share of each total it leaves out", () => {
+    const cov = nationCoverage(zone({ bird: 90, coral: 94, fish: 80 }, { primprod_v10: 95 }), KEYS);
+    expect(cov).not.toBeNull();
+    expect(cov!.areaPct).toBeCloseTo(AREA, 9);
+    expect(cov!.outsideMin).toBeCloseTo(6, 9);
+    expect(cov!.outsideMax).toBeCloseTo(20, 9);
+    // productivity has no pct_nation companion: three components, all below 100
+    expect([cov!.n, cov!.below]).toEqual([3, 3]);
+  });
+
+  it("regression: All US waters says it is the union of the outlines and why it reads below 100", () => {
+    const cov = nationCoverage(zone({ bird: 90, coral: 94, fish: 80 }), KEYS);
+    expect(allAreasNationNote("All US waters", cov)).toBe(
+      "All US waters is the union of the region outlines and covers 96.0 % of the grid's U.S. area. " +
+        "The 4.0 % it leaves out holds 6 to 20 % of each component's national total, so its scores are below 100.",
+    );
+  });
+
+  it("says nothing when the zone is the nation, or no component has a companion", () => {
+    const whole = { extrisk_bird_v10_global: 100, extrisk_bird_pct_nation_global: 100 };
+    expect(allAreasNationNote("All US waters", nationCoverage(whole, KEYS))).toBeNull();
+    expect(nationCoverage({ primprod_v10: 94.8, extrisk_bird_v10_global: 94.1 }, KEYS)).toBeNull();
+    expect(allAreasNationNote("All US waters", null)).toBeNull();
+  });
+
+  it("words a zone above 100, or one on both sides, by what its scores are", () => {
+    const above = { extrisk_bird_v10_global: 110, extrisk_bird_pct_nation_global: 99 }; // area 90 %
+    expect(allAreasNationNote("X", nationCoverage(above, KEYS))).toMatch(
+      /so its scores are above 100\.$/,
+    );
+    const mixed = {
+      ...above,
+      extrisk_coral_v10_global: 50,
+      extrisk_coral_pct_nation_global: 45,
+    };
+    expect(allAreasNationNote("X", nationCoverage(mixed, KEYS))).toMatch(
+      /holds 1 to 55 % .* so its scores are not 100\.$/,
+    );
+  });
+
+  it("the definition names the per-km2 national average over every U.S. cell of the grid", () => {
+    expect(NATION_AVERAGE_DEFINITION).toBe(
+      "100 = the national average: a component's amount per km² over every U.S. cell of the scoring grid.",
+    );
+  });
+
+  it("flowerNationNotes: the definition always, the all-areas line only for that zone's metrics", () => {
+    const metrics = zone({ bird: 90, coral: 94, fish: 80 });
+    expect(flowerNationNotes(null, KEYS, "All US waters")).toEqual([NATION_AVERAGE_DEFINITION]);
+    const lines = flowerNationNotes(metrics, KEYS, "All US waters");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toBe(NATION_AVERAGE_DEFINITION);
+    expect(lines[1]).toMatch(/^All US waters is the union of the region outlines/);
   });
 });

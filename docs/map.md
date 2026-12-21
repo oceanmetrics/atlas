@@ -144,7 +144,10 @@ lenses — the panel IS the stack, its "Data" row expanding into the lens's own 
 5. **Scope note**: "places" (a drawn/picked outline) and the click-driven "selection" ring both draw
    through the SAME `selection-fill`/`selection-line` pair (one GeoJSON source), so they are ONE
    stack row (`data-places`), not two — splitting them needs a second source/layer pair, out of R3's
-   scope.
+   scope. `selection-line` skips a feature marked `outline: false` (0.17.1): a place cut at the
+   antimeridian is drawn as its polygons (fill only) plus a MultiLineString of its rings without the
+   edges its parts share on 180 (`places/model.ts#allGeomPlacesOutline`, `geo/antimeridian.ts`
+   `outlineWithoutCut`), so no line runs through `BOEM:PA:ALA` or `ONMS:PMNM` along the cut.
 6. **A group's opacity SCALES a layer's existing paint value, never replaces it** (B1, review round
    1, blocker): `applyLayerGroupStyling()` multiplies through `scaleOpacity(existing, k)` — a plain
    number, a legacy `{stops}` function, a zoom `interpolate`/`step` expression, or (falling through)
