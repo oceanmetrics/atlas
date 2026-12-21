@@ -1,35 +1,92 @@
-// places/pickerHost.ts -- what this app's two hosts of the place picker (`lib/placePicker/`) hand it and do
-// with its answer: the Layers panel's Boundaries section ("Add boundaries" and each boundary's count button) and
-// Summarize's "Pick from gazetteer". Both offer the same two outcomes, worded here: **Draw** (the collection's
-// places drawn on the map: `?ov=` with `?ovp=` / `?ovx=`) and **Summarize these** (the ticked places added to the
-// Summarize list: `#pl=`); the host decides which one is the primary action. Plain functions, no DOM and no runes;
-// `PlaceLayerList.svelte` and `Places.svelte` only wire them.
+// places/pickerHost.ts -- what this app's two hosts of the place picker (`<om-place-picker>` of
+// `@oceanmetrics/places-ui`, in `PlacePickerDialog.svelte`) hand it and do with its answer: the Layers panel's
+// Boundaries section ("Add boundaries" and each boundary's count button) and Summarize's "Pick from gazetteer". Both
+// offer the same two outcomes, worded here: **Draw** (the collection's places drawn on the map: `?ov=` with `?ovp=` /
+// `?ovx=`) and **Summarize these** (the ticked places added to the Summarize list: `#pl=`); the host decides which one
+// is the primary action. Plain functions, no DOM and no runes; `PlaceLayerList.svelte` and `Places.svelte` only wire
+// them.
+import type { Layer } from "@oceanmetrics/places";
+import {
+  authorityGroups,
+  chooserOrder,
+  offeredCollections,
+  type PickRow,
+  type PlaceKind,
+  type PlacesClient,
+} from "@oceanmetrics/places-ui";
 import { INSTANCE } from "../lib/brand/instance";
 import { PLACES_SLUG } from "../lib/gazetteer/config";
 import { MAX_SUBSET_IDS, type OvSubset } from "../lib/gazetteer/overlayUrl";
 import type { Place } from "../lib/geo/placeCodec";
 import { GAZETTEER_COLOR, SELECTION_COLOR, ZONE_OUTLINE_STROKE_BY_THEME } from "../lib/map/colors";
-import type { PickRow } from "../lib/placePicker/rows";
-import { selectedFrom, subsetFor, subsetOfKnown, tooManyWords } from "../lib/placePicker/selection";
-import type {
-  PickerAction,
-  PickerCap,
-  PickerCollection,
-  PickerGroup,
-  PickerResult,
-} from "../lib/placePicker/types";
 import type { ResolvedTheme } from "../lib/state/types";
 import { MAX_PLACES, addGazPlace, gazIdsOf, hashFromPlaces, placesFromHash } from "./model";
-import type { OverlayGroup, OverlayLayer } from "./overlays";
+import type { OverlayLayer } from "./overlays";
+import type { PickerMapSpec } from "./pickerMap";
+import { selectedFrom, subsetFor, subsetOfKnown, tooManyWords } from "./pickerSubset";
+
+// ---- what the dialog hands back ----
+
+/** the choice in one collection the picker showed, handed to the host on Apply. */
+export interface PickerResult {
+  slug: string;
+  label: string;
+  /** the collection's places as listed; with `listed` false (the index did not answer, or a place chosen from the
+   * search) only the places chosen. */
+  rows: PickRow[];
+  listed: boolean;
+  selected: Set<string>;
+}
+
+/**
+ * One way to end the dialog, worded by the host for the choice as it stands (the dialog asks again on every
+ * change). The buttons are shown in the order given; the `primary` one is drawn as the main action.
+ */
+export interface PickerAction {
+  id: string;
+  label: string;
+  primary: boolean;
+  /** why this action cannot be taken now: it is then disabled and the sentence is shown, else `null`. */
+  problem: string | null;
+  /** a short sentence about what the action would do (e.g. "2 will not fit"), shown in the footer; optional. */
+  note?: string | null;
+}
 
 // ---- the collections on offer ----
 
-/** a place layer as the picker draws and lists it. */
-export function pickerCollectionOf(layer: OverlayLayer): PickerCollection {
+/** the slugs of the place layers `keep` accepts, in the Layers panel's order: what the picker offers. */
+export function offeredSlugs(
+  layers: readonly OverlayLayer[],
+  keep: (layer: OverlayLayer) => boolean = () => true,
+): string[] {
+  return layers.filter((l) => keep(l)).map((l) => l.slug);
+}
+
+/** the slugs on offer in the chooser's own order (the package's `authorityGroups`, which `group-by="authority"` draws),
+ * so that `firstPickSlug` falls back on the entry the chooser shows first; a slug the manifest does not list keeps its
+ * place after them. */
+export async function chooserSlugs(
+  client: PlacesClient,
+  slugs: readonly string[],
+  kinds: readonly PlaceKind[],
+): Promise<string[]> {
+  let layers: Layer[] = [];
+  try {
+    layers = await client.listLayers();
+  } catch {
+    // the element says the list cannot be read; the order is the panel's
+  }
+  const order = chooserOrder(authorityGroups(offeredCollections(layers, { kinds, only: slugs })));
+  return [...order, ...slugs.filter((s) => !order.includes(s))];
+}
+
+/** a place layer as the picker's map draws it: its tiles, kind and credit, and its own colours at rest. */
+export function pickerMapOf(layer: OverlayLayer | undefined): {
+  map: PickerMapSpec;
+  paint: { line: string; fill: string };
+} | null {
+  if (!layer?.pmtiles) return null;
   return {
-    slug: layer.slug,
-    label: layer.label,
-    n: layer.n,
     map: {
       pmtiles: layer.pmtiles,
       sourceLayer: layer.sourceLayer,
@@ -40,96 +97,70 @@ export function pickerCollectionOf(layer: OverlayLayer): PickerCollection {
   };
 }
 
-/** the Layers panel's own groups (`groupOverlays`) as the chooser's, keeping the layers `keep` accepts;
- * a group left empty is dropped. */
-export function pickerGroups(
-  groups: readonly OverlayGroup[],
-  keep: (layer: OverlayLayer) => boolean = () => true,
-): PickerGroup[] {
-  return groups
-    .map((g) => ({ label: g.label, collections: g.layers.filter(keep).map(pickerCollectionOf) }))
-    .filter((g) => g.collections.length > 0);
+/** the words the chooser adds to a collection the map draws now (the picker shows it after the title). */
+export const DRAWN_WORDS = "drawn";
+
+/** the manifest row the picker offers when the list of collections could not be read: the built-in one. */
+export function builtInLayer(tiles: {
+  pmtiles: string;
+  sourceLayer: string;
+  attribution: string;
+}): Layer {
+  return {
+    slug: PLACES_SLUG,
+    title: "National Marine Sanctuaries",
+    geom_type: "MultiPolygon",
+    place_type: "sanctuary",
+    pmtiles: tiles.pmtiles,
+    source_layer: tiles.sourceLayer,
+    attribution: tiles.attribution,
+    paint: { line: { "line-color": GAZETTEER_COLOR }, fill: { "fill-color": GAZETTEER_COLOR } },
+  } as unknown as Layer;
 }
 
-// ---- the chooser: every collection, grouped under its authority ----
-
-/** a manifest `place_type` as words: "protected_area" -> "protected area". */
-export const placeTypeWords = (t: string | null | undefined): string | null =>
-  t ? t.replace(/_/g, " ") : null;
-
-/** the heading of the collections that name no authority. */
-export const NO_AUTHORITY_LABEL = "Other";
-
-/**
- * The heading of one authority's collections: the title of their `source_link` when more than half of them
- * share it ("Bureau of Ocean Energy Management (BOEM)", "Marine Regions (VLIZ)"), else the authority code as the
- * manifest gives it ("NMFS"). One collection: its own source title, else the code.
- */
-export function authorityLabel(
-  authority: string,
-  layers: readonly Pick<OverlayLayer, "sourceLink">[],
-): string {
-  const counts = new Map<string, number>();
-  for (const l of layers) {
-    const t = l.sourceLink?.title;
-    if (t) counts.set(t, (counts.get(t) ?? 0) + 1);
-  }
-  let best: string | null = null;
-  let most = 0;
-  for (const [t, c] of counts) {
-    if (c > most) {
-      best = t;
-      most = c;
-    }
-  }
-  return best && most * 2 > layers.length ? best : authority;
+/** the built-in collection as the picker's map draws it, while the manifest cannot be read. */
+export function builtInMap(tiles: { pmtiles: string; sourceLayer: string; attribution: string }): {
+  map: PickerMapSpec;
+  paint: { line: string; fill: string };
+} {
+  return {
+    map: { ...tiles, kind: "polygon" },
+    paint: { line: GAZETTEER_COLOR, fill: GAZETTEER_COLOR },
+  };
 }
 
 /**
- * The chooser of the picker: the collections `keep` accepts, grouped under their authority (`authorityLabel`),
- * groups in the order of their headings, the collections without an authority last under "Other"; inside a group,
- * by title. Each entry carries its kind of place as its note and a "drawn" mark when it is in `on`. When no
- * collection names an authority (an older manifest), the groups are the Layers panel's themes.
+ * The gazetteer client the picker reads, on this app's terms (the package has no place for them): a collection the
+ * map draws now is marked "drawn" after its title (`status_label`, which the picker shows in brackets), and, for a
+ * host that offers one, the built-in collection stands in when the list of collections cannot be read.
  */
-export function chooserGroups(
-  layers: readonly OverlayLayer[],
-  on: readonly string[],
-  keep: (layer: OverlayLayer) => boolean = () => true,
-  themes: readonly OverlayGroup[] = [],
-): PickerGroup[] {
-  const kept = layers.filter((l) => keep(l));
-  const entry = (l: OverlayLayer): PickerCollection => ({
-    ...pickerCollectionOf(l),
-    note: placeTypeWords(l.placeType),
-    drawn: on.includes(l.slug),
-  });
-  const byTitle = (a: OverlayLayer, b: OverlayLayer) =>
-    a.label.localeCompare(b.label, "en", { sensitivity: "base" });
-  if (!kept.some((l) => l.authority)) {
-    return themes
-      .map((g) => ({ label: g.label, collections: g.layers.filter((l) => keep(l)).map(entry) }))
-      .filter((g) => g.collections.length > 0);
-  }
-  const by = new Map<string, OverlayLayer[]>();
-  for (const l of kept) {
-    const key = l.authority ?? "";
-    by.set(key, [...(by.get(key) ?? []), l]);
-  }
-  const groups = [...by].map(([authority, ls]) => ({
-    authority,
-    label: authority ? authorityLabel(authority, ls) : NO_AUTHORITY_LABEL,
-    collections: [...ls].sort(byTitle).map(entry),
-  }));
-  return groups
-    .sort((a, b) =>
-      !a.authority !== !b.authority
-        ? a.authority
-          ? -1
-          : 1
-        : a.label.localeCompare(b.label, "en", { sensitivity: "base" }),
-    )
-    .map(({ label, collections }) => ({ label, collections }));
+export function pickerClientFor(
+  client: PlacesClient,
+  opts: { drawn?: readonly string[]; fallback?: Layer | null } = {},
+): PlacesClient {
+  const drawn = new Set(opts.drawn ?? []);
+  const mark = (l: Layer): Layer => {
+    if (!drawn.has(l.slug)) return l;
+    const status = (l as { status_label?: string | null }).status_label;
+    return { ...l, status_label: status ? `${status}, ${DRAWN_WORDS}` : DRAWN_WORDS } as Layer;
+  };
+  return {
+    listLayers: (o) =>
+      client.listLayers(o).then(
+        (layers) => layers.map(mark),
+        (e: unknown) => {
+          if (opts.fallback) return [mark(opts.fallback)];
+          throw e;
+        },
+      ),
+    loadIndex: () => client.loadIndex(),
+    search: (q, o) => client.search(q, o),
+  };
 }
+
+/** the most places the Layers panel's picker holds: no cap of its own (Draw takes any number of a collection's places,
+ * the largest holds about 13,000; `MAX_PICK_ROWS` of `resolve.ts`), only the element's need for one. */
+export const MAX_PICK = 100_000;
 
 // ---- the collection used last, shared by both hosts for the session ----
 
@@ -146,28 +177,6 @@ export function rememberPick(slug: string | null): void {
 /** a collection whose places can be places of the list: areas. */
 export const isAreaLayer = (layer: OverlayLayer): boolean => layer.kind === "polygon";
 
-/** the collection offered when the list of collections could not be read: the built-in one. */
-export function builtInGroup(tiles: {
-  pmtiles: string;
-  sourceLayer: string;
-  attribution: string;
-}): PickerGroup[] {
-  return [
-    {
-      label: "",
-      collections: [
-        {
-          slug: PLACES_SLUG,
-          label: "National Marine Sanctuaries",
-          n: null,
-          map: { ...tiles, kind: "polygon" },
-          paint: { line: GAZETTEER_COLOR, fill: GAZETTEER_COLOR },
-        },
-      ],
-    },
-  ];
-}
-
 /** the collections the Places picker opens on, the first that is offered: the built-in one, the sanctuaries
  * (`noaa_sanctuaries` since 0.13.0; the legacy `places` is never offered beside it, `lib/gazetteer/alias.ts`). */
 export const FIRST_PICK_SLUGS: readonly string[] = [PLACES_SLUG];
@@ -177,11 +186,10 @@ export const FIRST_PICK_SLUGS: readonly string[] = [PLACES_SLUG];
  * collection with no PMTiles is not listed, so the default takes over the day its tiles are published),
  * else `FIRST_PICK_SLUGS`, else the first of the list; `null` when nothing is offered. */
 export function firstPickSlug(
-  groups: readonly PickerGroup[],
+  slugs: readonly string[],
   last?: string | null,
   preferred: string | null | undefined = INSTANCE.places.summarize,
 ): string | null {
-  const slugs = groups.flatMap((g) => g.collections.map((c) => c.slug));
   if (last && slugs.includes(last)) return last;
   if (preferred && slugs.includes(preferred)) return preferred;
   return FIRST_PICK_SLUGS.find((s) => slugs.includes(s)) ?? slugs[0] ?? null;
@@ -293,15 +301,22 @@ export function placesInitial(held: readonly string[], rows: readonly PickRow[] 
   return rows.filter((r) => mine.has(r.id)).map((r) => r.id);
 }
 
-/** the list's cap as the picker counts it. */
-export function placesCap(places: readonly Place[], max = MAX_PLACES): PickerCap {
-  const held = gazIdsOf(places);
-  return {
-    max,
-    other: places.length - places.filter((p) => p.kind === "gaz").length,
-    held,
-    words: `Your list holds at most ${max} places.`,
-  };
+/** the places the picker opens with (Summarize): the list's gazetteer places, by id with their names. */
+export function placesValue(places: readonly Place[]): { id: string; name: string }[] {
+  return places.flatMap((p) => (p.kind === "gaz" ? [{ id: p.id, name: p.name || p.id }] : []));
+}
+
+/** the ids of the list's gazetteer places. */
+export const placesHeld = (places: readonly Place[]): string[] => gazIdsOf(places);
+
+/**
+ * The most places the picker may hold for the list (its `max`): the list's cap less its places that are no
+ * gazetteer place (drawn, uploaded or entered ones), which the picker does not show. At least 1 (the picker's
+ * own floor); a full list then refuses the next place in Summarize these.
+ */
+export function placesMax(places: readonly Place[], max = MAX_PLACES): number {
+  const other = places.filter((p) => p.kind !== "gaz").length;
+  return Math.max(1, max - other);
 }
 
 export interface PlacesChange {

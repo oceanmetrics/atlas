@@ -1,5 +1,7 @@
-// the map half of the place picker (`src/lib/placePicker/mapStyle.ts`): the picker's source and layers, the
-// hit test and the feature-state changes. One test per rule.
+// the map half of the place picker: the picker's source and layers, the hit test and the feature-state changes. One test
+// per rule. The rules were the Atlas's own (`src/lib/placePicker/mapStyle.ts` until 0.13.0) and are
+// `@oceanmetrics/places-ui/map`'s since 0.14.0, held here to them; `withPicker` (one composed style, the tiles' credit)
+// is this app's, `src/places/pickerMap.ts`.
 import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
 import { describe, expect, it } from "vitest";
 import {
@@ -16,10 +18,9 @@ import {
   PICKER_HIT_SLACK,
   placeOfFeatures,
   stateChanges,
-  withPicker,
-  type PickerMapSpec,
   type PickerPaint,
-} from "../../src/lib/placePicker/mapStyle";
+} from "@oceanmetrics/places-ui/map";
+import { withPicker, type PickerMapSpec } from "../../src/places/pickerMap";
 
 const SPEC: PickerMapSpec = {
   pmtiles: "https://data.example/gazetteer/noaa_sanctuaries/places.pmtiles",
@@ -42,9 +43,7 @@ describe("pickerSource", () => {
       type: "vector",
       url: "pmtiles://https://data.example/gazetteer/noaa_sanctuaries/places.pmtiles",
       promoteId: { noaa_sanctuaries: "place_id" },
-      attribution: "ONMS credit.",
     });
-    expect(pickerSource({ ...SPEC, attribution: "" })).not.toHaveProperty("attribution");
   });
 });
 
@@ -116,6 +115,18 @@ describe("withPicker", () => {
       );
       expect(validateStyleMin(style as never)).toEqual([]);
     }
+  });
+
+  it("the picker's source carries the collection's credit (this app's), and none when it has none", () => {
+    expect(withPicker(base, SPEC, PAINT).sources[PICKER_SOURCE_ID]).toEqual({
+      type: "vector",
+      url: "pmtiles://https://data.example/gazetteer/noaa_sanctuaries/places.pmtiles",
+      promoteId: { noaa_sanctuaries: "place_id" },
+      attribution: "ONMS credit.",
+    });
+    expect(
+      withPicker(base, { ...SPEC, attribution: "" }, PAINT).sources[PICKER_SOURCE_ID],
+    ).not.toHaveProperty("attribution");
   });
 
   it("replaces an earlier picker collection, never doubles it", () => {

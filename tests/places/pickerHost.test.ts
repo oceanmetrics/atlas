@@ -1,28 +1,44 @@
 // what this app's two hosts hand the place picker and do with its answer (`src/places/pickerHost.ts`):
 // the Layers panel (which places of a collection are drawn) and the Places panel (which are in the list).
 import { describe, expect, it } from "vitest";
+import type { Layer } from "@oceanmetrics/places";
+import {
+  authorityGroups,
+  authorityLabel,
+  collectionOf,
+  offeredCollections,
+  placeTypeWords,
+  type PickRow,
+  type PlacesClient,
+} from "@oceanmetrics/places-ui";
 import { PLACES_SLUG } from "../../src/lib/gazetteer/config";
 import { MAX_SUBSET_IDS } from "../../src/lib/gazetteer/overlayUrl";
 import type { Place } from "../../src/lib/geo/placeCodec";
-import { SELECTION_COLOR, ZONE_OUTLINE_STROKE_BY_THEME } from "../../src/lib/map/colors";
-import type { PickRow } from "../../src/lib/placePicker/rows";
-import type { PickerResult } from "../../src/lib/placePicker/types";
+import {
+  GAZETTEER_COLOR,
+  SELECTION_COLOR,
+  ZONE_OUTLINE_STROKE_BY_THEME,
+} from "../../src/lib/map/colors";
 import { MAX_PLACES, hashFromPlaces, placesFromHash } from "../../src/places/model";
-import { groupOverlays, type OverlayLayer } from "../../src/places/overlays";
+import { type OverlayLayer } from "../../src/places/overlays";
 import {
   DRAW,
+  DRAWN_WORDS,
+  MAX_PICK,
   SUMMARIZE,
   applyToPlaces,
-  authorityLabel,
-  builtInGroup,
+  builtInLayer,
+  builtInMap,
   changeWords,
-  chooserGroups,
   drawChoice,
   drawLabel,
   drawWords,
   lastPick,
+  offeredSlugs,
+  chooserSlugs,
   pickerActions,
-  placeTypeWords,
+  pickerClientFor,
+  pickerMapOf,
   rememberPick,
   summarizeIntoLink,
   firstPickSlug,
@@ -31,12 +47,13 @@ import {
   layerChoice,
   layerInitial,
   layerProblem,
-  pickerCollectionOf,
   pickerColors,
-  pickerGroups,
   pickerTheme,
-  placesCap,
+  placesHeld,
   placesInitial,
+  placesMax,
+  placesValue,
+  type PickerResult,
 } from "../../src/places/pickerHost";
 
 const layer = (slug: string, over: Partial<OverlayLayer> = {}): OverlayLayer => ({
@@ -87,11 +104,8 @@ const drawn: Place = {
 };
 
 describe("the collections on offer", () => {
-  it("a place layer becomes a picker collection: its tiles, kind, credit and own colours", () => {
-    expect(pickerCollectionOf(layer("noaa_sanctuaries"))).toEqual({
-      slug: "noaa_sanctuaries",
-      label: "Label of noaa_sanctuaries",
-      n: 18,
+  it("a place layer is drawn on the picker's map by its tiles, kind and credit, in its own colours", () => {
+    expect(pickerMapOf(layer("noaa_sanctuaries"))).toEqual({
       map: {
         pmtiles: "https://data.example/gazetteer/noaa_sanctuaries/places.pmtiles",
         sourceLayer: "noaa_sanctuaries",
@@ -100,74 +114,109 @@ describe("the collections on offer", () => {
       },
       paint: { line: "#a85f00", fill: "#e08a1e" },
     });
+    expect(pickerMapOf(undefined)).toBeNull();
   });
 
-  it("the chooser is grouped as the Layers panel groups its place layers, areas only, empty groups dropped", () => {
-    const groups = groupOverlays([
+  it("the chooser's order: by authority, then by title, as the element draws it; unknown slugs last", async () => {
+    const manifest: Layer[] = [
+      {
+        slug: "fx_picker",
+        title: "Fixture sanctuaries",
+        authority: "FX_",
+        geom_type: "MultiPolygon",
+        n: 5,
+      },
+      {
+        slug: "fx_other",
+        title: "Fixture leases",
+        authority: "FX_",
+        geom_type: "MultiPolygon",
+        n: 2,
+      },
+      { slug: "boem", title: "Wind leases", authority: "BOEM", geom_type: "MultiPolygon", n: 9 },
+    ] as unknown as Layer[];
+    const client: PlacesClient = {
+      listLayers: () => Promise.resolve(manifest),
+      loadIndex: () => Promise.resolve([]),
+      search: () => Promise.resolve([]),
+    };
+    const all = ["fx_picker", "fx_other", "boem", "gone"];
+    expect(await chooserSlugs(client, all, ["polygon"])).toEqual([
+      "boem",
+      "fx_other",
+      "fx_picker",
+      "gone",
+    ]);
+    // none used yet and no default on offer: the chooser's first entry, not the panel's first
+    expect(firstPickSlug(await chooserSlugs(client, all, ["polygon"]), null, null)).toBe("boem");
+    // only what is on offer, and the panel's order when the manifest cannot be read
+    expect(await chooserSlugs(client, ["fx_picker", "fx_other"], ["polygon"])).toEqual([
+      "fx_other",
+      "fx_picker",
+    ]);
+    const down: PlacesClient = { ...client, listLayers: () => Promise.reject(new Error("403")) };
+    expect(await chooserSlugs(down, ["fx_picker", "fx_other"], ["polygon"])).toEqual([
+      "fx_picker",
+      "fx_other",
+    ]);
+  });
+
+  it("the picker offers the place layers in the Layers panel's order; Summarize keeps the areas", () => {
+    const layers = [
       layer("noaa_sanctuaries"),
       layer("mpa_inventory", { label: "Marine protected areas" }),
       layer("boem_wind_leases", { theme: "energy", label: "Wind leases" }),
       layer("calcofi_stations", { theme: "monitoring", kind: "point" }),
       layer("calcofi_lines", { theme: "monitoring", kind: "line" }),
-    ]);
-    const out = pickerGroups(groups, isAreaLayer);
-    expect(out.map((g) => [g.label, g.collections.map((c) => c.slug)])).toEqual([
-      ["Protection", ["noaa_sanctuaries", "mpa_inventory"]],
-      ["Energy", ["boem_wind_leases"]],
+    ];
+    expect(offeredSlugs(layers, isAreaLayer)).toEqual([
+      "noaa_sanctuaries",
+      "mpa_inventory",
+      "boem_wind_leases",
     ]);
     // without the test every layer is kept (the Layers panel draws points and lines too)
-    expect(pickerGroups(groups).map((g) => g.label)).toEqual([
-      "Protection",
-      "Energy",
-      "Monitoring",
-    ]);
+    expect(offeredSlugs(layers)).toHaveLength(5);
   });
 
-  it("without the list of collections the built-in one is on offer", () => {
-    const [group] = builtInGroup({
-      pmtiles: "https://x/p.pmtiles",
-      sourceLayer: "places",
-      attribution: "C.",
+  it("without the list of collections the built-in one is on offer, and drawn from its own tiles", async () => {
+    const tiles = { pmtiles: "https://x/p.pmtiles", sourceLayer: "places", attribution: "C." };
+    const down: PlacesClient = {
+      listLayers: () => Promise.reject(new Error("403")),
+      loadIndex: () => Promise.resolve([]),
+      search: () => Promise.resolve([]),
+    };
+    const layers = await pickerClientFor(down, { fallback: builtInLayer(tiles) }).listLayers();
+    expect(offeredCollections(layers).map((c) => [c.slug, c.label, c.kind])).toEqual([
+      [PLACES_SLUG, "National Marine Sanctuaries", "polygon"],
+    ]);
+    expect(builtInMap(tiles)).toEqual({
+      map: { ...tiles, kind: "polygon" },
+      paint: { line: GAZETTEER_COLOR, fill: GAZETTEER_COLOR },
     });
-    expect(group.collections.map((c) => c.slug)).toEqual([PLACES_SLUG]);
-    expect(group.collections[0].map).toEqual({
-      pmtiles: "https://x/p.pmtiles",
-      sourceLayer: "places",
-      attribution: "C.",
-      kind: "polygon",
-    });
+    // a host with no fallback (the Layers panel) says the list could not be read
+    await expect(pickerClientFor(down).listLayers()).rejects.toThrow("403");
   });
 
   it("the chooser starts on the collection used last, else the built-in one (the sanctuaries), else the first", () => {
     expect(PLACES_SLUG).toBe("noaa_sanctuaries");
-    const groups = (...slugs: string[]) => [
-      { label: "", collections: slugs.map((s) => pickerCollectionOf(layer(s))) },
-    ];
-    expect(firstPickSlug(groups("a", "noaa_sanctuaries", PLACES_SLUG), "a")).toBe("a");
-    expect(firstPickSlug(groups("a", "noaa_sanctuaries", PLACES_SLUG), "gone")).toBe(
-      "noaa_sanctuaries",
-    );
-    expect(firstPickSlug(groups("a", PLACES_SLUG))).toBe(PLACES_SLUG);
-    expect(firstPickSlug(groups("b", "a"))).toBe("b");
+    expect(firstPickSlug(["a", "noaa_sanctuaries", PLACES_SLUG], "a")).toBe("a");
+    expect(firstPickSlug(["a", "noaa_sanctuaries", PLACES_SLUG], "gone")).toBe("noaa_sanctuaries");
+    expect(firstPickSlug(["a", PLACES_SLUG])).toBe(PLACES_SLUG);
+    expect(firstPickSlug(["b", "a"])).toBe("b");
     expect(firstPickSlug([])).toBeNull();
   });
 
   it("an instance's default for summarizing is the start when it is offered, else today's order holds", () => {
-    const groups = (...slugs: string[]) => [
-      { label: "", collections: slugs.map((s) => pickerCollectionOf(layer(s))) },
-    ];
     // mr_eez not drawable yet (no pmtiles in the manifest, so not listed): the fallback holds
-    expect(firstPickSlug(groups("a", "noaa_sanctuaries", PLACES_SLUG), null, "mr_eez")).toBe(
+    expect(firstPickSlug(["a", "noaa_sanctuaries", PLACES_SLUG], null, "mr_eez")).toBe(
       "noaa_sanctuaries",
     );
-    expect(firstPickSlug(groups("a", PLACES_SLUG), null, "mr_eez")).toBe(PLACES_SLUG);
+    expect(firstPickSlug(["a", PLACES_SLUG], null, "mr_eez")).toBe(PLACES_SLUG);
     // the row gains a pmtiles string: it is listed, and is the start with no code change
-    expect(firstPickSlug(groups("a", "noaa_sanctuaries", "mr_eez"), null, "mr_eez")).toBe("mr_eez");
+    expect(firstPickSlug(["a", "noaa_sanctuaries", "mr_eez"], null, "mr_eez")).toBe("mr_eez");
     // the collection used last still wins; an instance without a default keeps today's order
-    expect(firstPickSlug(groups("a", "noaa_sanctuaries", "mr_eez"), "a", "mr_eez")).toBe("a");
-    expect(firstPickSlug(groups("noaa_sanctuaries", "mr_eez"), null, null)).toBe(
-      "noaa_sanctuaries",
-    );
+    expect(firstPickSlug(["a", "noaa_sanctuaries", "mr_eez"], "a", "mr_eez")).toBe("a");
+    expect(firstPickSlug(["noaa_sanctuaries", "mr_eez"], null, null)).toBe("noaa_sanctuaries");
   });
 });
 
@@ -246,10 +295,27 @@ describe("the Places panel: what is ticked and how much room there is", () => {
     expect(placesInitial(["B"], null)).toEqual([]);
   });
 
-  it("the cap counts the places that are no gazetteer place apart", () => {
-    const cap = placesCap([gaz("A"), drawn, gaz("B")]);
-    expect(cap).toMatchObject({ max: MAX_PLACES, other: 1, held: ["A", "B"] });
-    expect(cap.words).toContain(String(MAX_PLACES));
+  it("the picker opens with the list's gazetteer places chosen, by id and name", () => {
+    expect(placesValue([gaz("A", "Alpha"), drawn, gaz("B")])).toEqual([
+      { id: "A", name: "Alpha" },
+      { id: "B", name: "Name of B" },
+    ]);
+    expect(placesHeld([gaz("A"), drawn, gaz("B")])).toEqual(["A", "B"]);
+  });
+
+  it("the cap is the list's, less the places that are no gazetteer place (the picker does not show them)", () => {
+    expect(placesMax([gaz("A"), drawn, gaz("B")])).toBe(MAX_PLACES - 1);
+    expect(placesMax([], 20)).toBe(20);
+    // the list's gazetteer places are chosen in the picker, so they take their room there
+    expect(placesMax([gaz("A"), gaz("B")], 2)).toBe(2);
+  });
+
+  it("is never below one (the picker's floor); a list full of other places is then refused by Summarize these", () => {
+    expect(placesMax([drawn, drawn, drawn], 2)).toBe(1);
+  });
+
+  it("the Layers panel's picker holds any number of a collection's places", () => {
+    expect(MAX_PICK).toBeGreaterThanOrEqual(13_061);
   });
 });
 
@@ -376,7 +442,17 @@ describe("what the announcer says after Summarize these", () => {
 // ---- 0.10.0: the chooser, the two outcomes ----
 
 describe("the chooser: collections under their authority", () => {
+  // the chooser is `<om-place-picker group-by="authority">` since 0.14.0: these hold the package to the Atlas's rules
   const src = (title: string) => ({ href: "https://src.example/", title });
+  const row = (slug: string, over: Record<string, unknown> = {}): Layer =>
+    ({
+      slug,
+      title: `Title of ${slug}`,
+      geom_type: "MultiPolygon",
+      place_type: "protected_area",
+      n: 3,
+      ...over,
+    }) as unknown as Layer;
 
   it("an authority's heading is the source title more than half of its collections share", () => {
     expect(
@@ -407,22 +483,17 @@ describe("the chooser: collections under their authority", () => {
   });
 
   it("groups by authority, headings alphabetical, no authority last as Other, titles alphabetical inside", () => {
-    const out = chooserGroups(
+    const out = authorityGroups(
       [
-        layer("z_lease", { authority: "BOEM", label: "Wind leases", sourceLink: src("BOEM page") }),
-        layer("a_plan", {
+        row("z_lease", { authority: "BOEM", title: "Wind leases", source_link: src("BOEM page") }),
+        row("a_plan", {
           authority: "BOEM",
-          label: "Planning areas",
-          sourceLink: src("BOEM page"),
+          title: "Planning areas",
+          source_link: src("BOEM page"),
         }),
-        layer("eez", {
-          authority: "MRGID",
-          label: "EEZ",
-          sourceLink: src("Marine Regions (VLIZ)"),
-        }),
-        layer("places", { authority: null, label: "Sanctuaries and regions" }),
-      ],
-      [],
+        row("eez", { authority: "MRGID", title: "EEZ", source_link: src("Marine Regions (VLIZ)") }),
+        row("places", { authority: null, title: "Sanctuaries and regions" }),
+      ].map(collectionOf),
     );
     expect(out.map((g) => [g.label, g.collections.map((c) => c.slug)])).toEqual([
       ["BOEM page", ["a_plan", "z_lease"]],
@@ -431,33 +502,44 @@ describe("the chooser: collections under their authority", () => {
     ]);
   });
 
-  it("each entry carries its kind of place and a drawn mark when it is on", () => {
-    const [g] = chooserGroups(
-      [
-        layer("a", { authority: "X", placeType: "protected_area" }),
-        layer("b", { authority: "X", placeType: null }),
-      ],
-      ["b"],
-    );
-    expect(g.collections.map((c) => [c.slug, c.note, c.drawn])).toEqual([
-      ["a", "protected area", false],
-      ["b", null, true],
+  it("each entry carries its kind of place, and a drawn mark (this app's) when the map draws it", async () => {
+    const [a, b] = [
+      row("a", { authority: "X", place_type: "protected_area" }),
+      row("b", { authority: "X", place_type: null }),
+    ];
+    expect([a, b].map(collectionOf).map((c) => [c.slug, c.note])).toEqual([
+      ["a", "protected area"],
+      ["b", null],
     ]);
     expect(placeTypeWords("navigation_measure")).toBe("navigation measure");
+    const up: PlacesClient = {
+      listLayers: () => Promise.resolve([a, b, row("c", { status_label: "rescinded" })]),
+      loadIndex: () => Promise.resolve([]),
+      search: () => Promise.resolve([]),
+    };
+    const layers = await pickerClientFor(up, { drawn: ["b", "c"] }).listLayers();
+    expect(layers.map(collectionOf).map((c) => c.label)).toEqual([
+      "Title of a",
+      `Title of b (${DRAWN_WORDS})`,
+      `Title of c (rescinded, ${DRAWN_WORDS})`,
+    ]);
   });
 
   it("keeps only what the host offers (Summarize: areas); a group left empty is dropped", () => {
-    const out = chooserGroups(
-      [layer("a", { authority: "X" }), layer("l", { authority: "Y", kind: "line" })],
-      [],
-      isAreaLayer,
+    const layers = [
+      row("a", { authority: "X" }),
+      row("l", { authority: "Y", geom_type: "LineString" }),
+    ];
+    const out = authorityGroups(
+      offeredCollections(layers, { only: ["a", "l"], kinds: ["polygon"] }),
     );
     expect(out.map((g) => g.collections.map((c) => c.slug))).toEqual([["a"]]);
   });
 
-  it("an older manifest with no authority at all keeps the Layers panel's themes", () => {
-    const layers = [layer("a"), layer("w", { theme: "energy", label: "Wind" })];
-    const out = chooserGroups(layers, [], () => true, groupOverlays(layers));
+  it("an older manifest with no authority at all is grouped by theme", () => {
+    const out = authorityGroups(
+      [row("a"), row("w", { place_type: "lease", title: "Wind" })].map(collectionOf),
+    );
     expect(out.map((g) => g.label)).toEqual(["Protection", "Energy"]);
   });
 });

@@ -160,31 +160,33 @@ One dialog, opened from the Layers panel's Boundaries ("Add boundaries": its cho
 collection's places) and from Summarize's "Pick from gazetteer" (its chooser of areas). Since 0.10.0 it ends in
 one of two actions worded by `pickerHost.ts` `pickerActions`: **Draw** (`drawChoice`: nothing ticked is every
 place; the collection becomes `ov` with `ovp`/`ovx`) and **Summarize these** (`applyToPlaces`: the ticked places
-added to `#pl=` within 20, `notFit` counted; from Summarize a place unticked leaves the list). The host's own
-outcome is the primary button. The chooser (`chooser.ts`: search, the arrow keys, the words) groups the
-collections by the manifest's `authority` (`chooserGroups`, `authorityLabel`) and opens on the collection used
-last by either host (`lastPick`), else `places.summarize`, else the first (`firstPickSlug`). A manifest row with
+added to `#pl=` within 50, `notFit` counted; from Summarize a place unticked leaves the list). The host's own
+outcome is the primary button. The chooser (the element's `group-by="authority"`: `authorityGroups`,
+`authorityLabel`) groups the collections by the manifest's `authority` and opens on the collection used last by
+either host (`lastPick`), else `places.summarize`, else the first (`firstPickSlug`). A manifest row with
 `"download": false` (Marine Regions) is drawn and read like any other; its About dialog links its `source_link`,
 never its files (`layerInfo.ts` `downloadable`).
 
-- **Rules in plain TypeScript, `src/lib/placePicker/`**, each with its tests in `tests/placePicker/`:
-  `rows.ts` (the table: sort, the filter by name or id, pages of 100, the frame of a collection across the
-  antimeridian, the words of the buttons), `selection.ts` (toggle, all / none of the rows shown under a
-  cap, the subset a choice makes: the shorter of "only these" and "all but these", and the words "3 of
-  18"), `mapStyle.ts` (the picker map's source and layers from a collection's PMTiles, chosen and hovered
-  by feature state), `chooser.ts` (the chooser's search, keys and words, 0.10.0), `types.ts` (with
-  `PickerAction`, a host's worded button). They import nothing outside their folder but MapLibre's types, so the
-  folder can move to a platform package (`@oceanmetrics/places-ui`, plan Phase 5) with the component.
-- **`PlacePicker.svelte` only wires them**: the shared `Modal` (dialog role, focus trap, Escape, focus
-  back to the opener), its own map through `createMap` and `composeStyle` + `withPicker` (one style,
-  `applyStyle`), the table, and the two-way hover. It reads no URL and no gazetteer: the host hands it the
-  collections, the rows loader, the initial choice, where to start (chooser or places) and its actions, and
-  gets the choice back with the action taken.
-- **The hosts** (`PlaceLayerList.svelte`, `Places.svelte`) load the dialog and their own rules
-  (`src/places/pickerHost.ts`: what Apply means for a layer and for the list, the words of the toast) as
-  one lazy kit (`src/places/pickerKit.ts`), on the first open: nothing of the picker is in the static
-  graph (`tests/placePicker/wiring.test.ts`). Rows come from `listCollectionPlaces()` (`resolve.ts`, lazy:
-  the index is one GET, read once for every collection).
+- **The picker is `@oceanmetrics/places-ui`** (0.14.0; before, `src/lib/placePicker/`, which the package was lifted
+  from): `<om-place-picker>`, a framework-free custom element. Its rules (the table: sort, the filter by name or id, pages
+  of 100, the frame of a collection across the antimeridian, the words of the buttons; the selection: toggle, Choose all
+  under a cap; the chooser's search, keys and words; the map's source and layers, chosen and hovered by feature state;
+  the search folded by place, `hitWords`) are the package's, and `tests/placePicker/` holds the package to what the Atlas
+  said. This app's own rules stay here: `src/places/pickerSubset.ts` (the subset a choice makes: the shorter of "only
+  these" and "all but these", and the words "3 of 18"), `pickerHost.ts` (the two outcomes, the cap of the list, the
+  collection used last), `pickerMap.ts` (`withPicker`: the package's source and layers in this app's one composed style).
+- **`PlacePickerDialog.svelte` only wires the element**: the shared `Modal` (dialog role, Escape, focus back to the
+  opener; Tab wraps over the element's shadow tree too), its own map in the element's `map` slot through `createMap`
+  and `composeStyle` + `withPicker` (one style, `applyStyle`), the host's buttons in its `actions` slot, and the two-way
+  hover (the element's `om-place-picker-hover`, `hover()` and `toggle()`). It reads no URL and no gazetteer: the host
+  hands it the gazetteer client, the collections on offer, the rows loader, the first choice, where to start (chooser
+  or places) and its actions, and gets the choice per collection back with the action taken.
+- **The hosts** (`PlaceLayerList.svelte`, `Places.svelte`) load the element, the dialog and their own rules
+  (`src/places/pickerHost.ts`: what Apply means for a layer and for the list, the words of the toast) as one lazy kit
+  (`src/places/pickerKit.ts`), on the first open: nothing of the picker is in the static graph
+  (`tests/placePicker/wiring.test.ts`). The element and the app share one gazetteer client (`resolve.ts`
+  `pickerClient`), so the manifest and the index (one GET) are read once for both; the rows of a collection the dialog
+  hands the host come from `listCollectionPlaces()`.
 - **A large collection** (ProtectedSeas, 13,061 places): the table shows 100 rows a page and the map
   draws the collection's own PMTiles, the same tiles the layer draws, so nothing is loaded per place. A
   choice that neither list can say in 100 ids is refused in the dialog with its reason.

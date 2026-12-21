@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.14.0 (2026-12-21)
+
+- **The place picker is the shared one**: `<om-place-picker>` of `@oceanmetrics/places-ui` 0.1.0, the element the
+  Places app and Dashboards use, lifted from this app's own picker. The Atlas's copy is gone (`src/lib/placePicker/`,
+  about 2,000 lines); the dialog (`src/places/PlacePickerDialog.svelte`) puts the element in the same Modal with the
+  same map, buttons and outcomes (Draw, Summarize these), and the links (`ov`, `ovp`/`ovx`, `#pl=`, `?place=`) are
+  unchanged.
+- **One search in the picker**: the box above the chooser finds places by name as well as collections (one hit per
+  place, "also in N other collections"), and a place ticked there joins the choice like one ticked in a table.
+- **The chosen places are listed as chips** under the search, each with × to drop it, across collections.
+- The words of the dialog are the package's: the collection line says "5 places · 2 chosen" (was "2 of 5 places
+  chosen"), the cap "The list holds at most 50 places."; the chooser keeps its groups by agency and starts on the collection used last.
+- Sizes: oceanmetrics 446.1 of 450 KB gzip, marinesensitivity 474.1 of 476 KB (budgets unchanged; the picker stays a
+  lazy chunk).
+
 ## 0.13.0 (2026-12-21)
 
 - **The sanctuaries are the `noaa_sanctuaries` collection (ids `ONMS:<CODE>`)**, the one the Places app and Dashboards

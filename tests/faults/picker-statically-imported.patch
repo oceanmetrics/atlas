@@ -1,14 +1,14 @@
 diff --git a/src/places/PlaceLayerList.svelte b/src/places/PlaceLayerList.svelte
-index da564b70..9ef38ffb 100644
 --- a/src/places/PlaceLayerList.svelte
 +++ b/src/places/PlaceLayerList.svelte
-@@ -12,6 +12,10 @@
+@@ -12,6 +12,11 @@
    import { styleWords, swatchBackground } from "./overlayLook";
    import Popover from "../lib/ui/Popover.svelte";
-   import { loadPickerKit, loadPickerRows, type PickerKit } from "./pickerKit";
+   import { loadPickerClient, loadPickerKit, loadPickerRows, type PickerKit } from "./pickerKit";
 +  // SEEDED FAULT (tests/faults/picker-statically-imported.patch): the dialog imported statically, which
-+  // puts the picker (and its map wiring) in the first load of every page that shows the Layers panel
-+  import StaticPicker from "../lib/placePicker/PlacePicker.svelte";
++  // puts the picker (the shared element, its dialog and its map wiring) in the first load of every page that
++  // shows the Layers panel
++  import StaticPicker from "./PlacePickerDialog.svelte";
 +  void StaticPicker;
    import Icon from "../lib/ui/Icon.svelte";
    import { notify } from "../lib/ui/announcer";

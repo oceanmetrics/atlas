@@ -1,6 +1,7 @@
-// placePicker/selection.ts -- the selection half of the place picker: which places of a collection are chosen,
-// the shortest way to say it (all, none, only these, all but these), how many a host can take, and the words.
-// Plain functions over sets of place ids: no DOM, no map, nothing of this app.
+// places/pickerSubset.ts -- which places of one boundary collection are drawn, and the shortest way to say it in a
+// link (`ovp=` only these / `ovx=` all but these, `lib/gazetteer/overlayUrl.ts`): this app's own rules, kept here when
+// the place picker itself moved to `@oceanmetrics/places-ui` (0.14.0). Plain functions over sets of place ids: no DOM,
+// no map. The picker's own rules (toggle, Choose all under a cap, the table's words) are the package's.
 
 /** what a choice of places of one collection comes to. */
 export type PickSubset =
@@ -12,58 +13,6 @@ export type PickSubset =
   | { mode: "except"; ids: string[] }
   /** neither list is short enough to carry: `n` is the shorter one's length */
   | { mode: "too-many"; n: number };
-
-/** the selection with `id` flipped; the input is not changed. */
-export function toggleId(selected: ReadonlySet<string>, id: string): Set<string> {
-  const next = new Set(selected);
-  if (!next.delete(id)) next.add(id);
-  return next;
-}
-
-/**
- * The selection with every one of `ids` chosen (`on`) or dropped. With a `cap`, places are added in the order
- * given until the selection holds `cap` places; the rest are left out (a host that takes at most 20 places).
- */
-export function setMany(
-  selected: ReadonlySet<string>,
-  ids: Iterable<string>,
-  on: boolean,
-  cap = Infinity,
-): Set<string> {
-  const next = new Set(selected);
-  for (const id of ids) {
-    if (!on) next.delete(id);
-    else if (next.size < cap || next.has(id)) next.add(id);
-  }
-  return next;
-}
-
-/** may `id` be chosen? always when it already is (so it can be dropped) or there is room under `cap`. */
-export function canChoose(selected: ReadonlySet<string>, id: string, cap = Infinity): boolean {
-  return selected.has(id) || selected.size < cap;
-}
-
-/**
- * How many places the collection shown may hold, when the host's list is capped (`cap` places in all): the cap
- * less the host's places that are no gazetteer place (`other`), less the listed places (`held`, by id) of
- * collections the picker has not opened, less what is chosen in the other collections it has. Never below 0.
- */
-export function roomFor(
-  cap: number,
-  other: number,
-  held: readonly string[],
-  visited: readonly { ids: ReadonlySet<string>; selected: ReadonlySet<string> }[],
-  current: number,
-): number {
-  if (!Number.isFinite(cap)) return Infinity;
-  let outside = 0;
-  for (const id of held) if (!visited.some((v) => v.ids.has(id))) outside++;
-  let others = 0;
-  visited.forEach((v, i) => {
-    if (i !== current) others += v.selected.size;
-  });
-  return Math.max(0, cap - other - outside - others);
-}
 
 /** a list of ids in a stable order (code units), so the same choice always writes the same link. */
 const ordered = (ids: Iterable<string>): string[] => [...ids].sort((a, b) => (a < b ? -1 : 1));
@@ -138,17 +87,6 @@ export function countWords(
   return total === null
     ? `${n(shown)} ${shown === 1 ? "place" : "places"}`
     : `${n(shown)} of ${n(total)}`;
-}
-
-/** the picker's footer: "3 of 18 places chosen", "No place chosen", "All 18 places chosen". */
-export function chosenWords(chosen: number, total: number | null): string {
-  if (total === null)
-    return chosen === 0
-      ? "No place chosen"
-      : `${n(chosen)} ${chosen === 1 ? "place" : "places"} chosen`;
-  if (chosen === 0) return `No place chosen of ${n(total)}`;
-  if (chosen === total) return total === 1 ? "The 1 place chosen" : `All ${n(total)} places chosen`;
-  return `${n(chosen)} of ${n(total)} places chosen`;
 }
 
 /** why a choice of `n` single places cannot be carried, for the footer. */

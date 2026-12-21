@@ -11,11 +11,12 @@
   import { drawnLayers, rowCountWords, swatchColor, type OverlayLayer } from "./overlays";
   import { styleWords, swatchBackground } from "./overlayLook";
   import Popover from "../lib/ui/Popover.svelte";
-  import { loadPickerKit, loadPickerRows, type PickerKit } from "./pickerKit";
+  import { loadPickerClient, loadPickerKit, loadPickerRows, type PickerKit } from "./pickerKit";
   import Icon from "../lib/ui/Icon.svelte";
   import { notify } from "../lib/ui/announcer";
   import type { SelStore } from "../lib/state/sel.svelte";
-  import type { PickerResult } from "../lib/placePicker/types";
+  import type { PlacesClient } from "@oceanmetrics/places-ui";
+  import type { PickerResult } from "./pickerHost";
   import LayerInfoModal from "./LayerInfoModal.svelte";
 
   interface Props {
@@ -56,18 +57,25 @@
   let infoSlug = $state<string | null>(null);
 
   // ---- the place picker: on its chooser ("Add boundaries") or on one collection (a row's count) ----
-  let pick = $state<{ start: "chooser" | "places"; slug: string | null } | null>(null);
+  // (`<om-place-picker>` of @oceanmetrics/places-ui in `PlacePickerDialog.svelte`, all of it one lazy kit)
+  let pick = $state<{
+    start: "chooser" | "places";
+    slug: string | null;
+    client: PlacesClient;
+    /** the slugs on offer in the chooser's order */
+    order: string[];
+  } | null>(null);
   let kit = $state.raw<PickerKit | null>(null);
   let pickOpener: HTMLElement | null = null;
 
-  // every listed collection (and an unlisted one while a link has it on), as the chooser groups them
+  // every listed collection (and an unlisted one while a link has it on), in the panel's order
   const offered = $derived(overlays.groups.flatMap((g) => g.layers));
-  const pickGroups = $derived(
-    kit && pick ? kit.host.chooserGroups(offered, overlays.on, () => true, overlays.groups) : [],
-  );
+  const pickSlugs = $derived(kit && pick ? kit.host.offeredSlugs(offered) : []);
   const pickSlug = $derived(
-    kit && pick ? (pick.slug ?? kit.host.firstPickSlug(pickGroups, kit.host.lastPick())) : null,
+    kit && pick ? (pick.slug ?? kit.host.firstPickSlug(pick.order, kit.host.lastPick())) : null,
   );
+  /** the Layers panel draws every kind of place */
+  const PICK_KINDS = ["polygon", "line", "point"] as const;
   const layerOf = (slug: string): OverlayLayer | undefined =>
     overlays.layers.find((l) => l.slug === slug);
 
@@ -75,7 +83,10 @@
     pickOpener = opener;
     try {
       kit ??= await loadPickerKit();
-      pick = { start, slug };
+      // the app's gazetteer client, with the collections the map draws marked "drawn" in the chooser
+      const client = kit.host.pickerClientFor(await loadPickerClient(), { drawn: overlays.on });
+      const order = await kit.host.chooserSlugs(client, kit.host.offeredSlugs(offered), PICK_KINDS);
+      pick = { start, slug, client, order };
     } catch {
       pick = null;
       notify("The place picker could not be loaded. Try again.");
@@ -250,11 +261,15 @@
     <kit.Picker
       open={true}
       title={pick.start === "chooser" ? "Add boundaries" : "Places to draw"}
-      groups={pickGroups}
+      client={pick.client}
+      slugs={pickSlugs}
+      kinds={PICK_KINDS}
       slug={pickSlug}
       start={pick.start}
       {theme}
       colors={host.pickerColors(theme)}
+      mapOf={(slug) => host.pickerMapOf(layerOf(slug))}
+      max={host.MAX_PICK}
       loadRows={loadPickerRows}
       initial={(slug, rows) =>
         host.layerInitial(overlays.isOn(slug), overlays.subsetOf(slug), rows)}

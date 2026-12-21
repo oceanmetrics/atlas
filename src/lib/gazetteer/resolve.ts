@@ -9,7 +9,7 @@
 import { analysisGeometry } from "../geo/analysisGeometry";
 import { MAX_ID_CHARS, encodeName } from "../geo/placeCodec";
 import { isAreaGeometry, type AreaGeometry } from "../geo/types";
-import { sortPickRows, type PickRow } from "../placePicker/rows";
+import { sortPickRows, type PickRow, type PlacesClient } from "@oceanmetrics/places-ui";
 import { createClient, groupHits } from "@oceanmetrics/places";
 import type { IndexPlace, Layer, PlaceFeature, SearchOptions } from "@oceanmetrics/places";
 import {
@@ -60,6 +60,12 @@ let shared: GazetteerClient | null = null;
 /** the process-wide client on the configured base (one footer read per parquet, cached). */
 export function gazetteerClient(): GazetteerClient {
   return (shared ??= createClient({ base: gazetteerDataBase() }));
+}
+
+/** the same client as the place picker reads it (`<om-place-picker>`'s `client`: the manifest, the index, the
+ * search), so the picker and the app share one manifest and one index read. */
+export function pickerClient(): PlacesClient {
+  return gazetteerClient() as unknown as PlacesClient;
 }
 
 /** test seam: swap (or, with `null`, reset) the process-wide client. */
@@ -272,7 +278,7 @@ export async function searchGazetteer(
 export const MAX_PICK_ROWS = 100_000;
 
 /**
- * Every place of one collection, for the place picker's table (`lib/placePicker/rows.ts`), from the places
+ * Every place of one collection, for the place picker's choice per collection (`PlacePickerDialog.svelte`), from the places
  * index (read once, then local): its id, name, area and bbox, by name. `areasOnly` keeps what can be a place of
  * the Places list: an area (a polygon, or a row without a geometry type) whose id fits a `p.` token. One row per
  * place_id. Rejects when the index cannot be read; the caller shows a retry.

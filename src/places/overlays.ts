@@ -11,7 +11,7 @@ import type { Layer } from "@oceanmetrics/places";
 import type { TiledLayer } from "../lib/gazetteer/manifest";
 import type { PlaceOverlaySpec } from "../lib/map/types";
 import type { OvSubsets } from "../lib/gazetteer/overlayUrl";
-import { countWords } from "../lib/placePicker/selection";
+import { countWords } from "./pickerSubset";
 import type { OvStyles } from "../lib/gazetteer/overlayStyleUrl";
 import type { styledSpec } from "./overlayStyleRuntime";
 

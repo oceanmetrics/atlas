@@ -1,6 +1,7 @@
-// ATL-03: a folded search hit says what it is, where it is, and how many other collections hold it (src/places/hitWords.ts)
+// ATL-03: a folded search hit says what it is, where it is, and how many other collections hold it (the Atlas's
+// `src/places/hitWords.ts` until 0.13.0, `@oceanmetrics/places-ui`'s `hitWords` since 0.14.0: these tests hold it to the rule)
 import { describe, expect, it } from "vitest";
-import { hitWords } from "../../src/places/hitWords";
+import { hitWords } from "@oceanmetrics/places-ui";
 
 const hit = {
   id: "ONMS:FKNMS",
