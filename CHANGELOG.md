@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.15.0 (2026-12-21)
+
+- **The place picker's adapters are the package's** (`@oceanmetrics/places-ui` 0.2.0, which closed the gaps 0.14.0
+  worked around). The dialog no longer finds its first entry in the element's shadow root (`focus-slug` and
+  `focus()`), wraps the gazetteer client to mark what the map draws and to stand in for an unreadable manifest (`drawn`,
+  `fallback`), sets the map's feature states and answers its pointer itself (`bindPickerMap` with `addLayers: false` and
+  `fit: false`: the style and the camera stay this app's), or wraps Tab itself (the Modal's trap does, now that the chips
+  come before its buttons). About 190 lines fewer in `src/places/`. The links (`ov`, `ovp`/`ovx`, `#pl=`) and the two
+  outcomes (Draw, Summarize these) are unchanged.
+- What looks different, all the package's:
+  - A collection the map draws is marked "drawn" after its title, in words in a dashed outline (was "(drawn)" in the
+    title).
+  - The chosen places' chips sit beside the dialog's buttons (on a phone, above them) and come before them in the Tab
+    order.
+  - When the list of collections cannot be read, Summarize's picker says so ("Only National Marine Sanctuaries is
+    offered") with Try again; it offered the one collection without a word.
+  - The picker map's credit for a collection is its linked credit (`attribution_html`).
+- Sizes: oceanmetrics 446.1 of 450 KB gzip, marinesensitivity 474.1 of 476 KB (unchanged; the picker stays a lazy
+  chunk).
+
 ## 0.14.0 (2026-12-21)
 
 - **The place picker is the shared one**: `<om-place-picker>` of `@oceanmetrics/places-ui` 0.1.0, the element the

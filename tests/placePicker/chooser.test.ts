@@ -30,6 +30,7 @@ const coll = (
   pmtiles: `https://x/${slug}.pmtiles`,
   sourceLayer: slug,
   paint: { line: "#000", fill: "#111" },
+  attribution: null,
   ...over,
 });
 const GROUPS: PickerGroup[] = [

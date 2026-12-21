@@ -8,6 +8,7 @@ import {
   GazetteerError,
   creditsForPlaces,
   loadPickLayers,
+  pickerClient,
   resolveGazPlace,
   type GazetteerClient,
 } from "../../src/lib/gazetteer/resolve";
@@ -224,6 +225,34 @@ describe("loadPickLayers (layers.json)", () => {
       })) as typeof fetch;
     const stubbed = createClient({ base: srv.base, fetch: fetchStub });
     expect((await loadPickLayers(stubbed))?.map((l) => l.slug)).toEqual(["fx_pub"]);
+  });
+});
+
+describe("pickerClient: the client the place picker reads", () => {
+  it("re-bases a row's PMTiles url onto the data base, as the Layers panel's, and passes the rest through", async () => {
+    const rows = [
+      { slug: "a", pmtiles: "https://storage.oceanmetrics.io/gazetteer/a/places.pmtiles" },
+      { slug: "b", pmtiles: "https://elsewhere.example/b.pmtiles" },
+      { slug: "c", kind: "raster", pmtiles: null },
+    ];
+    const seen: unknown[] = [];
+    const stub = {
+      listLayers: (opts?: unknown) => (seen.push(opts), Promise.resolve(rows)),
+      loadIndex: () => Promise.resolve([{ place_id: "A:1" }]),
+      search: (q: string) => Promise.resolve([{ place_id: q }]),
+    } as unknown as GazetteerClient;
+    const c = pickerClient(stub, "https://data.example/g/");
+    const layers = await c.listLayers({ refresh: true });
+    expect(layers.map((l) => l.pmtiles)).toEqual([
+      "https://data.example/g/a/places.pmtiles",
+      "https://elsewhere.example/b.pmtiles",
+      null,
+    ]);
+    expect(seen).toEqual([{ refresh: true }]);
+    // the manifest's own rows are not changed (the app's other readers share them)
+    expect(rows[0].pmtiles).toBe("https://storage.oceanmetrics.io/gazetteer/a/places.pmtiles");
+    expect(await c.loadIndex()).toEqual([{ place_id: "A:1" }]);
+    expect(await c.search("Q")).toEqual([{ place_id: "Q" }]);
   });
 });
 

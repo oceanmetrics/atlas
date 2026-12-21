@@ -63,9 +63,24 @@ export function gazetteerClient(): GazetteerClient {
 }
 
 /** the same client as the place picker reads it (`<om-place-picker>`'s `client`: the manifest, the index, the
- * search), so the picker and the app share one manifest and one index read. */
-export function pickerClient(): PlacesClient {
-  return gazetteerClient() as unknown as PlacesClient;
+ * search), so the picker and the app share one manifest and one index read. A row's PMTiles url is re-based on the
+ * data base (`toDataUrl`, as `layersFromManifest` does for the Layers panel): the picker's map draws the element's
+ * collection (`bindPickerMap`'s style), from the same host as the app's map. */
+export function pickerClient(
+  client: GazetteerClient = gazetteerClient(),
+  base = gazetteerDataBase(),
+): PlacesClient {
+  const c = client as unknown as PlacesClient;
+  return {
+    listLayers: (opts) =>
+      c
+        .listLayers(opts)
+        .then((layers) =>
+          layers.map((l) => (l.pmtiles ? { ...l, pmtiles: toDataUrl(l.pmtiles, base) } : l)),
+        ),
+    loadIndex: () => c.loadIndex(),
+    search: (q, opts) => c.search(q, opts),
+  };
 }
 
 /** test seam: swap (or, with `null`, reset) the process-wide client. */

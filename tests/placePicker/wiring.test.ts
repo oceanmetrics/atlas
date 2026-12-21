@@ -6,8 +6,9 @@
 //      under src/ imports `@oceanmetrics/places-ui/define`, `PlacePickerDialog.svelte` or `places/pickerHost`
 //      statically, so the first load never pays for them.
 //   3. The dialog reads neither the URL nor the gazetteer (its hosts do), builds its map only through `createMap` and
-//      one composed style, and never calls `fitBounds` or `addLayer` (the package's `bindPickerMap` does both, so it
-//      is not used; the camera goes through `flyToBounds`, as everywhere).
+//      one composed style, and never calls `fitBounds` or `addLayer`. The package's `bindPickerMap` keeps the map and
+//      the element in step only on these terms, `addLayers: false` (its source and layers go into the composed style)
+//      and `fit: false` (the camera goes through `flyToBounds`, as everywhere): places-ui 0.2.0, Atlas 0.15.0.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
@@ -37,6 +38,25 @@ const dynamicImportsOf = (src: string): string[] =>
   [...src.matchAll(/\bimport\s*\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]);
 
 const files = walk(srcDir).map((p) => [p, readFileSync(p, "utf8")] as const);
+
+/** each `bindPickerMap(...)` call with its arguments (up to the matching parenthesis). */
+function bindCalls(src: string): string[] {
+  const out: string[] = [];
+  for (const m of src.matchAll(/\bbindPickerMap\s*\(/g)) {
+    let depth = 0;
+    for (let i = m.index! + m[0].length - 1; i < src.length; i++) {
+      if (src[i] === "(") depth++;
+      else if (src[i] === ")" && --depth === 0) {
+        out.push(src.slice(m.index!, i + 1));
+        break;
+      }
+    }
+  }
+  return out;
+}
+/** the calls that do not keep the binding off the live map: `addLayers: false` and `fit: false`, both. */
+const unboundTerms = (src: string): string[] =>
+  bindCalls(src).filter((c) => !/\baddLayers:\s*false\b/.test(c) || !/\bfit:\s*false\b/.test(c));
 const LAZY = (spec: string) =>
   /(^|\/)PlacePickerDialog\.svelte$/.test(spec) ||
   /(^|\/)pickerHost$/.test(spec) ||
@@ -132,14 +152,24 @@ describe("the dialog only wires", () => {
     expect(src).not.toMatch(/\bfitBounds\s*\(/);
     expect(src).not.toMatch(/\.(addLayer|addSource|setStyle)\s*\(/);
     expect(imports.filter((s) => s === "maplibre-gl")).toEqual([]);
-    expect(src).not.toContain("bindPickerMap");
   });
 
-  it("a hit test passes an array (a plain {x, y} is read as the whole viewport): hitQueries()' own, or a literal", () => {
-    const queries = [...src.matchAll(/queryRenderedFeatures\(\s*(\[|[\w$]+)/g)].map((m) => m[1]);
-    expect(queries.length).toBeGreaterThan(0);
-    // `query` is one of hitQueries(), whose rule tests say every one is an array
-    for (const first of queries) expect(["[", "query"]).toContain(first);
-    expect(src).toMatch(/for \(const query of hitQueries\(/);
+  it("binds the map with the package's bindPickerMap only with addLayers: false and fit: false", () => {
+    expect(bindCalls(src)).toHaveLength(1);
+    expect(unboundTerms(src)).toEqual([]);
+  });
+
+  it("makes no hit test and sets no feature state of its own: the binding does (the package tests its rules)", () => {
+    expect(src).not.toMatch(/\b(queryRenderedFeatures|setFeatureState)\s*\(/);
+  });
+
+  it("SEEDED FAULT: the same scan flags a binding that adds layers or moves the map", () => {
+    expect(unboundTerms("bindPickerMap(el, map, { addLayers: false, fit: false });")).toEqual([]);
+    expect(unboundTerms("bindPickerMap(el, map, { fit: false });")).toHaveLength(1);
+    expect(unboundTerms("bindPickerMap(el, map, { addLayers: false });")).toHaveLength(1);
+    expect(unboundTerms("bindPickerMap(el, map);")).toHaveLength(1);
+    expect(
+      unboundTerms("bindPickerMap(el, map, {\n  addLayers: false,\n  fit: true,\n});"),
+    ).toHaveLength(1);
   });
 });

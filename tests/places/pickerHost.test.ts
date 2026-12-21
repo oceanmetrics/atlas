@@ -23,12 +23,10 @@ import { MAX_PLACES, hashFromPlaces, placesFromHash } from "../../src/places/mod
 import { type OverlayLayer } from "../../src/places/overlays";
 import {
   DRAW,
-  DRAWN_WORDS,
   MAX_PICK,
   SUMMARIZE,
   applyToPlaces,
   builtInLayer,
-  builtInMap,
   changeWords,
   drawChoice,
   drawLabel,
@@ -37,8 +35,6 @@ import {
   offeredSlugs,
   chooserSlugs,
   pickerActions,
-  pickerClientFor,
-  pickerMapOf,
   rememberPick,
   summarizeIntoLink,
   firstPickSlug,
@@ -104,19 +100,6 @@ const drawn: Place = {
 };
 
 describe("the collections on offer", () => {
-  it("a place layer is drawn on the picker's map by its tiles, kind and credit, in its own colours", () => {
-    expect(pickerMapOf(layer("noaa_sanctuaries"))).toEqual({
-      map: {
-        pmtiles: "https://data.example/gazetteer/noaa_sanctuaries/places.pmtiles",
-        sourceLayer: "noaa_sanctuaries",
-        kind: "polygon",
-        attribution: "Credit of noaa_sanctuaries.",
-      },
-      paint: { line: "#a85f00", fill: "#e08a1e" },
-    });
-    expect(pickerMapOf(undefined)).toBeNull();
-  });
-
   it("the chooser's order: by authority, then by title, as the element draws it; unknown slugs last", async () => {
     const manifest: Layer[] = [
       {
@@ -178,23 +161,22 @@ describe("the collections on offer", () => {
     expect(offeredSlugs(layers)).toHaveLength(5);
   });
 
-  it("without the list of collections the built-in one is on offer, and drawn from its own tiles", async () => {
+  it("without the list of collections the built-in one is offered (the element's fallback), with its own tiles and colour", () => {
     const tiles = { pmtiles: "https://x/p.pmtiles", sourceLayer: "places", attribution: "C." };
-    const down: PlacesClient = {
-      listLayers: () => Promise.reject(new Error("403")),
-      loadIndex: () => Promise.resolve([]),
-      search: () => Promise.resolve([]),
-    };
-    const layers = await pickerClientFor(down, { fallback: builtInLayer(tiles) }).listLayers();
-    expect(offeredCollections(layers).map((c) => [c.slug, c.label, c.kind])).toEqual([
-      [PLACES_SLUG, "National Marine Sanctuaries", "polygon"],
+    const c = collectionOf(builtInLayer(tiles));
+    expect([c.slug, c.label, c.kind, c.layerKind]).toEqual([
+      PLACES_SLUG,
+      "National Marine Sanctuaries",
+      "polygon",
+      "vector",
     ]);
-    expect(builtInMap(tiles)).toEqual({
-      map: { ...tiles, kind: "polygon" },
-      paint: { line: GAZETTEER_COLOR, fill: GAZETTEER_COLOR },
-    });
-    // a host with no fallback (the Layers panel) says the list could not be read
-    await expect(pickerClientFor(down).listLayers()).rejects.toThrow("403");
+    // the picker's map draws it from these tiles, in the app's gazetteer colour, with its credit
+    expect([c.pmtiles, c.sourceLayer, c.attribution]).toEqual([
+      "https://x/p.pmtiles",
+      "places",
+      "C.",
+    ]);
+    expect(c.paint).toEqual({ line: GAZETTEER_COLOR, fill: GAZETTEER_COLOR });
   });
 
   it("the chooser starts on the collection used last, else the built-in one (the sanctuaries), else the first", () => {
@@ -502,7 +484,7 @@ describe("the chooser: collections under their authority", () => {
     ]);
   });
 
-  it("each entry carries its kind of place, and a drawn mark (this app's) when the map draws it", async () => {
+  it("each entry carries its kind of place", () => {
     const [a, b] = [
       row("a", { authority: "X", place_type: "protected_area" }),
       row("b", { authority: "X", place_type: null }),
@@ -512,17 +494,6 @@ describe("the chooser: collections under their authority", () => {
       ["b", null],
     ]);
     expect(placeTypeWords("navigation_measure")).toBe("navigation measure");
-    const up: PlacesClient = {
-      listLayers: () => Promise.resolve([a, b, row("c", { status_label: "rescinded" })]),
-      loadIndex: () => Promise.resolve([]),
-      search: () => Promise.resolve([]),
-    };
-    const layers = await pickerClientFor(up, { drawn: ["b", "c"] }).listLayers();
-    expect(layers.map(collectionOf).map((c) => c.label)).toEqual([
-      "Title of a",
-      `Title of b (${DRAWN_WORDS})`,
-      `Title of c (rescinded, ${DRAWN_WORDS})`,
-    ]);
   });
 
   it("keeps only what the host offers (Summarize: areas); a group left empty is dropped", () => {

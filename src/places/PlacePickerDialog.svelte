@@ -1,17 +1,21 @@
 <script lang="ts">
   // The place picker dialog: the shared `<om-place-picker>` (`@oceanmetrics/places-ui`, registered by the lazy kit,
   // `pickerKit.ts`) in this app's Modal, with this app's own map in the element's `map` slot and the host's actions
-  // in its `actions` slot. The element is the chooser (the collections under their authority), the one search over
-  // places and collections, a collection's places as a table and the cap; this file only wires it to the map and to
-  // the host. Its selection is place ids; this file hands the host the choice per collection the picker showed
-  // (`PickerResult`: the collection's places as listed and the ones chosen), which is what the host's two outcomes
-  // (Draw, Summarize these: `pickerHost.ts`) read. Nothing here reads the URL or the gazetteer: the host hands in the
-  // gazetteer client, the rows loader, the first choice and its actions, and takes the result.
+  // in its `actions` slot. The element is the chooser (the collections under their authority, the ones the map draws
+  // marked, the host's fallback when the manifest cannot be read), the one search over places and collections, a
+  // collection's places as a table, the cap and the start entry; this file only wires it to the map and to the host.
+  // Its selection is place ids; this file hands the host the choice per collection the picker showed (`PickerResult`:
+  // the collection's places as listed and the ones chosen), which is what the host's two outcomes (Draw, Summarize
+  // these: `pickerHost.ts`) read. Nothing here reads the URL or the gazetteer: the host hands in the gazetteer
+  // client, the rows loader, the first choice and its actions, and takes the result.
   //
-  // The map is this app's own (`createMap`, one composed style built from the package's source and layers,
-  // `pickerMap.ts`; feature states for chosen and hover), so a collection of thousands of places costs a state per
-  // chosen place and never a restyle.
+  // The map is this app's own (`createMap`, one composed style: `pickerMap.ts` folds the package's source and layers
+  // into it). The package's `bindPickerMap` keeps the map and the element in step (feature states for chosen and
+  // hover, a click chooses, the pointer lights the row) with `addLayers: false` and `fit: false`, so it never adds a
+  // layer to the live map or moves it: the style is this file's, and so is the camera (`flyToBounds`).
   import type {
+    CollectionChoice,
+    LayerLike,
     OmPlacePicker,
     PickRow,
     PickedPlace,
@@ -24,11 +28,9 @@
   } from "@oceanmetrics/places-ui";
   import { unionBounds } from "@oceanmetrics/places-ui";
   import {
-    PICKER_SOURCE_ID,
-    hitQueries,
-    pickerHitLayerId,
-    placeOfFeatures,
-    stateChanges,
+    bindPickerMap,
+    type PickerMapBinding,
+    type PickerStyle,
   } from "@oceanmetrics/places-ui/map";
   import { onMount, untrack } from "svelte";
   import Icon from "../lib/ui/Icon.svelte";
@@ -37,7 +39,7 @@
   import { loadBasemapStyle, type CartoStyleLike } from "../lib/map/layers/basemap";
   import { composeStyle } from "../lib/map/style";
   import type { ResolvedTheme } from "../lib/state/types";
-  import { withPicker, type PickerMapSpec } from "./pickerMap";
+  import { withPicker } from "./pickerMap";
   import type { PickerAction, PickerResult } from "./pickerHost";
 
   type Kind = "polygon" | "line" | "point";
@@ -45,7 +47,7 @@
   interface Props {
     open: boolean;
     title: string;
-    /** the gazetteer client the element reads (the app's, `resolve.ts`, through `pickerHost.pickerClientFor`). */
+    /** the gazetteer client the element reads (the app's, `resolve.ts` `pickerClient()`). */
     client: PlacesClient;
     /** the collections on offer, by slug; the element reads their titles, counts and authorities from the manifest. */
     slugs: readonly string[];
@@ -58,8 +60,10 @@
     theme: ResolvedTheme;
     /** the colours of a chosen place and of the place under the pointer (the host's map colours). */
     colors: { chosen: string; hover: string };
-    /** a collection's tiles and its own colours at rest, `null` when it has none of ours to draw. */
-    mapOf: (slug: string) => { map: PickerMapSpec; paint: { line: string; fill: string } } | null;
+    /** the collections the main map draws now: the element marks them "drawn". */
+    drawn?: readonly string[];
+    /** the collection offered when the manifest cannot be read (Summarize: the built-in one). */
+    fallback?: LayerLike | null;
     /** the places of a collection, by name; rejects when they cannot be read. */
     loadRows: (slug: string) => Promise<PickRow[]>;
     /** the places chosen when the dialog opens (Summarize: the list's gazetteer places). */
@@ -86,7 +90,8 @@
     start = "chooser",
     theme,
     colors,
-    mapOf,
+    drawn = [],
+    fallback = null,
     loadRows,
     value = [],
     initial,
@@ -96,8 +101,9 @@
     onclose,
   }: Props = $props();
 
-  // what the element starts with, once: a new client or value later would reset it
+  // what the element starts with, once: a new client, fallback or value later would reset it
   const startClient = untrack(() => client);
+  const startFallback = untrack(() => fallback);
   const startValue = untrack(() => value.map((p) => ({ ...p })));
   const startIds = startValue.map((p) => p.id);
   const startAt = untrack(() => (start === "places" ? firstSlug : null));
@@ -111,6 +117,10 @@
   let sel = $state.raw<string[]>(startIds);
   let chosen = $state.raw<PickedPlace[]>(
     startValue.map((p) => ({ id: p.id, name: p.name, collection: null })),
+  );
+  /** the element's `selectionByCollection`: the chosen places under the collection each was chosen in */
+  let byColl = $state.raw<Record<string, CollectionChoice>>(
+    startIds.length ? { "": { all: false, ids: startIds } } : {},
   );
   let view = $state<PlacePickerViewDetail["view"] | null>(null);
   let shownSlug = $state<string | null>(null);
@@ -157,6 +167,7 @@
     picker.value = [...sel, ...add.map((id) => ({ id, name: names.get(id) || id, collection: s }))];
     sel = picker.value;
     chosen = picker.places;
+    byColl = picker.selectionByCollection;
   }
 
   const labelOf = (s: string) => offered.find((c) => c.slug === s)?.label ?? s;
@@ -164,8 +175,9 @@
   /**
    * The choice per collection, as the host reads it: each collection the picker listed, its places and the chosen
    * ones; then the places chosen outside those lists (a search hit, a collection whose list could not be read), by
-   * the collection each was chosen in, as places not listed; then the places the dialog opened with that are no
-   * longer chosen and no list above holds (a chip's ×), as a listed choice of none of them, so they leave.
+   * the collection each was chosen in (the element's `selectionByCollection`), as places not listed; then the places
+   * the dialog opened with that are no longer chosen and no list above holds (a chip's ×), as a listed choice of
+   * none of them, so they leave.
    */
   const results = $derived.by<PickerResult[]>(() => {
     const on = new Set(sel);
@@ -183,14 +195,12 @@
         selected: new Set(v.rows.filter((r) => on.has(r.id)).map((r) => r.id)),
       });
     }
-    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- read in this derivation only
-    const by = new Map<string, PickRow[]>();
-    for (const p of chosen) {
-      if (!on.has(p.id) || covered.has(p.id)) continue;
-      const k = p.collection ?? "";
-      by.set(k, [...(by.get(k) ?? []), { id: p.id, name: p.name, areaKm2: null, bbox: null }]);
-    }
-    for (const [s, rows] of by) {
+    const names = new Map(chosen.map((p) => [p.id, p.name]));
+    for (const [s, c] of Object.entries(byColl)) {
+      const rows = c.ids
+        .filter((id) => !covered.has(id))
+        .map((id) => ({ id, name: names.get(id) ?? id, areaKm2: null, bbox: null }));
+      if (!rows.length) continue;
       out.push({
         slug: s,
         label: labelOf(s),
@@ -234,21 +244,32 @@
     shown = false;
   }
 
+  // ---- the place under the pointer: the binding lights it and its row; its name beside the pointer is this app's ----
+
+  let hoverId: string | null = null;
+  let tip = $state<{ x: number; y: number; name: string; id: string; left: boolean } | null>(null);
+
+  const nameOf = (id: string) =>
+    (shownSlug ? visits[shownSlug]?.rows.find((r) => r.id === id)?.name : null) || id;
+
   // ---- the element's events ----
 
-  let focusedOnce = false;
   let fitted: string | null = null;
 
   function onChange(e: Event) {
     const d = (e as CustomEvent<PlacePickerChangeDetail>).detail;
     sel = d.ids;
     chosen = d.places;
+    byColl = d.byCollection;
   }
 
   function onView(e: Event) {
     const d = (e as CustomEvent<PlacePickerViewDetail>).detail;
     view = d.view;
     if (el) offered = el.offered;
+    // a new view starts with no place under the pointer (the element drops its hover without an event)
+    hoverId = null;
+    tip = null;
     if (d.view === "places" && d.collection) {
       const s = d.collection.slug;
       shownSlug = s;
@@ -258,31 +279,9 @@
         fitted = s;
         handle.flyToBounds(d.bounds, { padding: 28 });
       }
-    } else {
-      setHover(null);
     }
-    if (d.view === "chooser") focusStart();
-    else if (d.view === "places") focusedOnce = true;
     // the map in the element's slot was hidden on the chooser: it takes its size again
     requestAnimationFrame(() => handle?.map.resize());
-  }
-
-  /** the chooser opens with the focus on its entry for `slug` (the collection used last), once. The element has no
-   * way to name the entry it starts on, so the entry is focused in its (open) shadow root: its own focus handler
-   * then makes it the chooser's tab stop. */
-  function focusStart(tries = 20) {
-    if (focusedOnce || gone) return;
-    const entry = el?.shadowRoot?.querySelector<HTMLElement>(
-      `[data-r=chooser] .entry[data-slug="${CSS.escape(untrack(() => firstSlug))}"]`,
-    );
-    if (!entry) return;
-    // the Modal opens its <dialog> (and focuses it) after this component's first effects: until it is open, nothing
-    // in it can take the focus, so this tries again on the next frames
-    entry.focus();
-    if (el?.shadowRoot?.activeElement === entry) {
-      focusedOnce = true;
-      entry.scrollIntoView?.({ block: "nearest" });
-    } else if (tries > 0) requestAnimationFrame(() => focusStart(tries - 1));
   }
 
   function onHover(e: Event) {
@@ -307,8 +306,10 @@
     if (picker.offered.length && !picker.collection) {
       offered = picker.offered;
       view = "chooser";
-      if (untrack(() => start) === "chooser") focusStart();
     }
+    // the chooser opens with the focus on its start entry (`focus-slug`): the element waits for the manifest and for
+    // the Modal's <dialog> to open
+    if (untrack(() => start) === "chooser") picker.focus();
     return () => {
       picker.removeEventListener("om-place-picker-change", onChange);
       picker.removeEventListener("om-place-picker-view", onView);
@@ -317,135 +318,18 @@
     };
   });
 
-  // ---- Tab inside the dialog, through the element's shadow tree ----
-  // The Modal keeps Tab inside a dialog by its light-DOM controls, so it cannot see the element's own (the search,
-  // the table, the chips after the host's buttons): this dialog wraps Tab itself, over every control in the order
-  // the browser visits them (the flat tree: shadow roots and slots followed), and keeps the Modal's out of it.
-
-  let wrapEl: HTMLDivElement | undefined = $state();
-  const TABBABLE = "button, [href], input, select, textarea, [tabindex]";
-
-  function tabbables(root: Element): HTMLElement[] {
-    const out: HTMLElement[] = [];
-    const visit = (node: Element) => {
-      if (node instanceof HTMLSlotElement) {
-        for (const a of node.assignedElements({ flatten: true })) visit(a);
-        return;
-      }
-      if (
-        node instanceof HTMLElement &&
-        node.matches(TABBABLE) &&
-        node.tabIndex >= 0 &&
-        !(node as HTMLButtonElement).disabled &&
-        (typeof node.checkVisibility !== "function" || node.checkVisibility())
-      )
-        out.push(node);
-      for (const k of node.shadowRoot ? node.shadowRoot.children : node.children) visit(k);
-    };
-    visit(root);
-    return out;
-  }
-
-  function deepActive(): Element | null {
-    let a = document.activeElement;
-    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
-    return a;
-  }
-
-  function onTab(e: KeyboardEvent) {
-    if (e.key !== "Tab") return;
-    const dialog = wrapEl?.closest("dialog");
-    if (!dialog) return;
-    const all = tabbables(dialog);
-    if (!all.length) return;
-    const active = deepActive();
-    // the browser moves the focus; only the two ends wrap
-    e.stopPropagation();
-    if (!e.shiftKey && active === all[all.length - 1]) {
-      e.preventDefault();
-      all[0].focus();
-    } else if (e.shiftKey && active === all[0]) {
-      e.preventDefault();
-      all[all.length - 1].focus();
-    }
-  }
-
-  $effect(() => {
-    const dialog = wrapEl?.closest("dialog");
-    if (!dialog) return;
-    // capture: before the Modal's own listener on the same dialog
-    dialog.addEventListener("keydown", onTab, true);
-    return () => dialog.removeEventListener("keydown", onTab, true);
-  });
-
-  // ---- hover, shared by the table and the map ----
-
-  let hoverId = $state<string | null>(null);
-  let tip = $state<{ x: number; y: number; name: string; id: string; left: boolean } | null>(null);
-
-  function setHover(id: string | null) {
-    hoverId = id;
-    if (id === null) tip = null;
-  }
-
   // ---- the map ----
 
   let mapEl: HTMLDivElement | undefined = $state();
   let handle = $state.raw<MapHandle | null>(null);
+  let binding: PickerMapBinding | null = null;
   let basemapStyle = $state.raw<CartoStyleLike | undefined>(undefined);
-  /** the feature states the map holds: which collection's source, its chosen places, its hovered place. */
-  let appliedSlug: string | null = null;
-  let applied: ReadonlySet<string> = new Set();
-  let appliedSelection: readonly string[] | null = null;
-  let appliedHover: string | null = null;
-
-  const shownMap = $derived(shownSlug ? mapOf(shownSlug) : null);
-  const hitLayer = $derived(shownMap ? pickerHitLayerId(shownMap.map.kind) : null);
-
-  function syncStates() {
-    const map = handle?.map;
-    const spec = shownMap?.map;
-    if (!map || !spec || !shownSlug) return;
-    const source = map.getSource(PICKER_SOURCE_ID) as { url?: string } | undefined;
-    // the style is applied a tick later: until the map's source is this collection's, there is nothing to set
-    if (!source || source.url !== `pmtiles://${spec.pmtiles}`) return;
-    const at = (id: string) => ({ source: PICKER_SOURCE_ID, sourceLayer: spec.sourceLayer, id });
-    if (appliedSlug !== shownSlug) {
-      // another collection's source: it starts with no state
-      appliedSlug = shownSlug;
-      applied = new Set();
-      appliedSelection = null;
-      appliedHover = null;
-    }
-    if (appliedSelection !== sel) {
-      const next = new Set(sel);
-      const { on, off } = stateChanges(applied, next);
-      for (const id of off) map.setFeatureState(at(id), { on: false });
-      for (const id of on) map.setFeatureState(at(id), { on: true });
-      applied = next;
-      appliedSelection = sel;
-    }
-    if (appliedHover !== hoverId) {
-      if (appliedHover !== null) map.setFeatureState(at(appliedHover), { hover: false });
-      if (hoverId !== null) map.setFeatureState(at(hoverId), { hover: true });
-      appliedHover = hoverId;
-    }
-  }
-
-  function placeAt(point: { x: number; y: number }): { id: string; name: string } | null {
-    const map = handle?.map;
-    if (!map || !hitLayer || !shownMap || !map.getLayer(hitLayer)) return null;
-    // the place under the pointer, else the one within a few pixels of it (`hitQueries`: always an array)
-    for (const query of hitQueries(point, shownMap.map.kind)) {
-      const place = placeOfFeatures(map.queryRenderedFeatures(query, { layers: [hitLayer] }));
-      if (place) return place;
-    }
-    return null;
-  }
+  /** the shown collection's source and layers, as the binding hands them for this app's one style */
+  let pickerStyle = $state.raw<PickerStyle | null>(null);
 
   /** the map is made the first time a collection's places are shown (its slot is laid out from then on). */
   function mountMapOnce() {
-    if (handle || !mapEl) return;
+    if (handle || !mapEl || !el) return;
     const h = createMap(mapEl, {
       theme,
       projection: "mercator",
@@ -454,35 +338,30 @@
     const map = h.map;
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
-    map.on("styledata", syncStates);
+    // the binding adds no layer and never moves the map: its source and layers go into the style below
+    binding = bindPickerMap(el, map, {
+      addLayers: false,
+      fit: false,
+      scheme: schemeOf(theme),
+      colors,
+      onstyle: (s) => {
+        if (!gone) pickerStyle = s;
+      },
+    });
+    // after the binding's own: the hover event of the place under the pointer has been answered by now
     map.on("mousemove", (e) => {
-      const place = placeAt(e.point);
-      map.getCanvas().style.cursor = place ? "pointer" : "";
-      if (!place) {
-        if (hoverId !== null) el?.hover(null);
-        tip = null;
-        return;
-      }
-      const known = shownSlug ? visits[shownSlug]?.rows.find((r) => r.id === place.id) : null;
-      tip = {
-        x: e.point.x,
-        y: e.point.y,
-        name: known?.name || place.name || place.id,
-        id: place.id,
-        left: e.point.x > map.getContainer().clientWidth / 2,
-      };
-      // the element lights its row (and scrolls it into view) and answers with its hover event
-      if (hoverId !== place.id) el?.hover(place.id);
+      tip = hoverId
+        ? {
+            x: e.point.x,
+            y: e.point.y,
+            name: nameOf(hoverId),
+            id: hoverId,
+            left: e.point.x > map.getContainer().clientWidth / 2,
+          }
+        : null;
     });
     map.on("mouseout", () => {
       tip = null;
-      el?.hover(null);
-    });
-    map.on("click", (e) => {
-      const place = placeAt(e.point);
-      if (!place || !el || busy) return;
-      // `listed`: a place of the tiles that the collection's list does not hold is not chosen
-      el.toggle(place.id, { name: place.name, collection: shownSlug, listed: true });
     });
     handle = h;
     // the test and automation seam, as the shell's `__atlasMap`: nothing a viewer could not read off the page
@@ -500,6 +379,8 @@
   onMount(() => () => {
     gone = true;
     delete (window as unknown as { __atlasPickerMap?: unknown }).__atlasPickerMap;
+    binding?.destroy();
+    binding = null;
     handle?.destroy();
     handle = null;
   });
@@ -507,24 +388,9 @@
   // the ONE style of the picker's map: the basemap and the shown collection's places, painted by feature state
   $effect(() => {
     const h = handle;
-    const m = shownMap;
     if (!h) return;
     const base = composeStyle({ theme, projection: "mercator", basemapStyle });
-    h.applyStyle(
-      withPicker(base, m?.map ?? null, {
-        line: m?.paint.line ?? colors.chosen,
-        fill: m?.paint.fill ?? colors.chosen,
-        chosen: colors.chosen,
-        hover: colors.hover,
-      }),
-    );
-  });
-
-  $effect(() => {
-    void sel;
-    void hoverId;
-    void shownMap;
-    if (handle) syncStates();
+    h.applyStyle(withPicker(base, pickerStyle));
   });
 
   /** the whole collection framed again (the map's own button; the element has "Show all on the map" too). */
@@ -538,13 +404,7 @@
 </script>
 
 <Modal open={open && shown} {title} size="xl" {onclose}>
-  <div
-    class="picker"
-    bind:this={wrapEl}
-    data-testid="place-picker"
-    data-slug={shownSlug}
-    data-view={view}
-  >
+  <div class="picker" data-testid="place-picker" data-slug={shownSlug} data-view={view}>
     <om-place-picker
       bind:this={el}
       client={startClient}
@@ -552,6 +412,9 @@
       collections={slugs.join(",")}
       kinds={kinds.join(" ")}
       collection={startAt}
+      fallback={startFallback}
+      drawn={drawn.join(",")}
+      focus-slug={firstSlug}
       group-by="authority"
       max={String(max)}
       theme={schemeOf(theme)}

@@ -1,7 +1,7 @@
 // the map half of the place picker: the picker's source and layers, the hit test and the feature-state changes. One test
 // per rule. The rules were the Atlas's own (`src/lib/placePicker/mapStyle.ts` until 0.13.0) and are
-// `@oceanmetrics/places-ui/map`'s since 0.14.0, held here to them; `withPicker` (one composed style, the tiles' credit)
-// is this app's, `src/places/pickerMap.ts`.
+// `@oceanmetrics/places-ui/map`'s since 0.14.0, held here to them; `withPicker` (the binding's source and layers folded
+// into one composed style) is this app's, `src/places/pickerMap.ts`.
 import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
 import { describe, expect, it } from "vitest";
 import {
@@ -18,9 +18,11 @@ import {
   PICKER_HIT_SLACK,
   placeOfFeatures,
   stateChanges,
+  type PickerMapSpec,
   type PickerPaint,
+  type PickerStyle,
 } from "@oceanmetrics/places-ui/map";
-import { withPicker, type PickerMapSpec } from "../../src/places/pickerMap";
+import { withPicker } from "../../src/places/pickerMap";
 
 const SPEC: PickerMapSpec = {
   pmtiles: "https://data.example/gazetteer/noaa_sanctuaries/places.pmtiles",
@@ -39,11 +41,15 @@ const HOVER = ["boolean", ["feature-state", "hover"], false];
 
 describe("pickerSource", () => {
   it("reads the collection's PMTiles and promotes place_id to the feature id, so a state can be set by id", () => {
-    expect(pickerSource(SPEC)).toEqual({
+    expect(pickerSource({ ...SPEC, attribution: null })).toEqual({
       type: "vector",
       url: "pmtiles://https://data.example/gazetteer/noaa_sanctuaries/places.pmtiles",
       promoteId: { noaa_sanctuaries: "place_id" },
     });
+  });
+
+  it("carries the collection's credit (places-ui 0.2.0; the Atlas added it itself before)", () => {
+    expect(pickerSource(SPEC)).toMatchObject({ attribution: "ONMS credit." });
   });
 });
 
@@ -104,10 +110,16 @@ describe("withPicker", () => {
     sources: { carto: { type: "vector" as const, url: "https://tiles.example/carto.json" } },
     layers: [{ id: "background", type: "background" as const, paint: {} }],
   };
+  /** what `bindPickerMap(..., { addLayers: false })` hands `onstyle` for a collection */
+  const styleOf = (spec: PickerMapSpec): PickerStyle => ({
+    sourceId: PICKER_SOURCE_ID,
+    source: pickerSource(spec),
+    layers: pickerLayers(spec, PAINT),
+  });
 
   it("puts the picker's source and layers on top of the host's style, for every kind, as a valid style", () => {
     for (const kind of ["polygon", "line", "point"] as const) {
-      const style = withPicker(base, { ...SPEC, kind }, PAINT);
+      const style = withPicker(base, styleOf({ ...SPEC, kind }));
       expect(Object.keys(style.sources)).toEqual(["carto", PICKER_SOURCE_ID]);
       expect(style.layers[0].id).toBe("background");
       expect(style.layers.slice(1).map((l) => l.id)).toEqual(
@@ -117,24 +129,23 @@ describe("withPicker", () => {
     }
   });
 
-  it("the picker's source carries the collection's credit (this app's), and none when it has none", () => {
-    expect(withPicker(base, SPEC, PAINT).sources[PICKER_SOURCE_ID]).toEqual({
+  it("the picker's source carries the collection's credit (the package's), and none when it has none", () => {
+    expect(withPicker(base, styleOf(SPEC)).sources[PICKER_SOURCE_ID]).toEqual({
       type: "vector",
       url: "pmtiles://https://data.example/gazetteer/noaa_sanctuaries/places.pmtiles",
       promoteId: { noaa_sanctuaries: "place_id" },
       attribution: "ONMS credit.",
     });
     expect(
-      withPicker(base, { ...SPEC, attribution: "" }, PAINT).sources[PICKER_SOURCE_ID],
+      withPicker(base, styleOf({ ...SPEC, attribution: "" })).sources[PICKER_SOURCE_ID],
     ).not.toHaveProperty("attribution");
   });
 
   it("replaces an earlier picker collection, never doubles it", () => {
-    const first = withPicker(base, SPEC, PAINT);
+    const first = withPicker(base, styleOf(SPEC));
     const second = withPicker(
       first,
-      { ...SPEC, pmtiles: "https://data.example/other.pmtiles", kind: "point" },
-      PAINT,
+      styleOf({ ...SPEC, pmtiles: "https://data.example/other.pmtiles", kind: "point" }),
     );
     expect(second.layers.map((l) => l.id)).toEqual(["background", PICKER_CIRCLE_ID]);
     expect(second.sources[PICKER_SOURCE_ID]).toMatchObject({
@@ -143,14 +154,14 @@ describe("withPicker", () => {
   });
 
   it("without a collection it is the host's style, less any picker parts", () => {
-    const style = withPicker(withPicker(base, SPEC, PAINT), null, PAINT);
+    const style = withPicker(withPicker(base, styleOf(SPEC)), null);
     expect(style.layers.map((l) => l.id)).toEqual(["background"]);
     expect(Object.keys(style.sources)).toEqual(["carto"]);
   });
 
   it("does not change the style it was given", () => {
     const copy = JSON.parse(JSON.stringify(base));
-    withPicker(base, SPEC, PAINT);
+    withPicker(base, styleOf(SPEC));
     expect(base).toEqual(copy);
   });
 });

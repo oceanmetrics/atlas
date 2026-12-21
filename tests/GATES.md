@@ -30,7 +30,7 @@ measured, 11 to 17 minutes while the machine was busy; every spec builds a softw
 minutes that would justify adding it to `pages.yml`. Playwright-gated seeded faults are still not kept; re-add them with their specs as needed.
 The upstream inventory is in the upstream repository's history.
 
-## Seeded faults wired into `npm run test:faults` (`69` listed here)
+## Seeded faults wired into `npm run test:faults` (`72` listed here)
 
 | id                                          | the fault                                                                                                                                                                                                | gate                                                                                                         |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -105,3 +105,4 @@ The upstream inventory is in the upstream repository's history.
 | `ov-subset-id-unescaped`                    | `ovp=` / `ovx=` write a place id as it is: an id holding a comma or a semicolon reads back as two places, or as another collection's pair                                                                | `tests/gazetteer/overlayUrl.test.ts -t survives`                                                             |
 | `picker-subset-longer-list-written`         | subsetFor() writes the longer of 'only these' and 'all but these': 3 of 18 chosen becomes all but the other 15                                                                                           | `tests/placePicker/selection.test.ts -t subsetFor`                                                           |
 | `picker-statically-imported`                | a host imports the picker dialog statically: the shared element and its dialog ride in the first load of every page that shows the Layers panel                                                          | `tests/placePicker/wiring.test.ts -t no static import`                                                       |
+| `picker-binding-adds-layers`                | the picker dialog binds its map with `addLayers: true`: the package's `bindPickerMap` adds a source and layers to the live map beside the one composed style (0.15.0)                                    | `tests/placePicker/wiring.test.ts -t addLayers: false and fit: false`                                        |
