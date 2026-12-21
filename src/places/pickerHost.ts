@@ -10,6 +10,7 @@ import {
   authorityGroups,
   chooserOrder,
   offeredCollections,
+  wholeEntry,
   type LayerLike,
   type PickRow,
   type PlaceKind,
@@ -100,9 +101,10 @@ export function builtInLayer(tiles: {
 }
 
 /** the most places the Layers panel's picker holds: no cap of its own (Draw takes any number of a collection's places,
- * the largest holds about 13,000; `MAX_PICK_ROWS` of `resolve.ts`), only the element's need for one. A whole
- * collection as one entry (places-ui 0.2.0 `choose-all="collection"`) would not lift it: "all but these" (`ovx`) is
- * every other place chosen one by one, which the element's cap must hold. */
+ * the largest holds about 13,000; `MAX_PICK_ROWS` of `resolve.ts`), only the element's need for one. Its Choose all
+ * takes a whole collection as one entry (`choose-all="collection"`, since 0.16.0), which does not lift the cap: "all
+ * but these" (`ovx`, a place of a whole collection unticked) is every other place chosen one by one again, which the
+ * element's cap must hold. */
 export const MAX_PICK = 100_000;
 
 // ---- the collection used last, shared by both hosts for the session ----
@@ -153,18 +155,21 @@ export function pickerColors(theme: ResolvedTheme): { chosen: string; hover: str
 // ---- the Layers panel: which places of one collection are drawn ----
 
 /**
- * The places ticked when the picker opens on a place layer: what the map draws of it. A layer that is on
- * draws its subset, or every place without one; a layer that is off draws none, unless a subset was kept
- * for it (switching it on again brings those back). When the places could not be listed (`rows` null),
- * only an "only these" subset can be shown.
+ * The places ticked when the picker opens on a place layer (`slug`): what the map draws of it. A layer that is on
+ * draws its subset, or without one the whole collection, chosen as one entry (`coll:<slug>`, as the picker's Choose
+ * all chooses it here: `choose-all="collection"`); a layer that is off draws none, unless a subset was kept for it
+ * (switching it on again brings those back). When the places could not be listed (`rows` null), only an "only these"
+ * subset can be shown.
  */
 export function layerInitial(
   on: boolean,
   subset: OvSubset | null,
   rows: readonly PickRow[] | null,
+  slug: string,
 ): string[] {
   if (!rows) return subset?.mode === "only" ? [...subset.ids] : [];
   if (!on && !subset) return [];
+  if (!subset) return [wholeEntry(slug)];
   return [
     ...selectedFrom(
       subset,

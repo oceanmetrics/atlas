@@ -243,11 +243,16 @@ test("Layers: none on is one sentence and a button; Add boundaries opens the cho
     )
     .toEqual(["FXP:CHAN", "FXP:KEYS"]);
 
-  // the row's count reopens on the places, no chooser; "Choose all" then Draw is every place again
+  // the row's count reopens on the places, no chooser; "Choose all" then Draw is every place again. Choose all takes
+  // the collection whole, one entry and one chip (`choose-all="collection"`, 0.16.0)
   await openFromRow(page);
   await expect(page.getByRole("dialog", { name: "Places to draw" })).toBeVisible();
   await expect(count(page)).toContainText("5 places · 2 chosen");
   await chooseAll(page).click();
+  await expect(count(page)).toContainText("5 places · all chosen");
+  await expect(part(page, "[data-r=chips] .chip > span")).toHaveText([
+    "All 5 of Fixture sanctuaries",
+  ]);
   await expect(page.getByTestId("place-picker-draw")).toHaveText("Draw all 5");
   await page.getByTestId("place-picker-draw").click();
   await expect.poll(() => param(page, "ovp")).toBeNull();
@@ -297,15 +302,6 @@ test("the map and the table are one selection: a click on a place ticks its row,
 }) => {
   await boot(page, "&ov=fx_picker");
   await openFromRow(page);
-  // every place of a drawn boundary is ticked when it opens; none, to start this test from nothing
-  await expect(count(page)).toContainText("5 places · 5 chosen");
-  await chooseNone(page).click();
-
-  // a click on a polygon of the picker's map chooses it
-  const keys = await pickerPoint(page, KEYS);
-  await page.mouse.click(keys.x, keys.y);
-  await expect(page.getByRole("checkbox", { name: "Keys Reef Area" })).toBeChecked();
-  await expect(count(page)).toContainText("5 places · 1 chosen");
   const state = (id: string) =>
     page.evaluate(
       (placeId) =>
@@ -316,6 +312,23 @@ test("the map and the table are one selection: a click on a place ticks its row,
         }),
       id,
     );
+  // a boundary drawn whole opens as its whole collection (one entry, 0.16.0), every row ticked and every place lit on
+  // the map (places-ui 0.3.0 lights a whole collection, here where the binding adds no layer)
+  await expect(count(page)).toContainText("5 places · all chosen");
+  await expect(page.getByRole("checkbox", { name: "Gulf Banks Area" })).toBeChecked();
+  await pickerPoint(page, KEYS);
+  await expect.poll(async () => (await state("FXP:KEYS")).on).toBe(true);
+  await expect.poll(async () => (await state("FXP:GULF")).on).toBe(true);
+  // none, to start this test from nothing: the places go dark
+  await chooseNone(page).click();
+  await expect(count(page)).toContainText("5 places · 0 chosen");
+  await expect.poll(async () => (await state("FXP:KEYS")).on).toBe(false);
+
+  // a click on a polygon of the picker's map chooses it
+  const keys = await pickerPoint(page, KEYS);
+  await page.mouse.click(keys.x, keys.y);
+  await expect(page.getByRole("checkbox", { name: "Keys Reef Area" })).toBeChecked();
+  await expect(count(page)).toContainText("5 places · 1 chosen");
   await expect.poll(async () => (await state("FXP:KEYS")).on).toBe(true);
 
   // a tick in the table paints the place on the map
@@ -535,11 +548,16 @@ test.describe("at 390 px", () => {
     await expect(rows(page).first()).toBeVisible();
     await expect(count(page)).toContainText("5 places · 1 chosen");
 
-    expect((await inView(page, "place-picker-map")).height).toBeGreaterThan(100);
+    // on a phone the map is a band above the table, 8rem to 12rem (places-ui 0.3.1, `--om-place-picker-map-band`), and
+    // the pane scrolls: the filter is in view, the table and its pager after the pane is scrolled to them
+    const band = (await inView(page, "place-picker-map")).height;
+    expect(band).toBeGreaterThanOrEqual(128);
+    expect(band).toBeLessThanOrEqual(192);
+    await inView(page, "#filter");
+    await part(page, "[data-r=scroll]").scrollIntoViewIfNeeded();
     const listBox = await inView(page, "[data-r=scroll]");
     expect(listBox.width).toBeGreaterThan(280);
     expect(listBox.height).toBeGreaterThan(150);
-    await inView(page, "#filter");
     await inView(page, "place-picker-draw");
     await inView(page, "place-picker-summarize");
     expect(await noSideways(page)).toBe(true);

@@ -76,10 +76,12 @@ A failed fetch never removes the token: the place stays in the link and the list
 
 ## Decisions to know about
 
-- **The client is the npm package.** `@oceanmetrics/places` ^0.6.0 (`oceanmetrics/platform`
+- **The client is the npm package.** `@oceanmetrics/places` ^0.7.0 (`oceanmetrics/platform`
   `packages/places`) is a dependency; until atlas 0.4.1 a trimmed copy of 0.1.3 lived in
-  `src/lib/gazetteer/vendor/`. `resolve.ts` is the one module that calls it (`createClient`, `getPlace`
-  with `unwrap` and `slug`, `listLayers`, `creditsFor`, `search`) and is reached only by dynamic
+  `src/lib/gazetteer/vendor/`. Its `search` is the one place search of every app since 0.7.0 (Atlas 0.16.0): the
+  places page's ranking, one typo forgiven (`montery` finds Monterey Bay), and `searchWithTotal` for "8 of 250
+  places". `resolve.ts` is the one module that calls it (`createClient`, `getPlace`
+  with `unwrap` and `slug`, `listLayers`, `creditsFor`, `search`, `searchWithTotal`) and is reached only by dynamic
   `import()`; elsewhere only its types are imported (`import type`, erased), so neither the client nor
   hyparquet enters the static graph (`tests/gazetteer/lazyImports.test.ts`, the size budget). Its
   `hyparquet ^1.30.1` / `hyparquet-compressors ^1.1.1` resolve to the atlas's own exact pins (1.31.3 /
@@ -175,7 +177,10 @@ never its files (`layerInfo.ts` `downloadable`).
   said. This app's own rules stay here: `src/places/pickerSubset.ts` (the subset a choice makes: the shorter of "only
   these" and "all but these", and the words "3 of 18"), `pickerHost.ts` (the two outcomes, the cap of the list, the
   collection used last), `pickerMap.ts` (`withPicker`: the package's source and layers in this app's one composed style).
-- **`PlacePickerDialog.svelte` only wires the element** (places-ui 0.2.0 since 0.15.0): the shared `Modal` (dialog role,
+- **`PlacePickerDialog.svelte` only wires the element** (places-ui 0.3.1 since 0.16.0; the element lays out its map:
+  beside the table it is the pane's height and the table scrolls in its own box with the pager in view, on a phone a
+  band of 8rem to 12rem above the table in a pane that scrolls; the dialog sets the picker's height,
+  `--om-place-picker-height`, never the map's): the shared `Modal` (dialog role,
   Escape, focus back to the opener; its Tab trap wraps on its first and last light-DOM controls, the close button and the
   host's last button, which the element puts after its chips), its own map in the element's `map` slot through
   `createMap` and `composeStyle` + `withPicker` (one style, `applyStyle`), kept in step with the element by the package's
@@ -189,10 +194,16 @@ never its files (`layerInfo.ts` `downloadable`).
   (`src/places/pickerHost.ts`: what Apply means for a layer and for the list, the words of the toast) as one lazy kit
   (`src/places/pickerKit.ts`), on the first open: nothing of the picker is in the static graph
   (`tests/placePicker/wiring.test.ts`). The element and the app share one gazetteer client (`resolve.ts`
-  `pickerClient`, which re-bases a row's PMTiles onto the data base, as the Layers panel's), so the manifest and the
-  index (one GET) are read once for both; the rows of a collection the dialog hands the host come from
-  `listCollectionPlaces()`. The Layers panel's cap stays `MAX_PICK`: "all but these" (`ovx`) is every other place
-  chosen one by one, so 0.2.0's whole collection as one entry (`choose-all="collection"`) is not used.
+  `pickerClient`, which re-bases a row's PMTiles onto the data base, as the Layers panel's, and passes the search's
+  total on, so the picker's search says "8 of 250 places"), so the manifest and the index (one GET) are read once for
+  both; the rows of a collection the dialog hands the host come from `listCollectionPlaces()`.
+- **A whole collection is one entry in the Layers panel's picker** (0.16.0): Draw takes a collection whole (`ov=<slug>`
+  with no `ovp=`/`ovx=`), so its Choose all chooses `coll:<slug>` (`chooseAll="collection"`, places-ui's
+  `choose-all`), one chip ("All 285 of Exclusive Economic Zones"), and a boundary drawn whole opens as that entry
+  (`layerInitial`); the map lights every place of it (places-ui 0.3.0). The dialog counts every listed place of a whole
+  collection as chosen (`pickerSubset.ts` `chosenOf`), so Draw says "Draw all 285" and Summarize these adds what fits.
+  Unticking a place of it sets the collection place by place again, all but that one (`ovx`), which is why the cap
+  stays `MAX_PICK`. Summarize's picker keeps choosing places one by one under its cap of 50 (`src/places/limits.ts`).
 - **A large collection** (ProtectedSeas, 13,061 places): the table shows 100 rows a page and the map
   draws the collection's own PMTiles, the same tiles the layer draws, so nothing is loaded per place. A
   choice that neither list can say in 100 ids is refused in the dialog with its reason.

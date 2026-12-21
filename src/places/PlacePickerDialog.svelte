@@ -4,10 +4,12 @@
   // in its `actions` slot. The element is the chooser (the collections under their authority, the ones the map draws
   // marked, the host's fallback when the manifest cannot be read), the one search over places and collections, a
   // collection's places as a table, the cap and the start entry; this file only wires it to the map and to the host.
-  // Its selection is place ids; this file hands the host the choice per collection the picker showed (`PickerResult`:
-  // the collection's places as listed and the ones chosen), which is what the host's two outcomes (Draw, Summarize
-  // these: `pickerHost.ts`) read. Nothing here reads the URL or the gazetteer: the host hands in the gazetteer
-  // client, the rows loader, the first choice and its actions, and takes the result.
+  // Its selection is place ids, and with `chooseAll="collection"` (the Layers panel) a whole collection as one entry
+  // (`coll:<slug>`); this file hands the host the choice per collection the picker showed (`PickerResult`: the
+  // collection's places as listed and the ones chosen, every one of a whole collection: `pickerSubset.ts` `chosenOf`),
+  // which is what the host's two outcomes (Draw, Summarize these: `pickerHost.ts`) read. Nothing here reads the URL or
+  // the gazetteer: the host hands in the gazetteer client, the rows loader, the first choice and its actions, and takes
+  // the result.
   //
   // The map is this app's own (`createMap`, one composed style: `pickerMap.ts` folds the package's source and layers
   // into it). The package's `bindPickerMap` keeps the map and the element in step (feature states for chosen and
@@ -26,7 +28,7 @@
     PlacePickerViewDetail,
     PlacesClient,
   } from "@oceanmetrics/places-ui";
-  import { unionBounds } from "@oceanmetrics/places-ui";
+  import { unionBounds, wholeEntry } from "@oceanmetrics/places-ui";
   import {
     bindPickerMap,
     type PickerMapBinding,
@@ -40,6 +42,7 @@
   import { composeStyle } from "../lib/map/style";
   import type { ResolvedTheme } from "../lib/state/types";
   import { withPicker } from "./pickerMap";
+  import { chosenOf } from "./pickerSubset";
   import type { PickerAction, PickerResult } from "./pickerHost";
 
   type Kind = "polygon" | "line" | "point";
@@ -73,6 +76,9 @@
     initial: (slug: string, rows: readonly PickRow[] | null) => Iterable<string>;
     /** the most places the selection may hold (Summarize: what the list has room for). */
     max: number;
+    /** what Choose all (no filter) chooses: the places one by one (default; Summarize, whose list holds places), or
+     * the whole collection as one entry (`collection`; the Layers panel, where Draw takes a collection whole). */
+    chooseAll?: "places" | "collection";
     /** the footer's buttons for the choice as it stands: every collection's choice and the one shown. */
     actions: (results: readonly PickerResult[], shown: PickerResult | null) => PickerAction[];
     /** the choice in every collection the picker showed, the collection it was showing, and the action taken. */
@@ -96,6 +102,7 @@
     value = [],
     initial,
     max,
+    chooseAll = "places",
     actions,
     onapply,
     onclose,
@@ -174,10 +181,10 @@
 
   /**
    * The choice per collection, as the host reads it: each collection the picker listed, its places and the chosen
-   * ones; then the places chosen outside those lists (a search hit, a collection whose list could not be read), by
-   * the collection each was chosen in (the element's `selectionByCollection`), as places not listed; then the places
-   * the dialog opened with that are no longer chosen and no list above holds (a chip's ×), as a listed choice of
-   * none of them, so they leave.
+   * ones (every one when it is chosen whole); then the places chosen outside those lists (a search hit, a collection
+   * whose list could not be read), by the collection each was chosen in (the element's `selectionByCollection`), as
+   * places not listed; then the places the dialog opened with that are no longer chosen and no list above holds (a
+   * chip's ×), as a listed choice of none of them, so they leave.
    */
   const results = $derived.by<PickerResult[]>(() => {
     const on = new Set(sel);
@@ -192,7 +199,11 @@
         label: labelOf(s),
         rows: v.rows,
         listed: true,
-        selected: new Set(v.rows.filter((r) => on.has(r.id)).map((r) => r.id)),
+        selected: chosenOf(
+          v.rows.map((r) => r.id),
+          on,
+          byColl[s]?.all === true,
+        ),
       });
     }
     const names = new Map(chosen.map((p) => [p.id, p.name]));
@@ -251,6 +262,9 @@
 
   const nameOf = (id: string) =>
     (shownSlug ? visits[shownSlug]?.rows.find((r) => r.id === id)?.name : null) || id;
+  /** is a place of the shown collection chosen: by its id, or with the whole collection */
+  const isChosen = (id: string) =>
+    sel.includes(id) || (!!shownSlug && sel.includes(wholeEntry(shownSlug)));
 
   // ---- the element's events ----
 
@@ -416,6 +430,7 @@
       drawn={drawn.join(",")}
       focus-slug={firstSlug}
       group-by="authority"
+      choose-all={chooseAll}
       max={String(max)}
       theme={schemeOf(theme)}
     >
@@ -446,7 +461,7 @@
             aria-hidden="true"
           >
             <strong>{tip.name}</strong>
-            <span>{tip.id}{sel.includes(tip.id) ? " · chosen" : ""}</span>
+            <span>{tip.id}{isChosen(tip.id) ? " · chosen" : ""}</span>
           </div>
         {/if}
       </div>

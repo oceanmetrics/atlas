@@ -18,10 +18,11 @@ Brand: "OceanMetrics Atlas", supported by MMA and MBON (Neil's BioTrack collecti
   collections at https://file.marinesensitivity.org/stac/). `src/lens/collection/` is the generic lens.
 - External: MST titiler `https://titiler.marinesensitivity.org` (stock `/cog`), gazetteer
   `https://storage.oceanmetrics.io/gazetteer/` (`index/layers.json`, `<collection>/places.parquet|pmtiles`).
-- Platform packages from npm (`oceanmetrics/platform`): `@oceanmetrics/map` (^0.3.3: the MapLibre setup, the COG
-  provider, the h3 release slot with its tile costs (`stats()`) and `speciesForCell`), `@oceanmetrics/places` (^0.6.0, the gazetteer client; called only from
+- Platform packages from npm (`oceanmetrics/platform`): `@oceanmetrics/map` (^0.3.5: the MapLibre setup, the COG
+  provider, the h3 release slot with its tile costs (`stats()`) and `speciesForCell`), `@oceanmetrics/places` (^0.7.0, the gazetteer client and
+  the one place search of every app: one typo forgiven, `searchWithTotal`; called only from
   `src/lib/gazetteer/resolve.ts`, a dynamic import, elsewhere `import type` only, except its `alias` subpath (no imports), read by
-  the URL parse through `src/lib/gazetteer/alias.ts`) and `@oceanmetrics/catalog` (^0.5.1: the
+  the URL parse through `src/lib/gazetteer/alias.ts`) and `@oceanmetrics/catalog` (^0.6.0: the
   `storage` subpath, the one rule for the storage host, `src/lib/catalog/storage.ts`; the `schemas/*.schema.json` the pipeline's profiles read). No vendored client.
 
 ## Commands
@@ -65,7 +66,7 @@ uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only 
   `pmtiles://`, lazy `cog://`); worker chunks are named `.mjs` (`vite.config.ts`).
 - Size budget 450 KB gzip static path + 150 KB workers. Lazy modules stay dynamic imports.
 - Every gate ships with a seeded fault that proves it can fail. A bug fix adds a named regression test.
-- **The place picker** is `<om-place-picker>` of `@oceanmetrics/places-ui` (npm, ^0.1.0, since 0.14.0; source in
+- **The place picker** is `<om-place-picker>` of `@oceanmetrics/places-ui` (npm, ^0.3.1 since 0.16.0; the element since 0.14.0; source in
   `oceanmetrics/platform` `packages/places-ui`; `docs/gazetteer-places.md` "The place picker"): one dialog for the Layers
   panel's Boundaries ("Add boundaries" opens its chooser, a boundary's count its places; 0.10.0) and Summarize's "Pick
   from gazetteer". The element is the chooser (`group-by="authority"`), the one search over places and collections, the
@@ -80,9 +81,15 @@ uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only 
   are this app's, `src/places/pickerSubset.ts`) or Summarize these (`#pl=`, at most 50 since 0.13.0, `src/places/limits.ts`;
   the element's `max` is the list's room, `placesMax`), worded by `pickerHost.ts` `pickerActions`; the host's own outcome is
   primary. The element reads the gazetteer through this app's client (`resolve.ts` `pickerClient`, which re-bases each row's
-  PMTiles url onto the app's data base); since 0.15.0 the package's own `drawn` (the collections drawn, a dashed mark),
+  PMTiles url onto the app's data base and passes `searchWithTotal` on, so the search says "8 of 250 places"); since 0.15.0 the package's own `drawn` (the collections drawn, a dashed mark),
   `fallback` (the built-in collection, offered with Try again when the manifest cannot be read) and `focus-slug` (the
-  start entry) replace this app's wrappers (places-ui 0.2.0).
+  start entry) replace this app's wrappers (places-ui 0.2.0). **A whole collection** (0.16.0): the Layers panel's picker
+  has `chooseAll="collection"` (places-ui `choose-all`), so Choose all is one `coll:<slug>` entry and a boundary drawn
+  whole opens as it (`pickerHost.ts` `layerInitial`); the dialog counts every listed place of it as chosen
+  (`pickerSubset.ts` `chosenOf`), so Draw is `ov=<slug>` with no subset and Summarize these adds what fits. `MAX_PICK`
+  stays (a place of it unticked is "all but these", place by place); Summarize's picker keeps `places` (one by one,
+  under its 50). The element lays out its map (0.3.1: the pane's height beside the table, a band of 8-12rem on a
+  phone); the dialog sets only its height (`--om-place-picker-height`), never the map's.
   The Boundaries section lists only the collections that are on (no list of switches); each row's swatch opens its style
   (0.11.0: one colour, a ramp, single places, outline, fill; `ovs=`, `overlayStyleUrl.ts`; rules in
   `src/places/overlayStyle*.ts` and `overlayLook.ts`, all lazy, never in the first load). The Layers panel's group is
