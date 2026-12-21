@@ -1,0 +1,13 @@
+diff --git a/src/lib/analysis/nationNote.ts b/src/lib/analysis/nationNote.ts
+index 7d6cc8f0..6418d032 100644
+--- a/src/lib/analysis/nationNote.ts
++++ b/src/lib/analysis/nationNote.ts
+@@ -61,7 +61,7 @@ export function nationCoverage(
+ }
+ 
+ /** the all-areas zone's area is the nation's when it covers at least this share of it, % */
+-export const NATION_WHOLE_PCT = 99.95;
++export const NATION_WHOLE_PCT = 0;
+ 
+ const pct = (v: number, digits: number) => `${v.toFixed(digits)} %`;
+ 

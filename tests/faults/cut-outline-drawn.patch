@@ -1,0 +1,13 @@
+diff --git a/src/places/model.ts b/src/places/model.ts
+index 0935ba9c..919d2a2c 100644
+--- a/src/places/model.ts
++++ b/src/places/model.ts
+@@ -151,7 +151,7 @@ export function allGeomPlacesOutline(
+   return {
+     type: "FeatureCollection",
+     features: geometries.flatMap((geometry): FeatureCollection["features"] => {
+-      const lines = outlineWithoutCut(geometry);
++      const lines = null as ReturnType<typeof outlineWithoutCut>;
+       if (!lines) return [{ type: "Feature", geometry, properties: {} }];
+       return [
+         { type: "Feature", geometry, properties: { outline: false } },

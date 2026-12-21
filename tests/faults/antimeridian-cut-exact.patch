@@ -1,0 +1,13 @@
+diff --git a/src/lib/geo/antimeridian.ts b/src/lib/geo/antimeridian.ts
+index 54efe50a..6d9065f9 100644
+--- a/src/lib/geo/antimeridian.ts
++++ b/src/lib/geo/antimeridian.ts
+@@ -19,7 +19,7 @@ import { closeRing, polygonsOf, type AreaGeometry, type Position, type Ring } fr
+ 
+ /** how far (degrees of longitude) a cut vertex may sit from +/-180: 1e-3, the g1 codec's own
+  * quantum (about 110 m at the equator, 30 m in the Aleutians). ALB's cut vertices are within 3e-4. */
+-export const CUT_TOL = 1e-3;
++export const CUT_TOL = 1e-6;
+ 
+ const shiftRings = (rings: Ring[], dx: number): Ring[] =>
+   rings.map((r) => r.map(([x, y]) => [x + dx, y] as Position));
