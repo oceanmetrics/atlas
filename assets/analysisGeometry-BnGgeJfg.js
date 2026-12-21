@@ -1,0 +1,1 @@
+import{d as e,l as t}from"./placeCodec-CBHb8BZC.js";function n(n){return t(e(n))}export{n as t};
