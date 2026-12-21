@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.17.1 (2026-12-21)
+## 0.17.0 (2026-12-21)
 
 - **The national flower says what its 100 is.** Under the flower in "Across the nation": "100 = the national average:
   a component's amount per km² over every U.S. cell of the scoring grid." For All US waters a second line says why it

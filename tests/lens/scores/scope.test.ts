@@ -216,7 +216,7 @@ describe("national component keys", () => {
   });
 });
 
-// atlas 0.17.1: the owner read "All US waters" at 91 against "100 = national average" and could not
+// atlas 0.17.0: the owner read "All US waters" at 91 against "100 = national average" and could not
 // tell whether that was right. It is: the national average is per km2 over EVERY U.S. cell of the
 // grid (msens `R/share.R`), and the all-areas zone is the union of the region outlines, which leaves
 // some of that area out. A synthetic zone (96 % of the area; 10, 6 and 20 % of three components'

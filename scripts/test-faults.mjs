@@ -1355,7 +1355,7 @@ export const FAULTS = [
       "label follows the layer",
     ],
   },
-  // --- 0.17.1: places cut at the antimeridian, and what the national flower's 100 is ----------------
+  // --- 0.17.0: places cut at the antimeridian, and what the national flower's 100 is ----------------
   {
     id: "antimeridian-cut-exact",
     patch: "tests/faults/antimeridian-cut-exact.patch",

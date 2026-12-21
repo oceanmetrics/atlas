@@ -153,7 +153,7 @@
       hollowAbsent: true,
     };
   });
-  // atlas 0.17.1: the national flower says what its 100 is, and the all-areas zone ("All US waters",
+  // atlas 0.17.0: the national flower says what its 100 is, and the all-areas zone ("All US waters",
   // the union of the region outlines, which leave out part of the nation's area) says why it does not
   // score 100, from its own `pct_nation` companions.
   // The words are a lazy module (`analysis/nationNote.ts`): this panel is on the static path.

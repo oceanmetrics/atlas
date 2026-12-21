@@ -1,4 +1,4 @@
-// analysis/nationNote.ts -- what a national flower's 100 is, said under the flower (atlas 0.17.1).
+// analysis/nationNote.ts -- what a national flower's 100 is, said under the flower (atlas 0.17.0).
 //
 // The owner read "All US waters" at 91 against "100 = national average" and could not tell whether
 // that was right. It is: the national average is per km2 over EVERY U.S. cell of the scoring grid
