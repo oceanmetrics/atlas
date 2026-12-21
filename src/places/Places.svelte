@@ -186,7 +186,7 @@
     kit && pickOpen ? kit.host.firstPickSlug(pickOrder, kit.host.lastPick()) : null,
   );
   const overlayOf = (slug: string) => mapStore.overlays.layers.find((l) => l.slug === slug);
-  /** the built-in collection's tiles, for its map while the manifest cannot be read */
+  /** the built-in collection's tiles, offered (and drawn) while the manifest cannot be read */
   const builtInTiles = () => ({
     pmtiles: placesTilesUrl(gazetteerDataBase()),
     sourceLayer: PLACES_SOURCE_LAYER,
@@ -200,12 +200,9 @@
     pickBusy = true;
     try {
       kit ??= await loadPickerKit();
-      // the app's gazetteer client: the collections the map draws are marked "drawn", and the built-in
-      // collection stands in when the list of collections cannot be read
-      pickClient = kit.host.pickerClientFor(await loadPickerClient(), {
-        drawn: mapStore.overlays.on,
-        fallback: kit.host.builtInLayer(builtInTiles()),
-      });
+      // the app's gazetteer client (the element marks the collections the map draws, `drawn`, and offers the
+      // built-in collection when the list of collections cannot be read, `fallback`)
+      pickClient = await loadPickerClient();
       const slugs = kit.host.offeredSlugs(offered, kit.host.isAreaLayer);
       pickOrder = await kit.host.chooserSlugs(
         pickClient,
@@ -714,9 +711,8 @@
       start="chooser"
       {theme}
       colors={host.pickerColors(theme)}
-      mapOf={(slug) =>
-        host.pickerMapOf(overlayOf(slug)) ??
-        (slug === PLACES_SLUG ? host.builtInMap(builtInTiles()) : null)}
+      drawn={mapStore.overlays.on}
+      fallback={host.builtInLayer(builtInTiles())}
       value={host.placesValue(places)}
       max={host.placesMax(places)}
       loadRows={(slug) => loadPickerRows(slug, { areasOnly: true })}

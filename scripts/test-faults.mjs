@@ -714,6 +714,21 @@ export const FAULTS = [
     gate: ["npx", "vitest", "run", "tests/placePicker/wiring.test.ts", "-t", "no static import"],
   },
   {
+    id: "picker-binding-adds-layers",
+    patch: "tests/faults/picker-binding-adds-layers.patch",
+    describe:
+      "the picker dialog binds its map with addLayers: true -- the package's bindPickerMap adds a source and " +
+      "layers to the live map beside the one composed style (0.15.0: addLayers: false and fit: false only)",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/placePicker/wiring.test.ts",
+      "-t",
+      "addLayers: false and fit: false",
+    ],
+  },
+  {
     id: "cog-tile-url-drops-band",
     patch: "tests/faults/cog-tile-url-drops-band.patch",
     describe:

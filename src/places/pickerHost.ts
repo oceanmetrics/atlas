@@ -10,6 +10,7 @@ import {
   authorityGroups,
   chooserOrder,
   offeredCollections,
+  type LayerLike,
   type PickRow,
   type PlaceKind,
   type PlacesClient,
@@ -22,7 +23,6 @@ import { GAZETTEER_COLOR, SELECTION_COLOR, ZONE_OUTLINE_STROKE_BY_THEME } from "
 import type { ResolvedTheme } from "../lib/state/types";
 import { MAX_PLACES, addGazPlace, gazIdsOf, hashFromPlaces, placesFromHash } from "./model";
 import type { OverlayLayer } from "./overlays";
-import type { PickerMapSpec } from "./pickerMap";
 import { selectedFrom, subsetFor, subsetOfKnown, tooManyWords } from "./pickerSubset";
 
 // ---- what the dialog hands back ----
@@ -80,32 +80,13 @@ export async function chooserSlugs(
   return [...order, ...slugs.filter((s) => !order.includes(s))];
 }
 
-/** a place layer as the picker's map draws it: its tiles, kind and credit, and its own colours at rest. */
-export function pickerMapOf(layer: OverlayLayer | undefined): {
-  map: PickerMapSpec;
-  paint: { line: string; fill: string };
-} | null {
-  if (!layer?.pmtiles) return null;
-  return {
-    map: {
-      pmtiles: layer.pmtiles,
-      sourceLayer: layer.sourceLayer,
-      kind: layer.kind,
-      attribution: layer.attribution,
-    },
-    paint: { line: layer.lineColor, fill: layer.fillColor },
-  };
-}
-
-/** the words the chooser adds to a collection the map draws now (the picker shows it after the title). */
-export const DRAWN_WORDS = "drawn";
-
-/** the manifest row the picker offers when the list of collections could not be read: the built-in one. */
+/** the manifest row the picker offers when the list of collections could not be read (the element's `fallback`):
+ * the built-in collection, with its own tiles and colour. */
 export function builtInLayer(tiles: {
   pmtiles: string;
   sourceLayer: string;
   attribution: string;
-}): Layer {
+}): LayerLike {
   return {
     slug: PLACES_SLUG,
     title: "National Marine Sanctuaries",
@@ -115,51 +96,13 @@ export function builtInLayer(tiles: {
     source_layer: tiles.sourceLayer,
     attribution: tiles.attribution,
     paint: { line: { "line-color": GAZETTEER_COLOR }, fill: { "fill-color": GAZETTEER_COLOR } },
-  } as unknown as Layer;
-}
-
-/** the built-in collection as the picker's map draws it, while the manifest cannot be read. */
-export function builtInMap(tiles: { pmtiles: string; sourceLayer: string; attribution: string }): {
-  map: PickerMapSpec;
-  paint: { line: string; fill: string };
-} {
-  return {
-    map: { ...tiles, kind: "polygon" },
-    paint: { line: GAZETTEER_COLOR, fill: GAZETTEER_COLOR },
-  };
-}
-
-/**
- * The gazetteer client the picker reads, on this app's terms (the package has no place for them): a collection the
- * map draws now is marked "drawn" after its title (`status_label`, which the picker shows in brackets), and, for a
- * host that offers one, the built-in collection stands in when the list of collections cannot be read.
- */
-export function pickerClientFor(
-  client: PlacesClient,
-  opts: { drawn?: readonly string[]; fallback?: Layer | null } = {},
-): PlacesClient {
-  const drawn = new Set(opts.drawn ?? []);
-  const mark = (l: Layer): Layer => {
-    if (!drawn.has(l.slug)) return l;
-    const status = (l as { status_label?: string | null }).status_label;
-    return { ...l, status_label: status ? `${status}, ${DRAWN_WORDS}` : DRAWN_WORDS } as Layer;
-  };
-  return {
-    listLayers: (o) =>
-      client.listLayers(o).then(
-        (layers) => layers.map(mark),
-        (e: unknown) => {
-          if (opts.fallback) return [mark(opts.fallback)];
-          throw e;
-        },
-      ),
-    loadIndex: () => client.loadIndex(),
-    search: (q, o) => client.search(q, o),
   };
 }
 
 /** the most places the Layers panel's picker holds: no cap of its own (Draw takes any number of a collection's places,
- * the largest holds about 13,000; `MAX_PICK_ROWS` of `resolve.ts`), only the element's need for one. */
+ * the largest holds about 13,000; `MAX_PICK_ROWS` of `resolve.ts`), only the element's need for one. A whole
+ * collection as one entry (places-ui 0.2.0 `choose-all="collection"`) would not lift it: "all but these" (`ovx`) is
+ * every other place chosen one by one, which the element's cap must hold. */
 export const MAX_PICK = 100_000;
 
 // ---- the collection used last, shared by both hosts for the session ----

@@ -1,0 +1,15 @@
+diff --git a/src/places/PlacePickerDialog.svelte b/src/places/PlacePickerDialog.svelte
+--- a/src/places/PlacePickerDialog.svelte
++++ b/src/places/PlacePickerDialog.svelte
+@@ -339,8 +339,10 @@
+     map.dragRotate.disable();
+     map.touchZoomRotate.disableRotation();
+     // the binding adds no layer and never moves the map: its source and layers go into the style below
++    // SEEDED FAULT (tests/faults/picker-binding-adds-layers.patch): the binding adds its own source and layers to the
++    // live map, beside this app's one composed style (and `applyStyle` then drops them on every restyle)
+     binding = bindPickerMap(el, map, {
+-      addLayers: false,
++      addLayers: true,
+       fit: false,
+       scheme: schemeOf(theme),
+       colors,

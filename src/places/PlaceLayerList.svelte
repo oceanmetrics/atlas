@@ -83,8 +83,8 @@
     pickOpener = opener;
     try {
       kit ??= await loadPickerKit();
-      // the app's gazetteer client, with the collections the map draws marked "drawn" in the chooser
-      const client = kit.host.pickerClientFor(await loadPickerClient(), { drawn: overlays.on });
+      // the app's gazetteer client (the element marks the collections the map draws, `drawn`)
+      const client = await loadPickerClient();
       const order = await kit.host.chooserSlugs(client, kit.host.offeredSlugs(offered), PICK_KINDS);
       pick = { start, slug, client, order };
     } catch {
@@ -268,7 +268,7 @@
       start={pick.start}
       {theme}
       colors={host.pickerColors(theme)}
-      mapOf={(slug) => host.pickerMapOf(layerOf(slug))}
+      drawn={overlays.on}
       max={host.MAX_PICK}
       loadRows={loadPickerRows}
       initial={(slug, rows) =>

@@ -175,18 +175,24 @@ never its files (`layerInfo.ts` `downloadable`).
   said. This app's own rules stay here: `src/places/pickerSubset.ts` (the subset a choice makes: the shorter of "only
   these" and "all but these", and the words "3 of 18"), `pickerHost.ts` (the two outcomes, the cap of the list, the
   collection used last), `pickerMap.ts` (`withPicker`: the package's source and layers in this app's one composed style).
-- **`PlacePickerDialog.svelte` only wires the element**: the shared `Modal` (dialog role, Escape, focus back to the
-  opener; Tab wraps over the element's shadow tree too), its own map in the element's `map` slot through `createMap`
-  and `composeStyle` + `withPicker` (one style, `applyStyle`), the host's buttons in its `actions` slot, and the two-way
-  hover (the element's `om-place-picker-hover`, `hover()` and `toggle()`). It reads no URL and no gazetteer: the host
-  hands it the gazetteer client, the collections on offer, the rows loader, the first choice, where to start (chooser
-  or places) and its actions, and gets the choice per collection back with the action taken.
+- **`PlacePickerDialog.svelte` only wires the element** (places-ui 0.2.0 since 0.15.0): the shared `Modal` (dialog role,
+  Escape, focus back to the opener; its Tab trap wraps on its first and last light-DOM controls, the close button and the
+  host's last button, which the element puts after its chips), its own map in the element's `map` slot through
+  `createMap` and `composeStyle` + `withPicker` (one style, `applyStyle`), kept in step with the element by the package's
+  `bindPickerMap` with `addLayers: false` (its source and layers come through `onstyle` into that style) and `fit: false`
+  (the dialog frames with `flyToBounds`), and the host's buttons in its `actions` slot. The element starts on
+  `focus-slug` (`focus()`), marks the collections the map draws (`drawn`) and offers the host's `fallback` when the
+  manifest cannot be read; the name beside the pointer is this app's. It reads no URL and no gazetteer: the host hands
+  it the gazetteer client, the collections on offer, the rows loader, the first choice, where to start (chooser or
+  places) and its actions, and gets the choice per collection back with the action taken.
 - **The hosts** (`PlaceLayerList.svelte`, `Places.svelte`) load the element, the dialog and their own rules
   (`src/places/pickerHost.ts`: what Apply means for a layer and for the list, the words of the toast) as one lazy kit
   (`src/places/pickerKit.ts`), on the first open: nothing of the picker is in the static graph
   (`tests/placePicker/wiring.test.ts`). The element and the app share one gazetteer client (`resolve.ts`
-  `pickerClient`), so the manifest and the index (one GET) are read once for both; the rows of a collection the dialog
-  hands the host come from `listCollectionPlaces()`.
+  `pickerClient`, which re-bases a row's PMTiles onto the data base, as the Layers panel's), so the manifest and the
+  index (one GET) are read once for both; the rows of a collection the dialog hands the host come from
+  `listCollectionPlaces()`. The Layers panel's cap stays `MAX_PICK`: "all but these" (`ovx`) is every other place
+  chosen one by one, so 0.2.0's whole collection as one entry (`choose-all="collection"`) is not used.
 - **A large collection** (ProtectedSeas, 13,061 places): the table shows 100 rows a page and the map
   draws the collection's own PMTiles, the same tiles the layer draws, so nothing is loaded per place. A
   choice that neither list can say in 100 ids is refused in the dialog with its reason.
