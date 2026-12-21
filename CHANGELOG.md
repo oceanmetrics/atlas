@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.1 (2026-12-21)
+
+- `@oceanmetrics/places-ui` 0.3.2: in Pick from gazetteer and the place picker dialog on a phone, the pager (Previous, the
+  page, Next) stays in view while the table is, instead of after its 100 rows, and a page turn shows the other page from its
+  first row. Both instances; sizes unchanged (446.0 of 450 KB, MarineSensitivity 474.2 of 476 KB).
+
 ## 0.18.0 (2026-12-21)
 
 - **MarineSensitivity's rail is the new one: Layers, Details, Summarize, Report.** Summarize takes the place of Table
