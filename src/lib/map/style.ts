@@ -438,6 +438,9 @@ function selectionLayers(sel: SelectionSpec): RoledLayer[] {
         id: "selection-line",
         type: "line",
         source: SELECTION_SOURCE_ID,
+        // a place cut at the antimeridian brings its own outline without the cut (a MultiLineString,
+        // `places/model.ts#allGeomPlacesOutline`); its polygons are marked `outline: false`
+        filter: ["!=", ["get", "outline"], false],
         paint: { "line-color": color, "line-width": SELECTION_LINE_WIDTH },
       },
     },

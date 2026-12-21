@@ -1355,6 +1355,45 @@ export const FAULTS = [
       "label follows the layer",
     ],
   },
+  // --- 0.17.0: places cut at the antimeridian, and what the national flower's 100 is ----------------
+  {
+    id: "antimeridian-cut-exact",
+    patch: "tests/faults/antimeridian-cut-exact.patch",
+    describe:
+      "joinCutParts() tests the cut to 1e-6 degrees, as the places client does -- BOEM:PA:ALB, cut at " +
+      "+/-179.9998, stays two parts at the two ends of the map and is framed at longitude 0",
+    gate: ["npx", "vitest", "run", "tests/geo/antimeridian.test.ts", "-t", "BOEM:PA:ALB"],
+  },
+  {
+    id: "cut-outline-drawn",
+    patch: "tests/faults/cut-outline-drawn.patch",
+    describe:
+      "allGeomPlacesOutline() draws a cut place's polygons' own outline -- a line runs through " +
+      "BOEM:PA:ALA and ONMS:PMNM along 180",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/places/gazPlaces.test.ts",
+      "-t",
+      "outlined without the cut",
+    ],
+  },
+  {
+    id: "nation-note-all-areas-silent",
+    patch: "tests/faults/nation-note-all-areas-silent.patch",
+    describe:
+      "allAreasNationNote() reads every all-areas zone as the whole nation -- All US waters scores 91 " +
+      "against a ring marked national average and nothing says why",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/lens/scores/scope.test.ts",
+      "-t",
+      "union of the outlines and why it reads below 100",
+    ],
+  },
 ];
 
 /** usability B1: a fault whose gate boots a real DuckDB-WASM needs the gitignored extension mirror

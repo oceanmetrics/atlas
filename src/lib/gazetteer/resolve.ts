@@ -7,6 +7,7 @@
 // drives the REAL client against committed parquet fixtures served from a local HTTP
 // server, and the store-level tests inject a stub.
 import { analysisGeometry } from "../geo/analysisGeometry";
+import { joinCutParts } from "../geo/antimeridian";
 import { MAX_ID_CHARS, encodeName } from "../geo/placeCodec";
 import { isAreaGeometry, type AreaGeometry } from "../geo/types";
 import { sortPickRows, type PickRow, type PlacesClient } from "@oceanmetrics/places-ui";
@@ -108,7 +109,9 @@ export interface GazResolved {
  * `unwrap: true` (the client's own rule) shifts the western parts of an antimeridian-split place by
  * +360 so longitudes run contiguously past 180 -- the atlas's unwrapped convention (g1 stores no
  * wrapped ring) -- and `analysisGeometry()` then normalises + quantises it exactly as it does for a
- * drawn or uploaded place, so the numbers a link reproduces are the numbers the sender saw.
+ * drawn or uploaded place, so the numbers a link reproduces are the numbers the sender saw. The
+ * client's test for a cut place is exact to 1e-6 degrees; `joinCutParts()` (geo/antimeridian.ts)
+ * frames the places it misses, cut a little short of 180 (`BOEM:PA:ALB`, at +/-179.9998), the same way.
  */
 export async function resolveGazPlace(
   id: string,
@@ -141,7 +144,7 @@ export async function resolveGazPlace(
   }
   const props = feature.properties ?? {};
   const name = typeof props.name === "string" && props.name ? props.name : id;
-  return { id, name, geometry: analysisGeometry(feature.geometry) };
+  return { id, name, geometry: analysisGeometry(joinCutParts(feature.geometry)) };
 }
 
 /** one polygon layer the picker can offer (layers.json row, trimmed). */

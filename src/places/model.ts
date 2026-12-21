@@ -27,6 +27,7 @@ import {
 } from "../lib/geo/placeCodec";
 import type { AreaGeometry } from "../lib/geo/types";
 import { densifyGeometry } from "./densify";
+import { outlineWithoutCut } from "../lib/geo/antimeridian";
 
 import { MAX_PLACES } from "./limits";
 
@@ -128,6 +129,11 @@ export function selectedGeomPlaceGeometry(
  * applied still applies here, per-place. Each feature is densified (`densify.ts`'s own header:
  * "what is displayed is what is analyzed") so the globe projection cannot bow a straight analysed
  * edge into a visibly different shape.
+ *
+ * A place cut at the antimeridian (a gazetteer place such as `BOEM:PA:ALA` or `ONMS:PMNM`: two
+ * polygons sharing the x = 180 edge) is drawn as its fill, marked `outline: false` so the selection's
+ * line layer skips it, plus a MultiLineString of its rings without the shared cut
+ * (`geo/antimeridian.ts#outlineWithoutCut`): the outline no longer runs through the place along 180.
  */
 export function allGeomPlacesOutline(
   pl: string | undefined,
@@ -144,7 +150,18 @@ export function allGeomPlacesOutline(
   if (!geometries.length) return null;
   return {
     type: "FeatureCollection",
-    features: geometries.map((geometry) => ({ type: "Feature", geometry, properties: {} })),
+    features: geometries.flatMap((geometry): FeatureCollection["features"] => {
+      const lines = outlineWithoutCut(geometry);
+      if (!lines) return [{ type: "Feature", geometry, properties: {} }];
+      return [
+        { type: "Feature", geometry, properties: { outline: false } },
+        {
+          type: "Feature",
+          geometry: { type: "MultiLineString", coordinates: lines },
+          properties: {},
+        },
+      ];
+    }),
   };
 }
 

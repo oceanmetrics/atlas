@@ -209,6 +209,9 @@ mark?, label?, changes_href? }`; `NAV` (`lib/brand/instance.ts`) is `null` for `
   beside it. `?place=<id>` (repeatable; an instance with the Places tool) adds and selects a gazetteer place and frames it; it is
   never written back (`src/lib/gazetteer/placeLink.ts`). A selected gazetteer place links to its page in the Places app
   (`placePageUrl`, `<places.site>p/<id>/`). Search hits fold the copies of one place (`foldHits`, the client's `groupHits`).
+  A gazetteer place cut at the antimeridian is framed as one place within 1e-3 degrees (`geo/antimeridian.ts` `joinCutParts`
+  in `resolveGazPlace`; the client's own test is exact to 1e-6, which missed `BOEM:PA:ALB`) and outlined without the edges its
+  parts share on 180 (`outlineWithoutCut`; `selection-line` skips a feature marked `outline: false`), 0.17.0.
 - The two instances: `oceanmetrics` (Collections, Species; Places rail; index, catalog; 450/150 KB) and
   `marinesensitivity` (Scores, Species; Report rail; index, report; the marine-atlas release registry with the access
   gate; the MMA seal; 472/150 KB (470 plus 2 for the registry lens's copy assets; CI measures 1.4 KB over a laptop), raised from 0.10.93's 460 because this codebase carries maplibre-gl 6.15 (the
