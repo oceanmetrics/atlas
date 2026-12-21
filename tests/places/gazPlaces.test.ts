@@ -1,4 +1,4 @@
-// the `p.` place kind in the Places model, the picker's hit-test, the GeoJSON download, the map
+// the `p.` place kind in the Places model, the GeoJSON download, the map
 // outline, and the report's resolution step -- one small fixture per rule.
 import { describe, expect, it } from "vitest";
 import {
@@ -11,7 +11,6 @@ import {
   placesFromHash,
   renamePlaceAt,
 } from "../../src/places/model";
-import { gazPickAtPoint, installGazPick } from "../../src/places/gazPick";
 import { placesToGeoJson } from "../../src/places/download";
 import type { Place } from "../../src/lib/geo/placeCodec";
 import type { AreaGeometry } from "../../src/lib/geo/types";
@@ -112,61 +111,6 @@ describe("allGeomPlacesOutline draws resolved gazetteer places", () => {
       p.slice(1).filter((b, i) => b[0] === 180 && p[i][0] === 180),
     );
     expect(onSeam).toEqual([]);
-  });
-});
-
-describe("gazPickAtPoint / installGazPick", () => {
-  const feature = (props: Record<string, unknown> | null) => ({ properties: props });
-  it("reads place_id and name off the first feature that has a place_id, queried on the gazetteer fill", () => {
-    let layers: string[] = [];
-    const map = {
-      queryRenderedFeatures: (_p: unknown, o: { layers: string[] }) => {
-        layers = o.layers;
-        return [
-          feature(null),
-          feature({ name: "no id" }),
-          feature({ place_id: "NMS:CINMS", name: "CI" }),
-        ];
-      },
-    };
-    expect(gazPickAtPoint(map, { x: 1, y: 2 })).toEqual({ id: "NMS:CINMS", name: "CI" });
-    expect(layers).toEqual(["gazetteer-fill"]);
-  });
-  it("no feature, or a style that does not have the layer yet, is a miss rather than a throw", () => {
-    expect(gazPickAtPoint({ queryRenderedFeatures: () => [] }, { x: 0, y: 0 })).toBeNull();
-    expect(
-      gazPickAtPoint(
-        {
-          queryRenderedFeatures: () => {
-            throw new Error("Unknown layer");
-          },
-        },
-        { x: 0, y: 0 },
-      ),
-    ).toBeNull();
-  });
-  it("a click reports the pick (or a miss) and uninstall removes the listener", () => {
-    const listeners = new Set<(e: unknown) => void>();
-    let hit = true;
-    const map = {
-      queryRenderedFeatures: () => (hit ? [feature({ place_id: "A:1", name: "" })] : []),
-      on: (_t: string, l: (e: unknown) => void) => listeners.add(l),
-      off: (_t: string, l: (e: unknown) => void) => listeners.delete(l),
-    };
-    const picks: string[] = [];
-    let misses = 0;
-    const h = installGazPick(
-      map,
-      (p) => picks.push(p.id),
-      () => misses++,
-    );
-    for (const l of listeners) l({ point: { x: 1, y: 1 } });
-    hit = false;
-    for (const l of listeners) l({ point: { x: 1, y: 1 } });
-    expect(picks).toEqual(["A:1"]);
-    expect(misses).toBe(1);
-    h.uninstall();
-    expect(listeners.size).toBe(0);
   });
 });
 

@@ -80,9 +80,9 @@
     /** v10 P6: the scoring scope the Zones tab ranks in (`"nation"`: two labelled values per
      * component). Default `"ecoregion"`, unchanged. */
     scope?: Scope;
-    /** R3-W8 item 5 fix round: switches the rail to the Report tool's Places tab -- the empty-state
-     * hand-off ("Select places under Report → Places") shown when nothing is selected AND no place
-     * has been explicitly added (`reportSubjects()`'s own "last-clicked, selection: null" case). */
+    /** R3-W8 item 5 fix round: opens Summarize on its Places view (0.18.0; the Report tool's Places
+     * before) -- the empty-state hand-off shown when nothing is selected AND no place has been
+     * explicitly added (`reportSubjects()`'s own "last-clicked, selection: null" case). */
     onOpenPlaces?: () => void;
   }
 
@@ -343,12 +343,13 @@
   </div>
 
   {#if noSelectionAtAll}
-    <!-- R4-C empty state: one sentence on how selection works and one button into Report. The
-         all-US-waters aggregate below stays (R3-W8 item 5: "don't replace that aggregate"). -->
+    <!-- R4-C empty state: one sentence on how selection works and one button to Summarize's Places
+         view (0.18.0). The all-US-waters aggregate below stays (R3-W8 item 5: "don't replace that
+         aggregate"). -->
     <p class="note select-places-hint" data-testid="select-places-hint">
       Click a cell or a Program Area on the map, or add places, to see what lives there.
       <button type="button" class="select-places-link" onclick={() => onOpenPlaces?.()}>
-        Add places in Report
+        Choose places
       </button>
     </p>
   {/if}

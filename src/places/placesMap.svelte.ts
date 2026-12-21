@@ -65,7 +65,6 @@ import type { SelStore } from "../lib/state/sel.svelte";
 // the baseline is `null` and the outline is just the interaction override -- a link with places in
 // the hash paints its outlines one tick after the chunk arrives, never missing.
 import type { allGeomPlacesOutline as AllGeomFn, composeOutline as ComposeFn } from "./model";
-import type { GazetteerLayerSpec } from "../lib/map/types";
 import type { MapHandle } from "../lib/map/map";
 import { createPlaceOverlays, type PlaceOverlays } from "./overlays.svelte";
 import { joinCredits } from "../lib/gazetteer/config";
@@ -99,11 +98,8 @@ export interface PlacesMapStore {
    * click to any lens' `handleMapClick`. */
   readonly interactionOwned: boolean;
   /** sets the INTERACTION override (item m3) -- `null` releases it back to the baseline. */
-  /** the gazetteer collection shown for "Pick from gazetteer" (a composeStyle `gazetteer` input);
-   * `null` = off. Chrome, never the URL. */
-  readonly gazetteer: GazetteerLayerSpec | null;
-  /** the credit line for what gazetteer data is on the map right now (the picker's collection
-   * while it is on, plus every resolved gazetteer place in the list); "" when there is none. */
+  /** the credit line for what gazetteer data is on the map right now (every resolved gazetteer place
+   * in the list, and the drawn place boundaries); "" when there is none. */
   readonly credits: string;
   /** WP4: the gazetteer collections toggled in the Layers panel's "Place layers" group (`?ov=`);
    * their credit line is part of `credits`. */
@@ -114,13 +110,12 @@ export interface PlacesMapStore {
   gazGeometry(id: string): GazResolved["geometry"] | undefined;
   /** fetch a failed `p.` place again. */
   retryGaz(id: string): void;
-  setGazetteer(spec: GazetteerLayerSpec | null): void;
   setOutline(fc: FeatureCollection | null): void;
   setCells(fc: FeatureCollection | null): void;
   setShowCells(value: boolean): void;
   setInteractionOwned(value: boolean): void;
   /** fly to frame these places (just added, or named by a `?place=` link) once their geometries are read
-   * (an instance with the Places tool; elsewhere a no-op). A later call replaces a frame still waiting. */
+   * (an instance with the place search; elsewhere a no-op). A later call replaces a frame still waiting. */
   fitPlaces(list: readonly FramedPlace[]): void;
 }
 
@@ -137,7 +132,6 @@ export function createPlacesMapStore(deps: PlacesMapDeps): PlacesMapStore {
   let cells = $state<FeatureCollection | null>(null);
   let showCells = $state(false);
   let interactionOwned = $state(false);
-  let gazetteer = $state<GazetteerLayerSpec | null>(null);
   let placeCredit = $state("");
   // bumped by the resolver on every state change: reading `gazVersion` is what makes `gazEntry`/
   // `gazGeometry` (and the baseline derived below) reactive over a plain Map.
@@ -205,7 +199,7 @@ export function createPlacesMapStore(deps: PlacesMapDeps): PlacesMapStore {
     isOwned: () => interactionOwned,
     enabled: deps.overlaysEnabled,
   });
-  const credits = $derived(joinCredits([gazetteer?.attribution, placeCredit, overlays.creditLine]));
+  const credits = $derived(joinCredits([placeCredit, overlays.creditLine]));
 
   // a place/pl selection change drops any interaction override left over from a PREVIOUS
   // selection (this module header's own rule, unchanged by the P7 fix) -- `Places.svelte`'s
@@ -224,7 +218,7 @@ export function createPlacesMapStore(deps: PlacesMapDeps): PlacesMapStore {
   // read (or failed), fly to them (`camera.ts#placesFrame`), once. Its places are in the list, so the effect above reads them.
   let framing = $state.raw<readonly FramedPlace[] | null>(null);
   $effect(() => {
-    if (!__TOOL_PLACES__) return;
+    if (!__PLACE_SEARCH__) return;
     void gazVersion;
     const list = framing;
     const map = deps.mapHandle?.();
@@ -252,9 +246,6 @@ export function createPlacesMapStore(deps: PlacesMapDeps): PlacesMapStore {
     get interactionOwned() {
       return interactionOwned;
     },
-    get gazetteer() {
-      return gazetteer;
-    },
     get credits() {
       return credits;
     },
@@ -272,9 +263,6 @@ export function createPlacesMapStore(deps: PlacesMapDeps): PlacesMapStore {
     retryGaz(id: string) {
       void resolver.retry(id);
     },
-    setGazetteer(spec: GazetteerLayerSpec | null) {
-      gazetteer = spec;
-    },
     setOutline(fc: FeatureCollection | null) {
       interaction = fc;
     },
@@ -288,7 +276,7 @@ export function createPlacesMapStore(deps: PlacesMapDeps): PlacesMapStore {
       interactionOwned = value;
     },
     fitPlaces(list: readonly FramedPlace[]) {
-      if (__TOOL_PLACES__ && list.length) framing = list;
+      if (__PLACE_SEARCH__ && list.length) framing = list;
     },
   };
 }

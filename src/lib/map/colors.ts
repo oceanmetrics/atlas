@@ -82,9 +82,9 @@ export const QUERY_FILL_COLOR = "#000000";
  * "presence only" click (`map/layers/ranges.ts`, `src/lens/species/popup.ts`). */
 export const RANGE_FILL_COLOR = "#3388ff";
 
-/** the gazetteer picker's polygons (`layers/gazetteer.ts`): the colour erddap-places paints its own
- * gazetteer layer with (#3388ff, its published style `places-fill`), here a fainter fill under a
- * solid outline so the basemap stays readable while a person hunts for a polygon to click. */
+/** a gazetteer collection's colour when its manifest row paints none (place boundaries, the picker's built-in
+ * collection): the colour erddap-places paints its own gazetteer layer with (#3388ff, its published style
+ * `places-fill`). */
 export const GAZETTEER_COLOR = "#3388ff";
 
 /** the ring around a collection overlay's point (`layers/collectionOverlays.ts`): white, so a stacked

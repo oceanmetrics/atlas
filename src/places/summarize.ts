@@ -6,8 +6,11 @@ export interface SummarizeOption {
   label: string;
 }
 
-/** the one sentence at the top: names the current item when there is one. */
-export function summarizeSentence(subject: string | null): string {
+/** the one sentence at the top: names the current item when there is one. The Scores lens (0.18.0) says what
+ * its two views hold instead: each place's scores, and the Table's species and Program Areas. */
+export function summarizeSentence(subject: string | null, lens?: string): string {
+  if (lens === "scores")
+    return "See the scores of the places you choose; the Table lists species and ranks every Program Area.";
   return subject
     ? `Summarize ${subject} over the places you choose.`
     : "Summarize a layer over the places you choose.";

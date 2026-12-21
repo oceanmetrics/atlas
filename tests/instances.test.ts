@@ -182,7 +182,8 @@ describe("the built instance chooses among what the build knows", () => {
   it("the oceanmetrics instance summarizes over Marine Regions' EEZs by default; its rail has Summarize and no Table", () => {
     expect(OM.places.summarize).toBe("mr_eez");
     expect(OM.tools).toEqual(["layers", "details", "places"]);
-    expect(readInstance("marinesensitivity").places.summarize).toBeUndefined();
+    // 0.18.0: the MarineSensitivity picker opens on BOEM's Program Areas (its Summarize collection)
+    expect(readInstance("marinesensitivity").places.summarize).toBe("boem_program_11_draft");
   });
 
   it("the oceanmetrics instance's tools are ToolName members, and the rail is them, in order", () => {
@@ -233,7 +234,8 @@ describe("the built instance chooses among what the build knows", () => {
 
   it("the marinesensitivity instance builds the 0.10.93 atlas: Scores and Species, the Report rail and page, the registry, the seal", () => {
     const mst = readInstance("marinesensitivity");
-    expect(mst.tools).toEqual(["layers", "details", "table", "report"]);
+    // 0.18.0: Summarize (its Places flow and the Scores Table) took the Table entry's place; Report stays
+    expect(mst.tools).toEqual(["layers", "details", "places", "report"]);
     expect(ALL_TOOLS).toContain("report");
     expect(mst.defaults.lens).toBe("scores");
     expect(mst.lenses).toEqual(["scores", "species"]);

@@ -299,6 +299,10 @@
           "type": "string",
           "pattern": "^[a-z0-9_]+$"
         },
+        "search": {
+          "description": "false: no place search in the top bar and no ?place= links, though the rail has Summarize (the build flag __PLACE_SEARCH__); absent or true: both, with Summarize",
+          "type": "boolean"
+        },
         "attribution": {
           "description": "the credit of the built-in places collection",
           "$ref": "#/$defs/text"

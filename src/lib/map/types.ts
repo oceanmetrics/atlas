@@ -125,24 +125,6 @@ export interface H3LayerSpec {
 }
 
 /**
- * A gazetteer collection's PMTiles polygons, shown while "Pick from gazetteer" is on (places/
- * gazPick.ts) so a click can read a feature's `place_id`. Distinct from `RangeLayerSpec` (a per-species
- * filter): this is the Ocean Metrics gazetteer's own tile source, absolute-URL and
- * release-independent.
- */
-export interface GazetteerLayerSpec {
-  /** collection slug, e.g. `places`, `boem_wind_leases` -- also the source id suffix. */
-  slug: string;
-  /** absolute https PMTiles URL (the map module registers `pmtiles://` -- map.ts). */
-  pmtiles: string;
-  /** the vector layer inside the archive. */
-  sourceLayer: string;
-  /** the credit shown in the map attribution while this source is on the map (MapLibre's own
-   * `attribution` source field, so it also reaches any control that reads it). */
-  attribution: string;
-}
-
-/**
  * One gazetteer collection toggled on in the Layers panel's "Place layers" group (WP4): its PMTiles
  * drawn as a line plus a faint fill (polygons), a line (lines) or circles (points). Plain data like
  * every other spec here; `places/overlays.ts` builds it from a `layers.json` row.

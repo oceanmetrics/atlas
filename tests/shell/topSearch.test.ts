@@ -23,10 +23,10 @@ describe("top-bar search", () => {
     expect(topSearchLabel("scores", true)).toBe("Search regions");
   });
   it("ATL-09: the shell asks with the build's flag, and the bar's own place search is off where the top search finds places", () => {
-    expect(SHELL).toContain("topSearchLabel(sel.lens, __TOOL_PLACES__)");
-    expect(SHELL).toMatch(/<om-nav\s+nosearch=\{__TOOL_PLACES__ \? "" : undefined\}/);
+    expect(SHELL).toContain("topSearchLabel(sel.lens, __PLACE_SEARCH__)");
+    expect(SHELL).toMatch(/<om-nav\s+nosearch=\{__PLACE_SEARCH__ \? "" : undefined\}/);
     // the places part of the species search and the Collections lens' box are the lazy TopPlaceSearch, behind the flag
-    expect(SHELL).toMatch(/extra=\{__TOOL_PLACES__ \? placesInSearch : undefined\}/);
+    expect(SHELL).toMatch(/extra=\{__PLACE_SEARCH__ \? placesInSearch : undefined\}/);
     expect(SHELL).toMatch(/import\("\.\.\/places\/TopPlaceSearch\.svelte"\)/);
     expect(SHELL).not.toMatch(/^\s*import\s+TopPlaceSearch/m);
   });

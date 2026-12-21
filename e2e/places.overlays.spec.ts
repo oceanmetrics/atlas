@@ -89,8 +89,20 @@ test("Boundaries: none drawn by default, one sentence and a button; Add boundari
   await expect(section.getByTestId("boundaries-none")).toBeVisible();
   await expect(section.getByTestId("boundary-row")).toHaveCount(0);
   await expect(section.getByRole("checkbox")).toHaveCount(0); // no list of switches
-  // the stack row that holds the section is "Boundaries" too
-  await expect(page.getByRole("checkbox", { name: "Boundaries visible on the map" })).toBeVisible();
+  // the stack row that holds the section is "Place boundaries" (0.18.0), open at first, with one line on what they are
+  await expect(
+    page.getByRole("checkbox", { name: "Place boundaries visible on the map" }),
+  ).toBeVisible();
+  await expect(page.getByTestId("place-layers-toggle")).toHaveAttribute("aria-expanded", "true");
+  await expect(section.getByTestId("boundaries-what")).toContainText(
+    "Boundaries of named places, such as EEZs, sanctuaries and protected areas",
+  );
+  // closed, the row says how many are drawn; open again, the list is back
+  await page.getByTestId("place-layers-toggle").click();
+  await expect(page.getByTestId("place-layers-count")).toHaveText("— none drawn");
+  await expect(section).toHaveCount(0);
+  await page.getByTestId("place-layers-toggle").click();
+  await expect(section.getByTestId("boundaries-none")).toBeVisible();
   expect(new URL(page.url()).searchParams.has("ov")).toBe(false);
   await expect(page.getByTestId("place-layer-credits")).toHaveCount(0);
 

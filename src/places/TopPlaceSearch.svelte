@@ -4,7 +4,7 @@
   // dialog; in the Species lens the species search's text drives `query` and only the hits render (its dropdown's places
   // part). Adding a hit puts the place in the Places list by reference and selects it, the map frames it once its
   // outline is read, and `onAdded` opens the Places tool. A place already in the list is selected and framed again.
-  // A lazy chunk of an instance with the Places tool (`__TOOL_PLACES__` in Shell.svelte), loaded on the first focus of
+  // A lazy chunk of an instance with the place search (`__PLACE_SEARCH__` in Shell.svelte: Summarize on the rail, `places.search` not false), loaded on the first focus of
   // the plain field the shell shows until then (ATL-06: nothing of the search on a first load); `initial` and `autofocus`
   // carry what was typed there and the focus across the swap.
   import { onMount, untrack } from "svelte";

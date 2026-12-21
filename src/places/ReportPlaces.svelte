@@ -17,7 +17,6 @@
   import Icon from "../lib/ui/Icon.svelte";
   import Pill from "../lib/ui/Pill.svelte";
   import Chip from "../lib/ui/Chip.svelte";
-  import type { Snippet } from "svelte";
   import { SELECTION_COLOR } from "../lib/map/colors";
   import Accordion from "../lib/ui/Accordion.svelte";
   import Select from "../lib/ui/Select.svelte";
@@ -29,7 +28,6 @@
   import type { ZoneUnitSpec } from "../lib/map/types";
   import type { PlacesMapStore } from "./placesMap.svelte";
   import {
-    addGazPlace,
     addPlace,
     addZonePlace,
     duplicatePlaceAt,
@@ -59,15 +57,7 @@
   import { approxAreaKm2 } from "./area";
   import { centerZoomForGeometry } from "./camera";
   import { clearPick, type PickState } from "./pick";
-  import { installGazPick, type GazPickHandle, type GazPickMapLike } from "./gazPick";
-  import {
-    PLACES_ATTRIBUTION,
-    PLACES_SLUG,
-    PLACES_SOURCE_LAYER,
-    gazetteerDataBase,
-    placesTilesUrl,
-  } from "../lib/gazetteer/config";
-  import type { GazPickLayer } from "../lib/gazetteer/resolve";
+  import GazetteerPick from "./GazetteerPick.svelte";
   import { installPickMode, type PickMapLike, type PickModeHandle } from "./pickInstall";
   import { renderedZoneOutline, type RenderedFeatureMap } from "./zoneOutline";
   import { clearRecents, loadRecents, pushRecent, recentPlace } from "./recents";
@@ -130,11 +120,9 @@
      * click (or it is already in the list) -- the row is hidden. */
     lastClickedLabel?: string | null;
     onAddLastClicked?: () => void;
-    /** R4-D: the pinned footer's lead (the subject sentence + the primary Open report button),
-     * owned by `ReportPane.svelte`, which knows the report action. Rendered above Share/Download. */
-    footerLead?: Snippet;
-    /** R4-D: "Reports opened this session", rendered inside the one "Recent" disclosure. */
-    recentsExtra?: Snippet;
+    /** 0.18.0: the pinned footer's "Report on these places", which opens the Report tool (the shell's
+     * `selectTool("report")`); omitted = no such button. */
+    onOpenReport?: () => void;
   }
 
   let {
@@ -148,8 +136,7 @@
     track = noopTrack,
     lastClickedLabel = null,
     onAddLastClicked,
-    footerLead,
-    recentsExtra,
+    onOpenReport,
   }: Props = $props();
 
   const places = $derived(placesFromHash(sel.pl));
@@ -225,7 +212,6 @@
       return;
     }
     // pick mode and drawing both use map clicks for different purposes -- never both at once.
-    stopGazPick();
     if (drawMode) {
       drawSession?.stop();
       drawSession = undefined;
@@ -248,8 +234,6 @@
   // this runs unconditionally, not just while `pickOn` was true.
   onDestroy(() => {
     pickHandle?.uninstall();
-    gazHandle?.uninstall();
-    mapStore.setGazetteer(null);
     mapStore.setOutline(null);
   });
 
@@ -273,97 +257,17 @@
     notify("Added to places.");
   }
 
-  // --- "Pick from gazetteer" (gazetteer-places, plan P2 item 10) ----------------------------------
-  // Shows a gazetteer PMTiles collection on the map (the composeStyle `gazetteer` input, through
-  // `mapStore.setGazetteer`) and adds the clicked polygon BY REFERENCE: a `p.` token carrying the
-  // place_id, never the geometry (placeCodec.ts). The built-in collection, the sanctuaries
-  // (`noaa_sanctuaries`, ONMS:* since 0.13.0), is always offered; the others come from layers.json,
-  // and without it the select lists only the sanctuaries.
-  const PLACES_LAYER: GazPickLayer = {
-    slug: PLACES_SLUG,
-    title: "National Marine Sanctuaries",
-    pmtiles: placesTilesUrl(gazetteerDataBase()),
-    sourceLayer: PLACES_SOURCE_LAYER,
-    attribution: PLACES_ATTRIBUTION,
-  };
-  let gazOn = $state(false);
-  let gazLayers = $state<GazPickLayer[]>([PLACES_LAYER]);
-  let gazSlug = $state(PLACES_SLUG);
-  let gazHandle: GazPickHandle | undefined;
-  let gazManifestAsked = false;
-
-  function gazLayer(): GazPickLayer {
-    return gazLayers.find((l) => l.slug === gazSlug) ?? PLACES_LAYER;
+  // --- "Pick from gazetteer": the place picker, through the one Summarize host of it (`GazetteerPick.svelte`,
+  // the same dialog as the Ocean Metrics instance's Places view; 0.18.0 retired the old collection select that
+  // clicked places on the map). Pick mode and a draw session stop before the dialog opens.
+  function stopMapSessions() {
+    if (pickOn) stopPickMode();
+    if (drawMode) stopDraw();
   }
 
-  function showGazLayer() {
-    const l = gazLayer();
-    mapStore.setGazetteer({
-      slug: l.slug,
-      pmtiles: l.pmtiles,
-      sourceLayer: l.sourceLayer,
-      attribution: l.attribution,
-    });
-  }
-
-  function stopGazPick() {
-    gazHandle?.uninstall();
-    gazHandle = undefined;
-    gazOn = false;
-    mapStore.setGazetteer(null);
-  }
-
-  function addGazPicked(pick: { id: string; name: string }) {
-    const result = addGazPlace(places, pick.id, pick.name);
-    if (!result.ok) {
-      notify(result.reason ?? "Couldn't add that place.");
-      return;
-    }
-    remember(result.places[result.places.length - 1]);
-    writePlaces(result.places, result.places.length - 1);
-    notify(`Added ${pick.name || pick.id} to places.`);
-  }
-
-  async function toggleGazPick() {
-    if (gazOn) {
-      stopGazPick();
-      notify("Gazetteer picker off.");
-      return;
-    }
-    const map = rawMap();
-    if (!map) {
-      notify("The map isn't ready yet.");
-      return;
-    }
-    stopPickMode();
-    if (drawMode) {
-      drawSession?.stop();
-      drawSession = undefined;
-      drawMode = null;
-    }
-    gazOn = true;
-    showGazLayer();
-    gazHandle = installGazPick(map as unknown as GazPickMapLike, addGazPicked);
-    notify("Gazetteer picker on. Click a place on the map to add it.");
-    if (!gazManifestAsked) {
-      gazManifestAsked = true;
-      try {
-        const { loadPickLayers } = await import("../lib/gazetteer/resolve");
-        const more = await loadPickLayers();
-        if (more) {
-          gazLayers = [PLACES_LAYER, ...more.filter((l) => l.slug !== PLACES_SLUG)];
-        } else {
-          gazManifestAsked = false; // not published yet: ask again next time it is opened
-        }
-      } catch {
-        gazManifestAsked = false; // lazy chunk failed: the built-in collection still works
-      }
-    }
-  }
-
-  function chooseGazLayer(slug: string) {
-    gazSlug = slug;
-    if (gazOn) showGazLayer();
+  /** the draw session's own index of the rows it made follows the rows the picker took out, last first */
+  function onPickerRemoved(removed: number[]) {
+    for (const i of [...removed].reverse()) drawFeatures = withoutDrawPlace(drawFeatures, i);
   }
 
   // --- "Add a Program Area" (orchestrator-directed, 2026-09-24: Places had NO Program Area list
@@ -410,7 +314,7 @@
   // clicks" flag in sync with local pick/draw state, so Shell.svelte's click dispatch can skip the
   // scores lens' own handler while THIS panel has an active pick/draw session claiming clicks.
   $effect(() => {
-    mapStore.setInteractionOwned(pickOn || gazOn || drawMode !== null);
+    mapStore.setInteractionOwned(pickOn || drawMode !== null);
   });
 
   /** Deliverable 7's `place_draw` param -- counts a vertex, never carries a coordinate. */
@@ -487,7 +391,6 @@
   }
 
   async function startDraw(shape: DrawShape) {
-    stopGazPick(); // the picker and a draw session both claim map clicks
     // drawing and pick mode both use map clicks for different purposes -- never both at once.
     if (pickOn) stopPickMode();
     const session = await ensureDrawSession();
@@ -974,8 +877,9 @@
 </script>
 
 <div class="places">
-  <!-- R4-D (Ben, 2026-09-30): the Report tool is ONE flow -- Places (with its count), then "Add a
-       place", then a footer pinned to the bottom of the pane. No sub-tabs. -->
+  <!-- R4-D (Ben, 2026-09-30): ONE flow -- Places (with its count), then "Add a place", then a footer
+       pinned to the bottom of the pane. No sub-tabs. 0.18.0: the Places view of Summarize on an
+       instance with the Report tool (it held the Report tool's body before). -->
   <h3 class="flow-heading" data-tour="places-heading" data-testid="places-heading">
     Places <span class="flow-count">{places.length} / {MAX_PLACES}</span>
   </h3>
@@ -1152,23 +1056,15 @@
     </button>
   </section>
 
-  <section class="pick-bar gaz-bar" aria-label="Pick from gazetteer">
-    <Pill
-      label="Pick from gazetteer"
-      pressed={gazOn}
-      disabled={!mapHandle}
-      disabledReason={mapHandle ? undefined : "The map isn't ready yet."}
-      onclick={toggleGazPick}
-    />
-    {#if gazOn && gazLayers.length > 1}
-      <Select
-        label="Gazetteer layer"
-        value={gazSlug}
-        onchange={chooseGazLayer}
-        options={gazLayers.map((l) => ({ value: l.slug, label: l.title }))}
-      />
-    {/if}
-  </section>
+  <GazetteerPick
+    {places}
+    {selectedIndex}
+    {selStore}
+    {mapStore}
+    beforeOpen={stopMapSessions}
+    {remember}
+    onRemoved={onPickerRemoved}
+  />
 
   <section class="draw-bar" aria-label="Draw a place" role="group">
     <button
@@ -1238,7 +1134,6 @@
   />
 
   <Accordion title="Recent">
-    {@render recentsExtra?.()}
     {#if !recentTokens.length}
       <p class="empty">No recent places yet.</p>
     {:else}
@@ -1264,11 +1159,22 @@
   </Accordion>
 
   <!-- R4-D: the pinned footer -- it does not scroll away (`position: sticky` to the panel
-       body's own scrollport). The lead (subject sentence + Open report) comes from ReportPane; with
-       zero places Share/Download are disabled outright, before a click rather than after. -->
+       body's own scrollport). 0.18.0: "Report on these places" opens the Report tool (the printable
+       report lives there); with zero places Share/Download are disabled outright, before a click
+       rather than after. -->
   <footer class="places-footer">
-    {@render footerLead?.()}
     <div class="footer-actions">
+      {#if onOpenReport}
+        <button
+          type="button"
+          class="report-link"
+          data-testid="places-open-report"
+          onclick={onOpenReport}
+        >
+          <Icon name="report" size={16} />
+          Report on these places
+        </button>
+      {/if}
       <button type="button" disabled={!places.length} onclick={() => (shareDialogOpen = true)}>
         <Icon name="share" size={16} />
         Share
@@ -1579,6 +1485,13 @@
   .places-footer button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+  }
+
+  /* the way to the printable report: the footer's one accent button */
+  .places-footer .report-link {
+    border-color: transparent;
+    background: var(--fill-accent);
+    color: var(--text-on-accent);
   }
 
   .recent-list {

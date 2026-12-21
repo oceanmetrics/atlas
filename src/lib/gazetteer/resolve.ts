@@ -13,12 +13,7 @@ import { isAreaGeometry, type AreaGeometry } from "../geo/types";
 import { sortPickRows, type PickRow, type PlacesClient } from "@oceanmetrics/places-ui";
 import { createClient, groupHits } from "@oceanmetrics/places";
 import type { IndexPlace, Layer, PlaceFeature, SearchOptions } from "@oceanmetrics/places";
-import {
-  LEGACY_SANCTUARIES_COLL,
-  SANCTUARIES_COLL,
-  canonicalPlaceId,
-  hideLegacyTwin,
-} from "./alias";
+import { LEGACY_SANCTUARIES_COLL, SANCTUARIES_COLL, canonicalPlaceId } from "./alias";
 import {
   PLACES_SLUG,
   authorityOf,
@@ -145,47 +140,6 @@ export async function resolveGazPlace(
   const props = feature.properties ?? {};
   const name = typeof props.name === "string" && props.name ? props.name : id;
   return { id, name, geometry: analysisGeometry(joinCutParts(feature.geometry)) };
-}
-
-/** one polygon layer the picker can offer (layers.json row, trimmed). */
-export interface GazPickLayer {
-  slug: string;
-  title: string;
-  pmtiles: string;
-  sourceLayer: string;
-  attribution: string;
-}
-
-/**
- * The polygon layers layers.json offers, or `null` when the manifest is not reachable (403 until it
- * is published): the picker then offers only the built-in `places` collection.
- */
-export async function loadPickLayers(
-  client: GazetteerClient = gazetteerClient(),
-): Promise<GazPickLayer[] | null> {
-  let layers: Layer[];
-  try {
-    layers = await client.listLayers();
-  } catch {
-    return null;
-  }
-  // `listLayers()` leaves out `access: "unlisted"` rows (client 0.5.1); raster and derived layers have
-  // no PMTiles of ours (`pmtiles: null`), so the polygon + PMTiles test drops them
-  return hideLegacyTwin(layers)
-    .filter(
-      (l): l is Layer & { pmtiles: string; source_layer: string } =>
-        /polygon/i.test(l.geom_type ?? "") &&
-        !!l.pmtiles &&
-        !!l.source_layer &&
-        l.access !== "unlisted",
-    )
-    .map((l) => ({
-      slug: l.slug,
-      title: l.title || l.slug,
-      pmtiles: toDataUrl(l.pmtiles),
-      sourceLayer: l.source_layer,
-      attribution: l.attribution || "",
-    }));
 }
 
 /**

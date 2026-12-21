@@ -9,6 +9,7 @@
 // needed there).
 import type { Lens } from "../lib/state/types";
 import { TABLE_FOLDED } from "../lib/state/legacy";
+import { INSTANCE } from "../lib/brand/instance";
 import type { ToolName } from "./tools";
 
 export interface TourActions {
@@ -150,11 +151,15 @@ export const SPECIES_TOUR_STEPS: TourStep[] = [
     element: '[data-tour="lens-switch"]',
     side: "bottom",
     title: "Back",
-    description: "Switch to Collections to map a published layer.",
+    // the instance's other lens (0.18.0: MarineSensitivity's is Scores, which has no Collections)
+    description: INSTANCE.lenses.includes("collection")
+      ? "Switch to Collections to map a published layer."
+      : "Switch to Scores to see the sensitivity scores.",
   },
 ];
 
-/** the lens's stops; a layer's own stops (an h3 layer's, `tourH3.ts`, a lazy chunk) go after "layers" */
+/** the lens's stops; a layer's own stops (an h3 layer's, `tourH3.ts`, a lazy chunk) go after "layers". The
+ * Scores lens has its own (`src/lens/scores/tour.ts`, through the lens' lazy module). */
 export function tourStepsForLens(lens: Lens, layerSteps: readonly TourStep[] = []): TourStep[] {
   if (lens === "species") return SPECIES_TOUR_STEPS;
   if (!layerSteps.length) return COLLECTION_TOUR_STEPS;

@@ -87,9 +87,10 @@ export const LAYER_GROUP_LABEL: Record<LayerGroupId, string> = {
   "data-zones": "Outlines",
   // WP4: the gazetteer collections drawn on the map (sanctuaries, wind leases, ...), listed in this
   // row's body. "Boundaries" since 0.10.0 (one name per thing: boundaries are collections drawn, places
-  // are their members), never a label containing "Places": the rail has a button named exactly "Places"
-  // on MarineSensitivity (see the note below on why a row label must not contain that word).
-  "data-overlays": "Boundaries",
+  // are their members); "Place boundaries" since 0.18.0, so it does not read as the same thing as
+  // "Outlines" (the release's own Program Areas and ecoregions) beside it. Never a label containing
+  // "Places" (see the note below on why a row label must not contain that word).
+  "data-overlays": "Place boundaries",
   // "Selection", never a label containing the word "Places" -- the tool rail already has a
   // button named exactly "Places" (`src/shell/tools.ts`), and this row's own move buttons carry
   // its label INSIDE their aria-label ("Move {label} up/down…"); a label containing "Places" made

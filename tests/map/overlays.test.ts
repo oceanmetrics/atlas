@@ -91,7 +91,7 @@ describe("composeStyle with place overlays", () => {
     expect(Object.keys(style.sources).filter((k) => k.startsWith("ov-"))).toEqual([]);
     expect(ids(style).some((i) => i.startsWith("ov-"))).toBe(false);
   });
-  it("draws over the data and under the picker and the selection; every fill under every line", () => {
+  it("draws over the data and under the selection; every fill under every line", () => {
     const style = compose({
       placeOverlays: [POLY, { ...POLY, slug: "b", sourceLayer: "b" }],
       hex: {
@@ -101,19 +101,12 @@ describe("composeStyle with place overlays", () => {
         colors: ["black", "white"],
         domain: [0, 1],
       },
-      gazetteer: {
-        slug: "places",
-        pmtiles: "https://x/p.pmtiles",
-        sourceLayer: "places",
-        attribution: "",
-      },
       selection: { features: { type: "FeatureCollection", features: [] } },
     });
     const order = ids(style);
     const at = (id: string) => order.indexOf(id);
     expect(at("hex-fill")).toBeLessThan(at("ov-noaa_sanctuaries-fill"));
-    expect(at("ov-noaa_sanctuaries-line")).toBeLessThan(at("gazetteer-fill"));
-    expect(at("gazetteer-line")).toBeLessThan(at("selection-fill"));
+    expect(at("ov-noaa_sanctuaries-line")).toBeLessThan(at("selection-fill"));
     expect(Math.max(at("ov-noaa_sanctuaries-fill"), at("ov-b-fill"))).toBeLessThan(
       Math.min(at("ov-noaa_sanctuaries-line"), at("ov-b-line")),
     );

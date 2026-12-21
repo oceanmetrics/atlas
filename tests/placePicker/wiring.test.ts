@@ -5,6 +5,10 @@
 //   2. The element, the dialog around it and this app's host rules are one lazy load (`places/pickerKit.ts`): no file
 //      under src/ imports `@oceanmetrics/places-ui/define`, `PlacePickerDialog.svelte` or `places/pickerHost`
 //      statically, so the first load never pays for them.
+//   4. Every "Pick from gazetteer" opens that dialog (0.18.0): the button is `places/GazetteerPick.svelte` alone, which
+//      both Places views mount (Summarize's `Places.svelte` and the Report instance's `ReportPlaces.svelte`, whose
+//      collection `<select>` and map-click pick mode on the gazetteer's tiles, `gazPick.ts`, are deleted), and it opens
+//      the picker through `pickerKit.ts`.
 //   3. The dialog reads neither the URL nor the gazetteer (its hosts do), builds its map only through `createMap` and
 //      one composed style, and never calls `fitBounds` or `addLayer`. The package's `bindPickerMap` keeps the map and
 //      the element in step only on these terms, `addLayers: false` (its source and layers go into the composed style)
@@ -104,7 +108,7 @@ describe("the element, the dialog and the host rules are a lazy load", () => {
   });
 
   it("both hosts open the picker through pickerKit.ts", () => {
-    for (const rel of ["places/PlaceLayerList.svelte", "places/Places.svelte"]) {
+    for (const rel of ["places/PlaceLayerList.svelte", "places/GazetteerPick.svelte"]) {
       const src = readFileSync(join(srcDir, rel), "utf8");
       expect(staticImportsOf(src), rel).toContain("./pickerKit");
       expect(src, rel).toContain("loadPickerKit()");
@@ -129,6 +133,72 @@ describe("the element, the dialog and the host rules are a lazy load", () => {
     expect(
       staticImportsOf('import { sortPickRows } from "@oceanmetrics/places-ui";\n').filter(LAZY),
     ).toEqual([]);
+  });
+});
+
+// the source without its comments (HTML, block and line comments; a line comment not after a colon, so a URL stays),
+// so a comment naming the button is not a button
+const codeOf = (src: string): string =>
+  src
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:])\/\/.*$/gm, "$1");
+const PICK_HOST = "places/GazetteerPick.svelte";
+/** each "Pick from gazetteer" that is not the shared dialog: the words in any file but GazetteerPick.svelte, or that
+ * file without the picker kit, or with a collection select of its own. */
+function oldPickPaths(sources: readonly (readonly [string, string])[]): string[] {
+  const out: string[] = [];
+  for (const [rel, src] of sources) {
+    const code = codeOf(src);
+    if (!code.includes("Pick from gazetteer")) continue;
+    if (rel !== PICK_HOST) out.push(`${rel}: a "Pick from gazetteer" of its own`);
+    else if (!code.includes("loadPickerKit()")) out.push(`${rel}: does not open the picker kit`);
+    else if (/<select\b|<Select\b|\bgazPick\b/.test(code)) out.push(`${rel}: a collection select`);
+  }
+  return out;
+}
+const OLD_PICK_NAMES =
+  /\b(gazPick|installGazPick|gazPickAtPoint|setGazetteer|loadPickLayers|GazPickLayer)\b/;
+
+describe('every "Pick from gazetteer" opens the shared dialog (0.18.0)', () => {
+  const rel = (p: string) => p.slice(srcDir.length);
+  const sources = files.map(([p, src]) => [rel(p), src] as const);
+
+  it("the button is GazetteerPick.svelte's alone, and it opens the picker kit", () => {
+    expect(oldPickPaths(sources)).toEqual([]);
+    expect(codeOf(readFileSync(join(srcDir, PICK_HOST), "utf8"))).toContain("Pick from gazetteer");
+  });
+
+  it("both Places views mount it: Summarize's and the Report instance's (its Places view in Summarize)", () => {
+    for (const host of ["places/Places.svelte", "places/ReportPlaces.svelte"]) {
+      const src = readFileSync(join(srcDir, host), "utf8");
+      expect(staticImportsOf(src), host).toContain("./GazetteerPick.svelte");
+      expect(codeOf(src), host).toMatch(/<GazetteerPick\b/);
+    }
+  });
+
+  it("the old select path is gone: its modules, its map layer and every name it exported", () => {
+    expect(existsSync(join(srcDir, "places", "gazPick.ts"))).toBe(false);
+    expect(existsSync(join(srcDir, "lib", "map", "layers", "gazetteer.ts"))).toBe(false);
+    for (const [file, src] of sources) expect(codeOf(src), file).not.toMatch(OLD_PICK_NAMES);
+  });
+
+  it("SEEDED FAULT: the scan flags a select of collections, wherever it is", () => {
+    const old =
+      '<Pill label="Pick from gazetteer" onclick={toggleGazPick} />\n<Select options={gazLayers} />';
+    expect(oldPickPaths([["places/ReportPlaces.svelte", old]])).toHaveLength(1);
+    expect(oldPickPaths([[PICK_HOST, old]])).toHaveLength(1);
+    expect(oldPickPaths([[PICK_HOST, `${old}\nconst kit = await loadPickerKit();`]])).toHaveLength(
+      1,
+    );
+    // the shared dialog's host, and a comment naming the button, are not
+    expect(
+      oldPickPaths([
+        [PICK_HOST, '<Pill label="Pick from gazetteer" onclick={openPicker} />\nloadPickerKit()'],
+        ["places/Places.svelte", '<!-- "Pick from gazetteer" -->\n// Pick from gazetteer\n'],
+      ]),
+    ).toEqual([]);
+    expect(codeOf("import { installGazPick } from './gazPick';")).toMatch(OLD_PICK_NAMES);
   });
 });
 

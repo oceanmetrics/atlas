@@ -7,7 +7,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   GazetteerError,
   creditsForPlaces,
-  loadPickLayers,
   pickerClient,
   resolveGazPlace,
   type GazetteerClient,
@@ -196,74 +195,6 @@ describe("the built-in sanctuary collection's ids do not need layers.json", () =
     const r = await resolveGazPlace("ONMS:MOVED", stub);
     expect(r.name).toBe("Alpha lease");
     expect(calls).toEqual([{ unwrap: true, slug: "noaa_sanctuaries" }, { unwrap: true }]);
-  });
-});
-
-describe("loadPickLayers (layers.json)", () => {
-  it("lists polygon layers with their credit", async () => {
-    const layers = await loadPickLayers(client);
-    expect(layers?.map((l) => l.slug)).toEqual(expect.arrayContaining(["fx_leases", "fx_aoa"]));
-    const leases = layers!.find((l) => l.slug === "fx_leases")!;
-    expect(leases.sourceLayer).toBe("fx_leases");
-    expect(leases.attribution).toBe(
-      "Fixture Agency, via MarineCadastre. Processed by Ocean Metrics.",
-    );
-  });
-
-  it("re-bases the published storage.oceanmetrics.io PMTiles URL onto the data base", async () => {
-    const layers = await loadPickLayers(client);
-    const leases = layers!.find((l) => l.slug === "fx_leases")!;
-    // the manifest says https://storage.oceanmetrics.io/gazetteer/...; the data base is the storage host itself
-    // since catalog 0.6.0 (path-style S3 before the cutover of 2026-10-23)
-    expect(leases.pmtiles).toBe(
-      "https://storage.oceanmetrics.io/gazetteer/fx_leases/places.pmtiles",
-    );
-  });
-
-  it("an unpublished manifest (403/404) degrades to null, never a throw", async () => {
-    const missing = createClient({ base: srv.base + "missing/" });
-    expect(await loadPickLayers(missing)).toBeNull();
-  });
-
-  it("client 0.5.1: an unlisted layer and a raster layer (no PMTiles of ours) are not offered", async () => {
-    const manifest = {
-      layers: [
-        {
-          slug: "fx_pub",
-          title: "Public",
-          geom_type: "MultiPolygon",
-          pmtiles: "https://storage.oceanmetrics.io/gazetteer/fx_pub/places.pmtiles",
-          source_layer: "fx_pub",
-          attribution: "Pub.",
-          access: "public",
-        },
-        {
-          slug: "fx_hidden",
-          title: "Hidden",
-          geom_type: "MultiPolygon",
-          pmtiles: "https://storage.oceanmetrics.io/gazetteer/fx_hidden/places.pmtiles",
-          source_layer: "fx_hidden",
-          attribution: "Hidden.",
-          access: "unlisted",
-        },
-        {
-          slug: "fx_raster",
-          title: "Raster",
-          kind: "raster",
-          geom_type: "Polygon",
-          pmtiles: null,
-          source_layer: null,
-          attribution: "",
-          access: "public",
-        },
-      ],
-    };
-    const fetchStub = (async () =>
-      new Response(JSON.stringify(manifest), {
-        headers: { "content-type": "application/json" },
-      })) as typeof fetch;
-    const stubbed = createClient({ base: srv.base, fetch: fetchStub });
-    expect((await loadPickLayers(stubbed))?.map((l) => l.slug)).toEqual(["fx_pub"]);
   });
 });
 

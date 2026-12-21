@@ -292,6 +292,7 @@
     {expandedRow}
     {onExpandedRowChange}
     placeLayers={overlays ? placeLayers : undefined}
+    placeLayersCount={overlays?.on.length ?? 0}
     collectionLayers={lens.overlays.length > 0 ? collectionLayers : undefined}
     zoom={{
       disabled: !lens.canZoomToLayer,

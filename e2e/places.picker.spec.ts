@@ -162,9 +162,7 @@ test("Layers: none on is one sentence and a button; Add boundaries opens the cho
 }) => {
   await boot(page);
   const section = page.getByTestId("place-layers");
-  await expect(section.getByTestId("boundaries-none")).toHaveText(
-    "No boundaries on the map. Add some to outline places such as sanctuaries or wind leases.",
-  );
+  await expect(section.getByTestId("boundaries-none")).toHaveText("None drawn yet.");
   await expect(section.getByRole("checkbox")).toHaveCount(0); // no list of switches
   await expect(section.getByTestId("boundary-row")).toHaveCount(0);
 

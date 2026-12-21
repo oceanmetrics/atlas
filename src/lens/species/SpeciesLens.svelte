@@ -154,6 +154,7 @@
     {expandedRow}
     {onExpandedRowChange}
     placeLayers={overlays ? placeLayers : undefined}
+    placeLayersCount={overlays?.on.length ?? 0}
   >
     {#snippet speciesField()}
       <!-- R3-W8 item 1 (Ben, 2026-09-25): "promote the main data selection up" — the layer bar

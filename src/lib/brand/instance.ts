@@ -52,7 +52,9 @@ export interface Instance {
   download: { prefix: string };
   feedback: { app: string };
   /** `summarize`: the gazetteer collection the Summarize picker opens on when it is offered (drawable). */
-  places: { site: string; attribution: string; summarize?: string };
+  /** `summarize`: the collection the picker opens on; `search: false`: no place search in the top bar and no
+   * `?place=` links, though the rail has Summarize (`__PLACE_SEARCH__`). */
+  places: { site: string; attribution: string; summarize?: string; search?: boolean };
   titiler: { host: string };
   /** the release registry, only for an instance that reads one (1.1). */
   release?: { registry: string; preview?: string; access?: "gate"; docs?: string };

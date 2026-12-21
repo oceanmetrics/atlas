@@ -77,10 +77,11 @@ export const MODULE_TABLE = {
     },
     species: {},
   },
+  // no `table`: since 0.18.0 no instance builds a Table tool (the table is Summarize's Table view on both rails;
+  // `selectTool("table")` and an old `tool=table` link open it there), so an instance naming one is told so
   tools: {
     layers: {},
     details: {},
-    table: {},
     places: {},
     report: {
       lazy: { loadReport: "src/shell/reportTool.ts" },
@@ -218,7 +219,7 @@ export function instanceModulesSource(instance, root = ".") {
 
 /**
  * The instance's build-time flags (vite.config.ts `define`, the same in vitest): whether it builds the
- * Scores lens, the Collections lens, the Report tool and the Places tool, whether it has a release registry, a seal and the Ocean Metrics bar. The
+ * Scores lens, the Collections lens and the Report tool, whether its top bar finds places, whether it has a release registry, a seal and the Ocean Metrics bar. The
  * shell guards each instance-only template branch with one, so the minifier drops the branch (and
  * the code only it reaches) from a build that does not have it, on top of the module table's `null`
  * modules never being bundled.
@@ -228,7 +229,10 @@ export function instanceFlags(instance) {
     __LENS_SCORES__: (instance.lenses ?? []).includes("scores"),
     __LENS_COLLECTION__: (instance.lenses ?? []).includes("collection"),
     __TOOL_REPORT__: (instance.tools ?? []).includes("report"),
-    __TOOL_PLACES__: (instance.tools ?? []).includes("places"),
+    // the top bar's place search and `?place=` links: an instance with Summarize, unless `places.search` is false
+    // (MarineSensitivity, 0.18.0: its 476 KB static path has no room, and its Scores search finds regions)
+    __PLACE_SEARCH__:
+      (instance.tools ?? []).includes("places") && instance.places?.search !== false,
     __RELEASE__: instance.release !== undefined,
     __SEAL__: instance.seal !== undefined,
     __NAV__: instance.nav !== undefined && instance.nav !== false,

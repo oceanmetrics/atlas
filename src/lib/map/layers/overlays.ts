@@ -1,6 +1,6 @@
 // The gazetteer collections toggled on in the Layers panel's "Place layers" group: one PMTiles vector
 // source per collection, drawn as a faint fill under a line (polygons), a line (lines) or circles
-// (points). Pure, like layers/gazetteer.ts: a `PlaceOverlaySpec` in, plain source/layer objects out;
+// (points). Pure: a `PlaceOverlaySpec` in, plain source/layer objects out;
 // `composeStyle` folds them into the ONE style (never `addLayer`) and the `pmtiles://` protocol is
 // registered once by map.ts.
 //

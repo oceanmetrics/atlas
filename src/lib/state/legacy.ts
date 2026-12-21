@@ -63,11 +63,17 @@ export function rewriteLegacyParams(
  * union because `src/lib/` never imports from `src/shell/`). */
 export type LegacyToolName = "layers" | "details" | "table" | "places" | "report";
 
-/** the Places flow's own rail entry in this instance: `report` where the instance's `tools` name it
- * (the Report tool holds the Places flow, as on the MarineSensitivity rail), else `places`. */
-export const PLACES_FLOW_TOOL: "places" | "report" = INSTANCE.tools.includes("report")
+/** the Places flow's own rail entry in this instance: Summarize (`places`) where the instance's `tools` name
+ * it (both instances since 0.18.0), else `report` (a rail whose Report tool still holds the flow). */
+export const PLACES_FLOW_TOOL: "places" | "report" = INSTANCE.tools.includes("places")
+  ? "places"
+  : "report";
+
+/** the rail entry an old `report` tool (a `?tool=report` link, a `ui=` token's `r`) opens: the Report tool
+ * where the instance has it (MarineSensitivity: the printable report), else the Places flow. */
+export const REPORT_TOOL: "places" | "report" = INSTANCE.tools.includes("report")
   ? "report"
-  : "places";
+  : PLACES_FLOW_TOOL;
 
 /** the Places flow's two views in the Summarize panel: the places to compute over, and the current item
  * summarised over them (the retired Table rail tool). */
@@ -85,17 +91,18 @@ export function summarizeViewOfTool(raw: string | null | undefined): SummarizeVi
 
 /**
  * map a `?tool=` value to today's tool. `tool=flower` (the retired Flower rail tool) -> `details`;
- * `tool=report` and `tool=places` both name the Places flow, so either maps to the one this instance's
- * rail carries (`PLACES_FLOW_TOOL`); `layers`, `details` and `table` pass straight through (`table` opens `places` where the Table tool is folded into
- * Summarize, see `summarizeViewOfTool`); anything
- * else is `null` (absent -- a malformed value falls through, it is never an error). `tool` is not a
- * `Sel` key, so this is a separate reader the shell calls once at boot, and only when no `ui=` token
- * supplied a tool.
+ * `tool=places` names the Places flow this instance's rail carries (`PLACES_FLOW_TOOL`), `tool=report` the
+ * Report tool where there is one, else the Places flow (`REPORT_TOOL`); `layers`, `details` and `table` pass
+ * straight through (`table` opens `places` where the Table tool is folded into Summarize, see
+ * `summarizeViewOfTool`); anything else is `null` (absent -- a malformed value falls through, it is never an
+ * error). `tool` is not a `Sel` key, so this is a separate reader the shell calls once at boot, and only when
+ * no `ui=` token supplied a tool.
  */
 export function legacyToolFromParams(params: URLSearchParams): LegacyToolName | null {
   const raw = params.get("tool");
   if (raw === "flower") return "details";
-  if (raw === "report" || raw === "places") return PLACES_FLOW_TOOL;
+  if (raw === "places") return PLACES_FLOW_TOOL;
+  if (raw === "report") return REPORT_TOOL;
   if (raw === "table" && TABLE_FOLDED) return "places";
   if (raw === "layers" || raw === "details" || raw === "table") return raw;
   return null;

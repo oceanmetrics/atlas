@@ -64,10 +64,16 @@ describe("Details uses one icon in both lenses", () => {
   });
 });
 
-describe("toolTakesFullStage: only a Table tool takes the whole stage", () => {
+describe("toolTakesFullStage: only a Table tool, or Summarize's Table view of a wide table, takes the whole stage", () => {
   it("none of the rail does here (the table is a view of Summarize); a Table tool would", () => {
-    expect(TOOL_ORDER.filter(toolTakesFullStage)).toEqual([]);
+    expect(TOOL_ORDER.filter((t) => toolTakesFullStage(t))).toEqual([]);
     expect(toolTakesFullStage("table")).toBe(true);
+  });
+  it("Summarize's Table view takes it only for a wide table (the Scores lens'), never its Places view", () => {
+    expect(toolTakesFullStage("places", "table", true)).toBe(true);
+    expect(toolTakesFullStage("places", "table", false)).toBe(false);
+    expect(toolTakesFullStage("places", "places", true)).toBe(false);
+    expect(toolTakesFullStage("details", "table", true)).toBe(false);
   });
 });
 

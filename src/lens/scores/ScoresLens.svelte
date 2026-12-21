@@ -7,8 +7,8 @@
   // (`createScoresLens()`, instantiated by Shell.svelte independent of this component ever
   // mounting) and renders whichever panel body the shell's active rail tool calls for. Step 1
   // landed layers/legend/controls; step 2 adds the map click -> selection wiring, the clicked
-  // cell's engine-backed flower, and the species/zones/composition table. "places" and "report"
-  // still fall back to the shell's own placeholder text — those tools belong to other phases.
+  // cell's engine-backed flower, and the species/zones/composition table (Summarize's Table view since
+  // 0.18.0: the shell mounts this component with `activeTool="table"` there).
   //
   // atlas-8 review round 2, item M1: the click -> selection -> popup path (this component's own
   // `$effect` registering `map.on("click", ...)`) moved to `../scores/state.svelte.ts`'s
@@ -59,6 +59,8 @@
   import { placesFromHash } from "../../places/model";
   import FlowerPanel from "./FlowerPanel.svelte";
   import TablePanel from "./TablePanel.svelte";
+  import PlaceLayerList from "../../places/PlaceLayerList.svelte";
+  import type { PlaceOverlays } from "../../places/overlays.svelte";
   import type { LayerStackEntry, Outline } from "../../lib/state/types";
   import type { LayerGroupId } from "../../lib/map/layerStack";
 
@@ -91,15 +93,20 @@
     expandedRow?: LayerGroupId | null;
     onExpandedRowChange?: (id: LayerGroupId | null) => void;
     /** R4-B: the Details tool's header row -- the last-clicked label (`lastClicked.ts`), the
-     * "Add to report" action (Shell's `onAddLastClicked`, the SAME place-append the Report pane's
-     * own "Add to places" row calls) and "Open table" (a spine hop, never a tool switch on click). */
+     * "Add to places" action (Shell's `onAddLastClicked`, the SAME place-append the Places flow's
+     * own "Last clicked" row calls) and "Open table" (Summarize's Table view; a spine hop, never a tool
+     * switch on click). */
     lastClickedLabel?: string | null;
     onAddLastClicked?: () => void;
     onOpenTable?: () => void;
     /** R3-W8 item 5 fix round: forwarded straight through to `TablePanel`'s own prop of the same
-     * name -- switches the rail to the Report tool's Places tab (the empty-state hand-off, "Select
-     * places under Report → Places"). */
+     * name -- opens Summarize on its Places view (the empty-state hand-off, 0.18.0). */
     onOpenPlaces?: () => void;
+    /** 0.18.0: the Layers panel's Place boundaries (the gazetteer collections drawn, `?ov=`), mounted through
+     * `LayersPanel`'s `placeLayers` snippet exactly as the Collections and Species lenses do. */
+    overlays?: PlaceOverlays;
+    /** opens Summarize (the Place boundaries helper line's link). */
+    onOpenSummarize?: () => void;
   }
 
   let {
@@ -121,6 +128,8 @@
     onAddLastClicked,
     onOpenTable,
     onOpenPlaces,
+    overlays,
+    onOpenSummarize,
   }: Props = $props();
 
   const unit = $derived(lens.unit);
@@ -355,6 +364,10 @@
   // network call, also out of scope this phase).
 </script>
 
+{#snippet placeLayers()}
+  {#if overlays}<PlaceLayerList {overlays} {selStore} {onOpenSummarize} />{/if}
+{/snippet}
+
 {#if activeTool === "layers"}
   <LibLayersPanel
     stack={layerStack}
@@ -367,6 +380,8 @@
     {rowState}
     {expandedRow}
     {onExpandedRowChange}
+    placeLayers={overlays ? placeLayers : undefined}
+    placeLayersCount={overlays?.on.length ?? 0}
   >
     {#snippet dataControls()}
       <ScoresLayersPanel
@@ -389,7 +404,7 @@
       <div class="details-head" data-testid="details-head">
         <div class="details-actions">
           <button type="button" data-testid="details-add" onclick={() => onAddLastClicked?.()}>
-            Add to report
+            Add to places
           </button>
           <button type="button" data-testid="details-open-table" onclick={() => onOpenTable?.()}>
             Open table

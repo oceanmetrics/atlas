@@ -1,7 +1,8 @@
 <script lang="ts">
-  // The Layers panel's "Boundaries" section (the `data-overlays` stack row's body): only the gazetteer
-  // collections that are drawn, one row each (colour swatch, title, "all 18" or "2 of 18", about, remove),
-  // then "Add boundaries" and the line that points to Summarize. "Add boundaries" opens the place picker on
+  // The Layers panel's "Place boundaries" section (the `data-overlays` stack row's body, in every lens since
+  // 0.18.0): one line on what they are, then only the gazetteer collections that are drawn, one row each (colour
+  // swatch, title, "all 18" or "2 of 18", about, remove), or "None drawn yet.", then "Add boundaries" and the
+  // line that points to Summarize. "Add boundaries" opens the place picker on
   // its chooser (every collection, grouped by authority); a row's count reopens it on that collection's
   // places. The picker ends in Draw (the collection drawn: all its places or the ticked ones) or Summarize
   // these (the ticked places added to the Summarize list, then Summarize opens). State and rules are in
@@ -18,6 +19,7 @@
   import type { PlacesClient } from "@oceanmetrics/places-ui";
   import type { PickerResult } from "./pickerHost";
   import LayerInfoModal from "./LayerInfoModal.svelte";
+  import { INSTANCE } from "../lib/brand/instance";
 
   interface Props {
     overlays: PlaceOverlays;
@@ -140,6 +142,10 @@
 </script>
 
 <div class="place-layers" data-testid="place-layers">
+  <p class="note" data-testid="boundaries-what">
+    Boundaries of named places, such as EEZs, sanctuaries and protected areas, from the
+    <a href={INSTANCE.places.site} target="_blank" rel="noopener">places gazetteer</a>.
+  </p>
   {#if overlays.phase === "loading" && !overlays.layers.length}
     <p class="note" role="status">Loading the boundaries…</p>
   {:else if overlays.phase === "error"}
@@ -220,9 +226,7 @@
         {/each}
       </ul>
     {:else}
-      <p class="note" data-testid="boundaries-none">
-        No boundaries on the map. Add some to outline places such as sanctuaries or wind leases.
-      </p>
+      <p class="note" data-testid="boundaries-none">None drawn yet.</p>
     {/if}
     <div class="adds">
       <button
@@ -240,7 +244,7 @@
   {/if}
 
   <p class="note" data-testid="boundaries-help">
-    Outlines to look at. To compute over places, use
+    They are drawn to look at. To compute over places, use
     <span class="nowrap"
       >{#if onOpenSummarize}<button type="button" class="link" onclick={onOpenSummarize}
           >Summarize</button
@@ -326,6 +330,9 @@
     margin: 0;
     font-size: var(--text-xs);
     color: var(--text-secondary);
+  }
+  .note a {
+    color: var(--text-link);
   }
   .credits h5 {
     margin: 0 0 var(--space-1);
