@@ -57,7 +57,9 @@
   let infoSlug = $state<string | null>(null);
 
   // ---- the place picker: on its chooser ("Add boundaries") or on one collection (a row's count) ----
-  // (`<om-place-picker>` of @oceanmetrics/places-ui in `PlacePickerDialog.svelte`, all of it one lazy kit)
+  // (`<om-place-picker>` of @oceanmetrics/places-ui in `PlacePickerDialog.svelte`, all of it one lazy kit). Draw takes a
+  // collection whole (`ov=<slug>`, no `ovp=`/`ovx=`), so Choose all here chooses it as one entry
+  // (`chooseAll="collection"`, 0.16.0); Summarize's picker keeps choosing places one by one under its cap.
   let pick = $state<{
     start: "chooser" | "places";
     slug: string | null;
@@ -270,9 +272,10 @@
       colors={host.pickerColors(theme)}
       drawn={overlays.on}
       max={host.MAX_PICK}
+      chooseAll="collection"
       loadRows={loadPickerRows}
       initial={(slug, rows) =>
-        host.layerInitial(overlays.isOn(slug), overlays.subsetOf(slug), rows)}
+        host.layerInitial(overlays.isOn(slug), overlays.subsetOf(slug), rows, slug)}
       actions={(results, shown) => {
         const all = host.pickerActions({
           host: "layers",

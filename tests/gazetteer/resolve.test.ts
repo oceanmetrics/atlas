@@ -254,6 +254,54 @@ describe("pickerClient: the client the place picker reads", () => {
     expect(await c.loadIndex()).toEqual([{ place_id: "A:1" }]);
     expect(await c.search("Q")).toEqual([{ place_id: "Q" }]);
   });
+
+  // places 0.7.0 / places-ui 0.3.0 (Atlas 0.16.0): the picker's search says "8 of 250 places" only through this
+  it("passes the search's total on when the client has it, with the query and options as given", async () => {
+    const asked: unknown[] = [];
+    const stub = {
+      listLayers: () => Promise.resolve([]),
+      loadIndex: () => Promise.resolve([]),
+      search: () => Promise.resolve([]),
+      searchWithTotal: (q: string, opts?: unknown) => (
+        asked.push([q, opts]),
+        Promise.resolve({ hits: [{ place_id: "A:1" }], total: 250 })
+      ),
+    } as unknown as GazetteerClient;
+    const c = pickerClient(stub, "https://data.example/g/");
+    expect(typeof c.searchWithTotal).toBe("function");
+    expect(await c.searchWithTotal!("bay", { limit: 8 })).toEqual({
+      hits: [{ place_id: "A:1" }],
+      total: 250,
+    });
+    expect(asked).toEqual([["bay", { limit: 8 }]]);
+  });
+
+  it("leaves the total out when the client has none, so the picker says '8 places' as before", () => {
+    const stub = {
+      listLayers: () => Promise.resolve([]),
+      loadIndex: () => Promise.resolve([]),
+      search: () => Promise.resolve([]),
+    } as unknown as GazetteerClient;
+    expect("searchWithTotal" in pickerClient(stub, "https://data.example/g/")).toBe(false);
+  });
+
+  it("the real client's total counts every match, not only the hits shown", async () => {
+    const out = await pickerClient(client, srv.base).searchWithTotal!("lease", { limit: 2 });
+    expect(out.hits).toHaveLength(2);
+    expect(out.total).toBe(4); // Alpha, Bravo, Charlie and Zulu lease (the fixture index)
+  });
+});
+
+describe("searchGazetteer: the client's one place search (places 0.7.0)", () => {
+  it("REGRESSION: a misspelt word finds its place (one typo forgiven; 0.6.0 found nothing)", async () => {
+    const { searchGazetteer } = await import("../../src/lib/gazetteer/resolve");
+    const out = await searchGazetteer(
+      "northen aquaculture",
+      {},
+      client as unknown as Parameters<typeof searchGazetteer>[2],
+    );
+    expect(out.map((h) => h.id)).toEqual(["AOA:N1"]);
+  });
 });
 
 describe("creditsForPlaces", () => {

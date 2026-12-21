@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.16.0 (2026-12-21)
+
+- **The place picker's map stays beside its table** (`@oceanmetrics/places-ui` 0.3.1). In a collection with many places
+  (the 285 Exclusive Economic Zones) the map grew to the table's full height (4,442 px in the "Add boundaries" dialog) and
+  scrolled away with the table, its filter and its pager. Now the map is the height of the pane, the table scrolls in its
+  own box under its header, and the pager stays in view. On a phone the map is a band of 8 to 12rem above the table, and
+  the pane scrolls as before.
+- **Choose all in "Add boundaries" chooses the whole collection** as one entry: one chip ("All 285 of Marine Regions
+  Exclusive Economic Zones (200 NM)") where there was one chip per place, and every place lit on the picker's map. Draw
+  draws the collection whole, as before ("Draw all 285": `ov=` with no `ovp=`/`ovx=`). A boundary drawn whole opens on its
+  places the same way ("285 places · all chosen"). Unticking one of its places still draws all but that one (`ovx=`), and
+  Summarize these from this dialog still adds what fits Summarize's 50 places. Summarize's own "Pick from gazetteer"
+  chooses places one by one, under its 50, as before.
+- **One place search**, the Places app's and the Dashboards' (`@oceanmetrics/places` 0.7.0): the picker's search and the
+  top bar's "Search places" forgive one typo (`montery` finds Monterey Bay), put the best match first, and list
+  near-misses after every true match. The picker's search says how many places match in all ("8 of 250 places · 1
+  collection").
+- Sizes: oceanmetrics 446.1 of 450 KB gzip, marinesensitivity 474.1 of 476 KB (unchanged; the picker stays a lazy load,
+  about 0.9 KB gzip larger).
+
 ## 0.15.0 (2026-12-21)
 
 - **The place picker's adapters are the package's** (`@oceanmetrics/places-ui` 0.2.0, which closed the gaps 0.14.0

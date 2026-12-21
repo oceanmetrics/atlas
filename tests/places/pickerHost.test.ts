@@ -221,24 +221,26 @@ describe("the look", () => {
 describe("the Layers panel: which places are ticked when the picker opens", () => {
   const rows = ["A", "B", "C", "D"].map((id) => row(id));
 
-  it("a layer that is on without a subset draws every place", () => {
-    expect(layerInitial(true, null, rows)).toEqual(["A", "B", "C", "D"]);
+  it("a layer that is on without a subset draws the whole collection: one entry, as Choose all chooses it (0.16.0)", () => {
+    expect(layerInitial(true, null, rows, "s")).toEqual(["coll:s"]);
+    // an old slug is read as its new one, as the element reads it
+    expect(layerInitial(true, null, rows, "places")).toEqual(["coll:noaa_sanctuaries"]);
   });
 
-  it("a layer that is on with a subset draws that subset", () => {
-    expect(layerInitial(true, { mode: "only", ids: ["B"] }, rows)).toEqual(["B"]);
-    expect(layerInitial(true, { mode: "except", ids: ["B"] }, rows)).toEqual(["A", "C", "D"]);
+  it("a layer that is on with a subset draws that subset, place by place", () => {
+    expect(layerInitial(true, { mode: "only", ids: ["B"] }, rows, "s")).toEqual(["B"]);
+    expect(layerInitial(true, { mode: "except", ids: ["B"] }, rows, "s")).toEqual(["A", "C", "D"]);
   });
 
   it("a layer that is off draws none, unless a subset was kept for it", () => {
-    expect(layerInitial(false, null, rows)).toEqual([]);
-    expect(layerInitial(false, { mode: "only", ids: ["C"] }, rows)).toEqual(["C"]);
+    expect(layerInitial(false, null, rows, "s")).toEqual([]);
+    expect(layerInitial(false, { mode: "only", ids: ["C"] }, rows, "s")).toEqual(["C"]);
   });
 
   it("when the places could not be listed, only an 'only these' subset can be shown", () => {
-    expect(layerInitial(true, { mode: "only", ids: ["X", "Y"] }, null)).toEqual(["X", "Y"]);
-    expect(layerInitial(true, { mode: "except", ids: ["X"] }, null)).toEqual([]);
-    expect(layerInitial(true, null, null)).toEqual([]);
+    expect(layerInitial(true, { mode: "only", ids: ["X", "Y"] }, null, "s")).toEqual(["X", "Y"]);
+    expect(layerInitial(true, { mode: "except", ids: ["X"] }, null, "s")).toEqual([]);
+    expect(layerInitial(true, null, null, "s")).toEqual([]);
   });
 });
 

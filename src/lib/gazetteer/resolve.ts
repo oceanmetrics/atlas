@@ -63,15 +63,17 @@ export function gazetteerClient(): GazetteerClient {
 }
 
 /** the same client as the place picker reads it (`<om-place-picker>`'s `client`: the manifest, the index, the
- * search), so the picker and the app share one manifest and one index read. A row's PMTiles url is re-based on the
- * data base (`toDataUrl`, as `layersFromManifest` does for the Layers panel): the picker's map draws the element's
- * collection (`bindPickerMap`'s style), from the same host as the app's map. */
+ * search and its total), so the picker and the app share one manifest and one index read. A row's PMTiles url is
+ * re-based on the data base (`toDataUrl`, as `layersFromManifest` does for the Layers panel): the picker's map draws
+ * the element's collection (`bindPickerMap`'s style), from the same host as the app's map. The search's total
+ * (`searchWithTotal`, places 0.7.0) is passed on when the client has it, so the picker says "8 of 250 places"
+ * (places-ui 0.3.0); a client without it leaves it out and the picker says "8 places". */
 export function pickerClient(
   client: GazetteerClient = gazetteerClient(),
   base = gazetteerDataBase(),
 ): PlacesClient {
   const c = client as unknown as PlacesClient;
-  return {
+  const out: PlacesClient = {
     listLayers: (opts) =>
       c
         .listLayers(opts)
@@ -81,6 +83,10 @@ export function pickerClient(
     loadIndex: () => c.loadIndex(),
     search: (q, opts) => c.search(q, opts),
   };
+  if (typeof c.searchWithTotal === "function") {
+    out.searchWithTotal = (q, opts) => c.searchWithTotal!(q, opts);
+  }
+  return out;
 }
 
 /** test seam: swap (or, with `null`, reset) the process-wide client. */
@@ -273,10 +279,12 @@ export function foldHits(rows: readonly IndexPlace[], limit: number): GazHit[] {
 }
 
 /**
- * Search the places index (`places_index.parquet`, read once, then local) for areas matching `q`: every word of `q` in
- * the name or place id, best matches first, one hit per place ({@link foldHits}: Florida Keys National Marine Sanctuary is
- * one hit, in `noaa_sanctuaries`, also in six other collections). An id that lives in two collections (a BOEM lease in
- * both the wind and the Pacific oil and gas layers) is the same place, listed under the first.
+ * Search the places index (`places_index.parquet`, read once, then local) for areas matching `q`, by the client's
+ * rules (`@oceanmetrics/places` 0.7.0, the one place search of every app: every word of `q` in the name or place id,
+ * else in the keywords, else one typo away, so `montery` finds Monterey Bay), best matches first, one hit per place
+ * ({@link foldHits}: Florida Keys National Marine Sanctuary is one hit, in `noaa_sanctuaries`, also in six other
+ * collections). An id that lives in two collections (a BOEM lease in both the wind and the Pacific oil and gas layers)
+ * is the same place, listed under the first.
  */
 export async function searchGazetteer(
   q: string,

@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { canChoose, chosenWords, setMany, toggleId } from "@oceanmetrics/places-ui";
 import {
+  chosenOf,
   countWords,
   selectedFrom,
   subsetCount,
@@ -100,6 +101,19 @@ describe("subsetOfKnown", () => {
     expect(subsetOfKnown(new Set())).toEqual({ mode: "none" });
     expect(subsetOfKnown(new Set(["B", "A"]))).toEqual({ mode: "only", ids: ["A", "B"] });
     expect(subsetOfKnown(new Set(["A", "B", "C"]), 2)).toEqual({ mode: "too-many", n: 3 });
+  });
+});
+
+describe("chosenOf: a listed collection's places the selection chooses", () => {
+  it("the places held by id, in the list's order; an id of another collection is not one of them", () => {
+    expect([...chosenOf(ALL, new Set(["C", "A", "ZZ"]), false)]).toEqual(["A", "C"]);
+    expect([...chosenOf(ALL, new Set(), false)]).toEqual([]);
+  });
+
+  it("a collection chosen whole (`coll:<slug>`) is every one of its places, so Draw draws all of it", () => {
+    const whole = chosenOf(ALL, new Set(["coll:s"]), true);
+    expect([...whole]).toEqual(ALL);
+    expect(subsetFor(whole, ALL)).toEqual({ mode: "all" });
   });
 });
 

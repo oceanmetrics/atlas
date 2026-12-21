@@ -49,6 +49,19 @@ export function subsetOfKnown(selected: ReadonlySet<string>, max = Infinity): Pi
   return { mode: "only", ids: ordered(selected) };
 }
 
+/**
+ * The places of a listed collection that the picker's selection chooses: the ones it holds by id, or every one when it
+ * holds the collection whole (`coll:<slug>`, places-ui's `choose-all="collection"`: the Layers panel since 0.16.0), so a
+ * whole collection is drawn as "all" and summarized place by place like every place ticked.
+ */
+export function chosenOf(
+  ids: readonly string[],
+  selection: ReadonlySet<string>,
+  whole: boolean,
+): Set<string> {
+  return new Set(whole ? ids : ids.filter((id) => selection.has(id)));
+}
+
 /** the places a stored subset chooses among `all`: no subset is every place. */
 export function selectedFrom(
   subset: { mode: "only" | "except"; ids: readonly string[] } | null | undefined,
