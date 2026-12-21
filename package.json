@@ -1,7 +1,7 @@
 {
   "name": "oceanmetrics-atlas",
   "private": true,
-  "version": "0.18.0",
+  "version": "0.18.1",
   "description": "OceanMetrics Atlas: catalog-driven maps of species distribution model products, with places from the Ocean Metrics gazetteer.",
   "license": "MIT",
   "repository": {
@@ -46,7 +46,7 @@
     "@oceanmetrics/map": "^0.3.5",
     "@oceanmetrics/nav": "^0.4.0",
     "@oceanmetrics/places": "^0.7.0",
-    "@oceanmetrics/places-ui": "^0.3.1",
+    "@oceanmetrics/places-ui": "^0.3.2",
     "@tmcw/togeojson": "7.1.2",
     "d3-hierarchy": "3.1.2",
     "docx": "^9.7.1",
