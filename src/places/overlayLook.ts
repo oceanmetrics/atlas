@@ -8,7 +8,7 @@ import {
   type OvRamp,
   type OvWidth,
 } from "../lib/gazetteer/overlayStyleUrl";
-import { sortPickRows } from "../lib/placePicker/rows";
+import { sortPickRows } from "@oceanmetrics/places-ui";
 import { boundaryPalette } from "../lib/raster/categorical";
 import { colorForValue, paletteStopsWithFallback, type PaletteStops } from "../lib/raster/ramps";
 import { RAMP_MAX_PLACES, type ResolvedStyle } from "./overlayStyle";

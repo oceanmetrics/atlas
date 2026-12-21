@@ -41,10 +41,12 @@
   } from "./model";
   import { approxAreaKm2 } from "./area";
   import { centerZoomForGeometry } from "./camera";
-  import { loadPickerKit, loadPickerRows, type PickerKit } from "./pickerKit";
-  import type { PickerResult } from "../lib/placePicker/types";
+  import { loadPickerClient, loadPickerKit, loadPickerRows, type PickerKit } from "./pickerKit";
+  import type { PlacesClient } from "@oceanmetrics/places-ui";
+  import type { PickerResult } from "./pickerHost";
   import {
     PLACES_ATTRIBUTION,
+    PLACES_SLUG,
     PLACES_SOURCE_LAYER,
     gazetteerDataBase,
     placePageUrl,
@@ -153,41 +155,43 @@
     notify(`Added ${pick.name || pick.id} to places.`);
   }
 
-  // --- "Pick from gazetteer": the place picker (lib/placePicker/, a lazy chunk) -------------------
-  // One dialog that opens on a chooser of the collections whose places are areas (grouped by authority, the
-  // same manifest as the Layers panel's Boundaries, `mapStore.overlays`), then a map of a collection's places
-  // and a table of them. Its primary action is Summarize these: a ticked place is in the list BY REFERENCE (a
-  // `p.` token carrying the place_id, never the geometry), a place of the list that is unticked leaves it, and
-  // what does not fit the list of 20 is counted and said. Its other action, Draw, draws the collection on the
-  // map (Layers' Boundaries). The rules are `pickerHost.ts`; while the manifest cannot be read the built-in
+  // --- "Pick from gazetteer": the place picker (`<om-place-picker>`, a lazy kit) -------------------
+  // One dialog (`PlacePickerDialog.svelte` around @oceanmetrics/places-ui's element) that opens on a chooser of the
+  // collections whose places are areas (grouped by authority, the same manifest as the Layers panel's Boundaries,
+  // `mapStore.overlays`) and one search over places and collections, then a map of a collection's places and a
+  // table of them. Its primary action is Summarize these: a chosen place is in the list BY REFERENCE (a `p.`
+  // token carrying the place_id, never the geometry), a place of the list that is dropped leaves it, and the
+  // picker holds no more than the list has room for. Its other action, Draw, draws the collection on the map
+  // (Layers' Boundaries). The rules are `pickerHost.ts`; while the manifest cannot be read the built-in
   // collection is the one on offer.
   let pickOpen = $state(false);
   let kit = $state.raw<PickerKit | null>(null);
+  let pickClient = $state.raw<PlacesClient | null>(null);
   let pickBusy = $state(false);
   let pickOpener: HTMLElement | null = null;
   let pickBar: HTMLElement | undefined = $state();
 
+  /** the slugs on offer in the chooser's order, read as the dialog opens */
+  let pickOrder = $state<string[]>([]);
+  /** Summarize sums areas only */
+  const AREA_KINDS = ["polygon"] as const;
   const offered = $derived(mapStore.overlays.groups.flatMap((g) => g.layers));
-  const pickGroups = $derived.by(() => {
+  const builtIn = (): string[] => [PLACES_SLUG];
+  const pickSlugs = $derived.by(() => {
     if (!kit || !pickOpen) return [];
-    const groups = kit.host.chooserGroups(
-      offered,
-      mapStore.overlays.on,
-      kit.host.isAreaLayer,
-      mapStore.overlays.groups,
-    );
-    return groups.length
-      ? groups
-      : kit.host.builtInGroup({
-          pmtiles: placesTilesUrl(gazetteerDataBase()),
-          sourceLayer: PLACES_SOURCE_LAYER,
-          attribution: PLACES_ATTRIBUTION,
-        });
+    const slugs = kit.host.offeredSlugs(offered, kit.host.isAreaLayer);
+    return slugs.length ? slugs : builtIn();
   });
   const pickSlug = $derived(
-    kit && pickOpen ? kit.host.firstPickSlug(pickGroups, kit.host.lastPick()) : null,
+    kit && pickOpen ? kit.host.firstPickSlug(pickOrder, kit.host.lastPick()) : null,
   );
   const overlayOf = (slug: string) => mapStore.overlays.layers.find((l) => l.slug === slug);
+  /** the built-in collection's tiles, for its map while the manifest cannot be read */
+  const builtInTiles = () => ({
+    pmtiles: placesTilesUrl(gazetteerDataBase()),
+    sourceLayer: PLACES_SOURCE_LAYER,
+    attribution: PLACES_ATTRIBUTION,
+  });
 
   async function openPicker() {
     if (pickBusy) return;
@@ -196,6 +200,18 @@
     pickBusy = true;
     try {
       kit ??= await loadPickerKit();
+      // the app's gazetteer client: the collections the map draws are marked "drawn", and the built-in
+      // collection stands in when the list of collections cannot be read
+      pickClient = kit.host.pickerClientFor(await loadPickerClient(), {
+        drawn: mapStore.overlays.on,
+        fallback: kit.host.builtInLayer(builtInTiles()),
+      });
+      const slugs = kit.host.offeredSlugs(offered, kit.host.isAreaLayer);
+      pickOrder = await kit.host.chooserSlugs(
+        pickClient,
+        slugs.length ? slugs : builtIn(),
+        AREA_KINDS,
+      );
       pickOpen = true;
     } catch {
       notify("The place picker could not be loaded. Try again.");
@@ -684,18 +700,25 @@
     <span class="pick-note">A map and a table of each collection's places</span>
   </section>
 
-  {#if pickOpen && kit && pickSlug}
+  {#if pickOpen && kit && pickSlug && pickClient}
     {@const host = kit.host}
     {@const theme = host.pickerTheme(document.documentElement.dataset.theme)}
-    {@const held = host.placesCap(places).held}
+    {@const held = host.placesHeld(places)}
     <kit.Picker
       open={true}
       title="Pick places"
-      groups={pickGroups}
+      client={pickClient}
+      slugs={pickSlugs}
+      kinds={AREA_KINDS}
       slug={pickSlug}
       start="chooser"
       {theme}
       colors={host.pickerColors(theme)}
+      mapOf={(slug) =>
+        host.pickerMapOf(overlayOf(slug)) ??
+        (slug === PLACES_SLUG ? host.builtInMap(builtInTiles()) : null)}
+      value={host.placesValue(places)}
+      max={host.placesMax(places)}
       loadRows={(slug) => loadPickerRows(slug, { areasOnly: true })}
       initial={(_slug, rows) => host.placesInitial(held, rows)}
       actions={(results, shown) => {

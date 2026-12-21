@@ -1,8 +1,7 @@
-diff --git a/src/lib/placePicker/selection.ts b/src/lib/placePicker/selection.ts
-index 86e9e994..833312fa 100644
---- a/src/lib/placePicker/selection.ts
-+++ b/src/lib/placePicker/selection.ts
-@@ -84,7 +84,9 @@ export function subsetFor(
+diff --git a/src/places/pickerSubset.ts b/src/places/pickerSubset.ts
+--- a/src/places/pickerSubset.ts
++++ b/src/places/pickerSubset.ts
+@@ -33,7 +33,9 @@ export function subsetFor(
    if (chosen.length === 0) return { mode: "none" };
    if (chosen.length === allSet.size) return { mode: "all" };
    const left = [...allSet].filter((id) => !selected.has(id));

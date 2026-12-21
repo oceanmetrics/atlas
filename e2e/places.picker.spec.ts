@@ -1,4 +1,6 @@
-// The place picker (`src/lib/placePicker/`) end to end, opened from its places: the Layers panel's Boundaries
+// The place picker (`<om-place-picker>` of @oceanmetrics/places-ui in `src/places/PlacePickerDialog.svelte`, since
+// 0.14.0; its own DOM is an open shadow root, which Playwright's locators pierce) end to end, opened from its places:
+// the Layers panel's Boundaries
 // section ("Add boundaries" opens its chooser; a boundary's count reopens it on that collection) and Summarize's
 // "Pick from gazetteer" (its chooser, Summarize these the primary action). HERMETIC: the gazetteer is the small synthetic tree of tests/fixtures/picker/ (two
 // collections, real PMTiles made with tippecanoe, an index with the live columns), served under the gazetteer's
@@ -87,17 +89,25 @@ async function boot(page: Page, query = "") {
 }
 
 const picker = (page: Page) => page.getByTestId("place-picker");
-const rows = (page: Page) => page.getByTestId("place-picker-table").locator("tbody tr");
-const rowOf = (page: Page, id: string) =>
-  page.getByTestId("place-picker-table").locator(`tbody tr[data-id="${id}"]`);
-const count = (page: Page) => page.getByTestId("place-picker-count");
+/** a part of the element (its shadow root: `data-r` regions, `data-a` controls) */
+const part = (page: Page, sel: string) => page.locator(`om-place-picker ${sel}`);
+const rows = (page: Page) => part(page, "[data-r=scroll] tbody tr");
+const rowOf = (page: Page, id: string) => part(page, `[data-r=scroll] tbody tr[data-id="${id}"]`);
+/** the shown collection's line: "Fixture sanctuaries · 5 places · 2 chosen" */
+const count = (page: Page) => part(page, "[data-r=coll]");
 const param = (page: Page, key: string) => new URL(page.url()).searchParams.get(key);
 /** the `#pl=` tokens as written: a `p.` token carries its place id percent-encoded (`FXP%3AKEYS`) */
 const plHash = (page: Page) => decodeURIComponent(new URL(page.url()).hash);
 
 const addButton = (page: Page) => page.getByTestId("boundaries-add");
 const entry = (page: Page, slug: string) =>
-  page.locator(`[data-testid="place-picker-entry"][data-slug="${slug}"]`);
+  part(page, `[data-r=chooser] .entry[data-slug="${slug}"]`);
+const entries = (page: Page) => part(page, "[data-r=chooser] .entry");
+const search = (page: Page) => part(page, "#q");
+const filter = (page: Page) => part(page, "#filter");
+const chooseAll = (page: Page) => part(page, "[data-a=bulk-on]");
+const chooseNone = (page: Page) => part(page, "[data-a=bulk-off]");
+const back = (page: Page) => part(page, "[data-a=back]");
 const rowChip = (page: Page, slug = "fx_picker") =>
   page.locator(`[data-testid="place-layer-pick"][data-slug="${slug}"]`);
 
@@ -106,7 +116,7 @@ async function addFromLayers(page: Page, slug = "fx_picker") {
   const add = addButton(page);
   await add.scrollIntoViewIfNeeded();
   await add.click();
-  await expect(page.getByTestId("place-picker-chooser")).toBeVisible();
+  await expect(part(page, "[data-r=chooser]")).toBeVisible();
   await entry(page, slug).click();
   await expect(rows(page).first()).toBeVisible();
   return add;
@@ -131,9 +141,9 @@ async function pickerPoint(page: Page, ll: [number, number]) {
           const map = (window as unknown as Seams).__atlasPickerMap?.handle.map;
           return (
             !!map &&
-            !!map.getLayer("picker-fill") &&
+            !!map.getLayer("om-picker-fill") &&
             !map.isMoving() &&
-            map.queryRenderedFeatures(undefined, { layers: ["picker-fill"] }).length > 0
+            map.queryRenderedFeatures(undefined, { layers: ["om-picker-fill"] }).length > 0
           );
         }),
       { timeout: 20_000 },
@@ -163,7 +173,7 @@ test("Layers: none on is one sentence and a button; Add boundaries opens the cho
   const dialog = page.getByRole("dialog", { name: "Add boundaries" });
   await expect(dialog).toBeVisible();
   // the chooser: a search box and the collections under their authority, each with its count; none drawn
-  await expect(page.getByTestId("place-picker-matches")).toHaveText("2 collections");
+  await expect(part(page, "[data-r=say]")).toHaveText("2 collections");
   await expect(dialog.getByRole("heading", { name: "FX_" })).toBeVisible();
   await expect(entry(page, "fx_picker")).toContainText("Fixture sanctuaries");
   await expect(entry(page, "fx_picker")).toContainText("5 places · protected area");
@@ -171,31 +181,33 @@ test("Layers: none on is one sentence and a button; Add boundaries opens the cho
   await expect(dialog.getByText("drawn", { exact: true })).toHaveCount(0);
   // focus is in the chooser, on the collection it opens on (none used yet, no instance default here: the first)
   await expect(entry(page, "fx_other")).toBeFocused();
-  // the search narrows by title, agency or kind of place
-  await page.getByTestId("place-picker-search").fill("lease");
-  await expect(page.getByTestId("place-picker-entry")).toHaveCount(1);
-  await expect(page.getByTestId("place-picker-matches")).toHaveText("1 of 2 collections match");
-  await page.getByTestId("place-picker-search").fill("");
+  // one search: the collections by title, agency or kind of place, and the places by name (one hit per place)
+  await search(page).fill("lease");
+  await expect(part(page, "[data-r=fcolls] .entry")).toHaveCount(1);
+  await expect(part(page, "[data-r=fcolls] .entry")).toHaveAttribute("data-slug", "fx_other");
+  await expect(part(page, "[data-r=hits] .hbtn")).toHaveCount(2);
+  await expect(part(page, "[data-r=say]")).toHaveText("2 places · 1 collection");
+  await search(page).fill("");
 
   await entry(page, "fx_picker").click();
   await expect(rows(page)).toHaveCount(5);
-  await expect(page.getByTestId("place-picker-collection")).toContainText("Fixture sanctuaries");
-  await expect(page.getByTestId("place-picker-back")).toBeFocused();
+  await expect(count(page)).toContainText("Fixture sanctuaries");
+  await expect(back(page)).toBeFocused();
   // nothing ticked: Draw draws every place; Summarize these waits for a tick
-  await expect(count(page)).toHaveText("No place chosen of 5");
+  await expect(count(page)).toContainText("5 places · 0 chosen");
   await expect(page.getByTestId("place-picker-draw")).toHaveText("Draw all 5");
   await expect(page.getByTestId("place-picker-summarize")).toBeDisabled();
 
   // the filter narrows by name or id; the bulk buttons then speak of the rows shown
-  await page.getByTestId("place-picker-filter").fill("keys");
+  await filter(page).fill("keys");
   await expect(rows(page)).toHaveCount(1);
-  await expect(page.getByTestId("place-picker-all")).toHaveText("Choose the 1 shown");
+  await expect(chooseAll(page)).toHaveText("Choose the 1 shown");
   await page.getByRole("checkbox", { name: "Keys Reef Area" }).check();
-  await page.getByTestId("place-picker-filter").fill("fxp:chan");
-  await page.getByTestId("place-picker-all").click();
-  await page.getByTestId("place-picker-filter").fill("");
+  await filter(page).fill("fxp:chan");
+  await chooseAll(page).click();
+  await filter(page).fill("");
   await expect(rows(page)).toHaveCount(5);
-  await expect(count(page)).toHaveText("2 of 5 places chosen");
+  await expect(count(page)).toContainText("5 places · 2 chosen");
   await expect(page.getByTestId("place-picker-draw")).toHaveText("Draw 2 of 5");
 
   // nothing is written until Draw
@@ -234,8 +246,8 @@ test("Layers: none on is one sentence and a button; Add boundaries opens the cho
   // the row's count reopens on the places, no chooser; "Choose all" then Draw is every place again
   await openFromRow(page);
   await expect(page.getByRole("dialog", { name: "Places to draw" })).toBeVisible();
-  await expect(count(page)).toHaveText("2 of 5 places chosen");
-  await page.getByTestId("place-picker-all").click();
+  await expect(count(page)).toContainText("5 places · 2 chosen");
+  await chooseAll(page).click();
   await expect(page.getByTestId("place-picker-draw")).toHaveText("Draw all 5");
   await page.getByTestId("place-picker-draw").click();
   await expect.poll(() => param(page, "ovp")).toBeNull();
@@ -263,7 +275,7 @@ test("Layers: a subset link reproduces; Remove keeps the choice for when it is a
 
   // added again from the chooser, it opens with every place but the one left out
   await addFromLayers(page);
-  await expect(count(page)).toHaveText("4 of 5 places chosen");
+  await expect(count(page)).toContainText("5 places · 4 chosen");
   await expect(page.getByRole("checkbox", { name: "Isle Shoal Area" })).not.toBeChecked();
   await expect(page.getByTestId("place-picker-draw")).toHaveText("Draw 4 of 5");
 });
@@ -286,18 +298,19 @@ test("the map and the table are one selection: a click on a place ticks its row,
   await boot(page, "&ov=fx_picker");
   await openFromRow(page);
   // every place of a drawn boundary is ticked when it opens; none, to start this test from nothing
-  await page.getByTestId("place-picker-none").click();
+  await expect(count(page)).toContainText("5 places · 5 chosen");
+  await chooseNone(page).click();
 
   // a click on a polygon of the picker's map chooses it
   const keys = await pickerPoint(page, KEYS);
   await page.mouse.click(keys.x, keys.y);
   await expect(page.getByRole("checkbox", { name: "Keys Reef Area" })).toBeChecked();
-  await expect(count(page)).toHaveText("1 of 5 places chosen");
+  await expect(count(page)).toContainText("5 places · 1 chosen");
   const state = (id: string) =>
     page.evaluate(
       (placeId) =>
         (window as unknown as Seams).__atlasPickerMap!.handle.map.getFeatureState({
-          source: "picker",
+          source: "om-picker",
           sourceLayer: "fx_picker",
           id: placeId,
         }),
@@ -318,7 +331,7 @@ test("the map and the table are one selection: a click on a place ticks its row,
   const gulf = await pickerPoint(page, GULF);
   await page.mouse.move(gulf.x - 3, gulf.y - 3);
   await page.mouse.move(gulf.x, gulf.y);
-  await expect(rowOf(page, "FXP:GULF")).toHaveClass(/hovered/);
+  await expect(rowOf(page, "FXP:GULF")).toHaveClass(/\bhov\b/);
   await expect(page.getByTestId("place-picker-tip")).toContainText("Gulf Banks Area");
   await expect(page.getByTestId("place-picker-tip")).toContainText("chosen");
   await expect.poll(async () => (await state("FXP:GULF")).hover).toBe(true);
@@ -348,7 +361,7 @@ test("the dialog: Escape and Cancel change nothing, Tab stays inside, focus goes
   await page.keyboard.press("Enter");
   await expect(rows(page).first()).toBeVisible();
   await page.getByRole("checkbox", { name: "Keys Reef Area" }).check();
-  await page.getByTestId("place-picker-back").click();
+  await back(page).click();
   await expect(entry(page, "fx_picker")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -358,7 +371,11 @@ test("the dialog: Escape and Cancel change nothing, Tab stays inside, focus goes
 
   // the choice of a cancelled dialog is not remembered
   await addFromLayers(page);
-  await expect(count(page)).toHaveText("No place chosen of 5");
+  await expect(count(page)).toContainText("5 places · 0 chosen");
+  // one place chosen: its chip (after the host's buttons, inside the element) is in the Tab order too
+  await page.getByRole("checkbox", { name: "Keys Reef Area" }).check();
+  await expect(part(page, "[data-a=drop]")).toHaveCount(1);
+  let chipReached = false;
 
   // Tab never leaves the dialog
   for (let i = 0; i < 40; i++) {
@@ -367,7 +384,14 @@ test("the dialog: Escape and Cancel change nothing, Tab stays inside, focus goes
       await page.evaluate(() => !!document.activeElement?.closest("dialog")),
       `Tab ${i + 1} left the dialog`,
     ).toBe(true);
+    chipReached ||= await page.evaluate(
+      () =>
+        document
+          .querySelector("om-place-picker")
+          ?.shadowRoot?.activeElement?.getAttribute("data-a") === "drop",
+    );
   }
+  expect(chipReached, "Tab reaches the chosen place's chip").toBe(true);
   await page.keyboard.press("Shift+Tab");
   expect(await page.evaluate(() => !!document.activeElement?.closest("dialog"))).toBe(true);
 
@@ -405,7 +429,7 @@ test("Layers: what does not fit Summarize's 50 places is counted, in the dialog 
   const held = Array.from({ length: 48 }, (_, i) => `p.H${i}.Held${i}`).join("~");
   await boot(page, `#pl=${held}`);
   await addFromLayers(page);
-  await page.getByTestId("place-picker-all").click();
+  await chooseAll(page).click();
   await expect(page.getByTestId("place-picker-note")).toContainText(
     "2 will be added to Summarize; 3 will not fit (at most 50 places).",
   );
@@ -426,7 +450,7 @@ test("Summarize: Pick from gazetteer opens the chooser of areas; Summarize these
   await open.click();
   const dialog = page.getByRole("dialog", { name: "Pick places" });
   await expect(dialog).toBeVisible();
-  await expect(page.getByTestId("place-picker-entry")).toHaveCount(2);
+  await expect(entries(page)).toHaveCount(2);
   await expect(entry(page, "fx_other")).toContainText("drawn");
 
   // one place from each of two collections, in one go
@@ -436,7 +460,7 @@ test("Summarize: Pick from gazetteer opens the chooser of areas; Summarize these
   const actions = page.locator(".actions [data-action]");
   await expect(actions).toHaveText(["Summarize these", "Draw all 5"]);
   await page.getByRole("checkbox", { name: "Keys Reef Area" }).check();
-  await page.getByTestId("place-picker-back").click();
+  await back(page).click();
   await entry(page, "fx_other").click();
   await expect(rows(page)).toHaveCount(2);
   await page.getByRole("checkbox", { name: "First Lease Block" }).check();
@@ -458,7 +482,7 @@ test("Summarize: Pick from gazetteer opens the chooser of areas; Summarize these
   await open.click();
   await expect(entry(page, "fx_other")).toBeFocused(); // the collection used last
   await entry(page, "fx_picker").click();
-  await expect(count(page)).toHaveText("1 of 5 places chosen");
+  await expect(count(page)).toContainText("5 places · 1 chosen");
   await page.getByRole("checkbox", { name: "Keys Reef Area" }).uncheck();
   await page.getByRole("checkbox", { name: "Bay Canyon Area" }).check();
   await page.getByTestId("place-picker-summarize").click();
@@ -479,8 +503,10 @@ test("Summarize: Pick from gazetteer opens the chooser of areas; Summarize these
 test.describe("at 390 px", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
+  const locate = (page: Page, what: string) =>
+    what.startsWith("place-picker-") ? page.getByTestId(what) : part(page, what);
   const inView = async (page: Page, testId: string) => {
-    const box = await page.getByTestId(testId).first().boundingBox();
+    const box = await locate(page, testId).first().boundingBox();
     expect(box, testId).not.toBeNull();
     expect(box!.x, `${testId} left`).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width, `${testId} right`).toBeLessThanOrEqual(390);
@@ -502,18 +528,18 @@ test.describe("at 390 px", () => {
     const add = addButton(page);
     await add.scrollIntoViewIfNeeded();
     await add.click();
-    await inView(page, "place-picker-search");
-    await inView(page, "place-picker-entry");
+    await inView(page, "#q");
+    await inView(page, "[data-r=chooser] .entry");
     expect(await noSideways(page)).toBe(true);
     await entry(page, "fx_picker").click();
     await expect(rows(page).first()).toBeVisible();
-    await expect(count(page)).toHaveText("1 of 5 places chosen");
+    await expect(count(page)).toContainText("5 places · 1 chosen");
 
     expect((await inView(page, "place-picker-map")).height).toBeGreaterThan(100);
-    const listBox = await inView(page, "place-picker-list");
+    const listBox = await inView(page, "[data-r=scroll]");
     expect(listBox.width).toBeGreaterThan(280);
     expect(listBox.height).toBeGreaterThan(150);
-    await inView(page, "place-picker-filter");
+    await inView(page, "#filter");
     await inView(page, "place-picker-draw");
     await inView(page, "place-picker-summarize");
     expect(await noSideways(page)).toBe(true);

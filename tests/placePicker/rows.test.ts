@@ -1,4 +1,5 @@
-// the table half of the place picker (`src/lib/placePicker/rows.ts`): one test per rule.
+// the table half of the place picker: one test per rule. The rules were the Atlas's own (`src/lib/placePicker/rows.ts`
+// until 0.13.0) and are `@oceanmetrics/places-ui`'s since 0.14.0; these tests hold the package to them.
 import { describe, expect, it } from "vitest";
 import {
   MIN_ROW_SPAN,
@@ -14,7 +15,7 @@ import {
   sortPickRows,
   unionBounds,
   type PickRow,
-} from "../../src/lib/placePicker/rows";
+} from "@oceanmetrics/places-ui";
 
 const row = (id: string, name: string, over: Partial<PickRow> = {}): PickRow => ({
   id,

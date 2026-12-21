@@ -65,22 +65,30 @@ uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only 
   `pmtiles://`, lazy `cog://`); worker chunks are named `.mjs` (`vite.config.ts`).
 - Size budget 450 KB gzip static path + 150 KB workers. Lazy modules stay dynamic imports.
 - Every gate ships with a seeded fault that proves it can fail. A bug fix adds a named regression test.
-- **The place picker** (`src/lib/placePicker/`, `docs/gazetteer-places.md` "The place picker"): one dialog for the Layers
+- **The place picker** is `<om-place-picker>` of `@oceanmetrics/places-ui` (npm, ^0.1.0, since 0.14.0; source in
+  `oceanmetrics/platform` `packages/places-ui`; `docs/gazetteer-places.md` "The place picker"): one dialog for the Layers
   panel's Boundaries ("Add boundaries" opens its chooser, a boundary's count its places; 0.10.0) and Summarize's "Pick
-  from gazetteer". It ends in Draw (`ov=` with `ovp=` only these / `ovx=` all but these, `overlayUrl.ts`) or Summarize
-  these (`#pl=`, at most 50 since 0.13.0, `src/places/limits.ts`), worded by `pickerHost.ts` `pickerActions`; the host's own outcome is primary. The
-  Boundaries section lists only the collections that are on (no list of switches); each row's swatch opens its style
+  from gazetteer". The element is the chooser (`group-by="authority"`), the one search over places and collections, the
+  table and the cap; this app keeps no copy of it (`tests/placePicker/wiring.test.ts`) and never forks it back: a need the
+  package does not meet is a thin adapter here and a platform release there. `src/places/PlacePickerDialog.svelte` puts it
+  in the Modal with this app's own map in its `map` slot (`createMap`, one composed style from the package's
+  `pickerSource`/`pickerLayers`, `pickerMap.ts` `withPicker`; never the package's `bindPickerMap`, which calls `addLayer`
+  and `fitBounds`) and the host's buttons in its `actions` slot, and hands the host the choice per collection
+  (`PickerResult`). It ends in Draw (`ov=` with `ovp=` only these / `ovx=` all but these, `overlayUrl.ts`; the subset rules
+  are this app's, `src/places/pickerSubset.ts`) or Summarize these (`#pl=`, at most 50 since 0.13.0, `src/places/limits.ts`;
+  the element's `max` is the list's room, `placesMax`), worded by `pickerHost.ts` `pickerActions`; the host's own outcome is
+  primary. The element reads the gazetteer through this app's client (`resolve.ts` `pickerClient`, wrapped by
+  `pickerClientFor`: "drawn" after a drawn collection's title, the built-in collection when the manifest cannot be read).
+  The Boundaries section lists only the collections that are on (no list of switches); each row's swatch opens its style
   (0.11.0: one colour, a ramp, single places, outline, fill; `ovs=`, `overlayStyleUrl.ts`; rules in
-  `src/places/overlayStyle*.ts` and `overlayLook.ts`, all lazy, never in the first load). The rules are plain
-  TypeScript that import nothing outside their folder but MapLibre's types (they are to move to a platform package);
-  `PlacePicker.svelte` only wires them and reads no URL and no gazetteer. The Layers panel's group is "Boundaries"
-  (display only); the rail's **Summarize** tool (0.9.0; `src/places/SummarizePanel.svelte`) holds the Places list and
-  the summary Table as two tabs, the view kept in the `ui=` token (v5, last field) and an old `?tool=table` or `t`
-  token opening its Table view (`TABLE_FOLDED`, `src/lib/state/legacy.ts`); an instance whose `tools` still name
+  `src/places/overlayStyle*.ts` and `overlayLook.ts`, all lazy, never in the first load). The Layers panel's group is
+  "Boundaries" (display only); the rail's **Summarize** tool (0.9.0; `src/places/SummarizePanel.svelte`) holds the Places
+  list and the summary Table as two tabs, the view kept in the `ui=` token (v5, last field) and an old `?tool=table` or
+  `t` token opening its Table view (`TABLE_FOLDED`, `src/lib/state/legacy.ts`); an instance whose `tools` still name
   `table` (MarineSensitivity) keeps the Table tool. The picker opens on `places.summarize` of `instance.json` when the
-  manifest draws it (`firstPickSlug`; `mr_eez` for OceanMetrics, listed once its row has `pmtiles`). Hosts reach the dialog and
-  `src/places/pickerHost.ts` only through `loadPickerKit()` (`src/places/pickerKit.ts`), a dynamic import
-  (`tests/placePicker/wiring.test.ts`); never import either statically.
+  manifest draws it (`firstPickSlug`; `mr_eez` for OceanMetrics, listed once its row has `pmtiles`). Hosts reach the
+  element, the dialog and `src/places/pickerHost.ts` only through `loadPickerKit()` (`src/places/pickerKit.ts`), a
+  dynamic import (`tests/placePicker/wiring.test.ts`); never import any of them statically.
 
 ## Catalog contract (what pipeline writes and the app reads)
 

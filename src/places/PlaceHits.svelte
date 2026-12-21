@@ -3,7 +3,7 @@
   // collections it is in under a disclosure, and Add. Shared by the Places panel and the top bar's search; the words are
   // `hitWords.ts`.
   import type { GazHit } from "../lib/gazetteer/resolve";
-  import { hitWords } from "./hitWords";
+  import { hitWords } from "@oceanmetrics/places-ui";
 
   interface Props {
     hits: GazHit[];

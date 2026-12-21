@@ -1,6 +1,6 @@
 # Place picker fixtures
 
-A small synthetic gazetteer tree for the place picker (`src/lib/placePicker/`): two collections of
+A small synthetic gazetteer tree for the place picker (`<om-place-picker>` in `src/places/PlacePickerDialog.svelte`): two collections of
 rectangles that stand for no real place.
 
 - `fx_picker/places.geojson` (5 areas, ids `FXP:*`) and `fx_other/places.geojson` (2 areas, ids `FXO:*`):

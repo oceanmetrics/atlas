@@ -709,8 +709,8 @@ export const FAULTS = [
     id: "picker-statically-imported",
     patch: "tests/faults/picker-statically-imported.patch",
     describe:
-      "a host imports the picker dialog statically -- the picker and its map wiring ride in the first " +
-      "load of every page that shows the Layers panel",
+      "a host imports the picker dialog statically -- the shared element, its dialog and its map wiring " +
+      "ride in the first load of every page that shows the Layers panel",
     gate: ["npx", "vitest", "run", "tests/placePicker/wiring.test.ts", "-t", "no static import"],
   },
   {

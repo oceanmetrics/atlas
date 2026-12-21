@@ -10,7 +10,7 @@ import {
   type OvStyle,
   type OvWidth,
 } from "../lib/gazetteer/overlayStyleUrl";
-import { filterPickRows } from "../lib/placePicker/rows";
+import { filterPickRows } from "@oceanmetrics/places-ui";
 import { boundaryPalette } from "../lib/raster/categorical";
 
 /** `#rrggbb` lowercase for a `#rgb`/`#rrggbb` colour (what `<input type="color">` gives), else `null`. */

@@ -96,8 +96,9 @@ test("Boundaries: none drawn by default, one sentence and a button; Add boundari
 
   // the chooser lists the manifest's three collections; with no places index Draw still draws every place
   await section.getByTestId("boundaries-add").click();
-  await expect(page.getByTestId("place-picker-entry")).toHaveCount(3);
-  await page.locator('[data-testid="place-picker-entry"][data-slug="mpa_inventory"]').click();
+  // the chooser's entries are inside `<om-place-picker>`'s (open) shadow root, which locators pierce
+  await expect(page.locator("om-place-picker [data-r=chooser] .entry")).toHaveCount(3);
+  await page.locator('om-place-picker [data-r=chooser] .entry[data-slug="mpa_inventory"]').click();
   await expect(page.getByTestId("place-picker-draw")).toHaveText("Draw all 981");
   await page.getByTestId("place-picker-draw").click();
   await expect.poll(() => new URL(page.url()).searchParams.get("ov")).toBe("mpa_inventory");
@@ -135,7 +136,9 @@ test("the Species lens shows the same Boundaries, and ?ov= works there too (WP11
   );
   await expect(page.getByTestId("map-attribution-gazetteer")).toContainText("MPA credit");
   await section.getByTestId("boundaries-add").click();
-  await page.locator('[data-testid="place-picker-entry"][data-slug="noaa_sanctuaries"]').click();
+  await page
+    .locator('om-place-picker [data-r=chooser] .entry[data-slug="noaa_sanctuaries"]')
+    .click();
   await page.getByTestId("place-picker-draw").click();
   await expect
     .poll(() => new URL(page.url()).searchParams.get("ov"))

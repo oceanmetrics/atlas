@@ -1,14 +1,16 @@
-// the chooser of the place picker (`src/lib/placePicker/chooser.ts`): the search over the collections, the keys
-// that move along them and the words of each entry. One rule per test, small synthetic groups.
+// the chooser of the place picker: the search over the collections, the keys that move along them and the words of each
+// entry. The rules were the Atlas's own (`src/lib/placePicker/chooser.ts` until 0.13.0) and are
+// `@oceanmetrics/places-ui`'s since 0.14.0; these tests hold the package to them. One rule per test, small synthetic groups.
 import { describe, expect, it } from "vitest";
 import {
   chooserOrder,
   entryWords,
   filterChooser,
   matchWords,
-  stepSlug,
-} from "../../src/lib/placePicker/chooser";
-import type { PickerCollection, PickerGroup } from "../../src/lib/placePicker/types";
+  stepIn as stepSlug,
+  type PickerCollection,
+  type PickerGroup,
+} from "@oceanmetrics/places-ui";
 
 const coll = (
   slug: string,
@@ -18,12 +20,15 @@ const coll = (
   slug,
   label,
   n: 10,
-  map: {
-    pmtiles: `https://x/${slug}.pmtiles`,
-    sourceLayer: slug,
-    kind: "polygon",
-    attribution: "",
-  },
+  kind: "polygon",
+  layerKind: "vector",
+  placeType: null,
+  theme: "other",
+  note: null,
+  authority: null,
+  sourceLink: null,
+  pmtiles: `https://x/${slug}.pmtiles`,
+  sourceLayer: slug,
   paint: { line: "#000", fill: "#111" },
   ...over,
 });
@@ -100,7 +105,7 @@ describe("the words", () => {
     expect(entryWords({ n: 1, note: null })).toBe("1 place");
     expect(entryWords({ n: 13061, note: null })).toBe("13,061 places");
     expect(entryWords({ n: null, note: "eez" })).toBe("eez");
-    expect(entryWords({ n: null })).toBe("");
+    expect(entryWords({ n: null, note: null })).toBe("");
   });
   it("the search says how many collections match", () => {
     expect(matchWords(41, 41)).toBe("41 collections");
