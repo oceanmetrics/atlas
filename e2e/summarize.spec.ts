@@ -62,10 +62,12 @@ test("an old ui= token naming the Table tool (v4, t) opens Summarize on its Tabl
   await expect(page.getByRole("tab", { name: "Table" })).toHaveAttribute("aria-selected", "true");
 });
 
-test("the Layers panel's Boundaries line names Summarize and opens it", async ({ page }) => {
+test("the Layers panel's Place boundaries line names Summarize and opens it", async ({ page }) => {
   await gotoApp(page);
   const help = page.getByTestId("boundaries-help");
-  await expect(help).toContainText("Outlines to look at. To compute over places, use Summarize.");
+  await expect(help).toContainText(
+    "They are drawn to look at. To compute over places, use Summarize.",
+  );
   await help.getByRole("button", { name: "Summarize" }).click();
   await expect(page.locator('#rail-region button[aria-label="Summarize"]')).toHaveAttribute(
     "aria-current",

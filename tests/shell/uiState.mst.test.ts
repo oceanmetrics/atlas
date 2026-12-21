@@ -8,18 +8,24 @@ import { PANEL_SIZE_MAX, PANEL_SIZE_MIN } from "../../src/lib/ui/panelGeometry";
 import { formatUi, parseUi, UI_TOKEN_VERSION, type UiState } from "../../src/shell/uiState";
 
 const FULL: UiState = {
-  tool: "table",
+  tool: "places",
   dock: "left",
   size: 420,
   detent: "full",
   expandedRow: "data-zones",
-  view: "places",
+  view: "table",
 };
 
 describe("formatUi / parseUi: round trip (v5)", () => {
   it("round-trips every tool, including details", () => {
-    for (const tool of ["layers", "details", "table", "report"] as const) {
+    for (const tool of ["layers", "details", "places", "report"] as const) {
       expect(parseUi(formatUi({ ...FULL, tool }))).toEqual({ ...FULL, tool });
+    }
+  });
+
+  it("round-trips the Summarize view, Places and Table (0.18.0: Summarize on this rail too)", () => {
+    for (const view of ["places", "table"] as const) {
+      expect(parseUi(formatUi({ ...FULL, view }))).toEqual({ ...FULL, view });
     }
   });
 
@@ -43,13 +49,17 @@ describe("formatUi / parseUi: round trip (v5)", () => {
 
   // R4-D: the report-tab field is retired; a fresh token has 6 fields and carries none.
   it("a fresh v5 token has seven fields: the six, then the Summarize view", () => {
-    expect(formatUi(FULL)).toBe("5.t.l.420.f.z.p");
+    expect(formatUi(FULL)).toBe("5.p.l.420.f.z.t");
     expect(formatUi(FULL).split(".")).toHaveLength(7);
   });
 
   it("a pre-R4-D v4 token (seven fields) still parses; its report-tab field is ignored", () => {
-    expect(parseUi("4.r.l.420.f.z.2")).toEqual({ ...FULL, tool: "report" });
-    expect(parseUi("4.r.l.420.f.z.anything")).toEqual({ ...FULL, tool: "report" });
+    expect(parseUi("4.r.l.420.f.z.2")).toEqual({ ...FULL, tool: "report", view: "places" });
+    expect(parseUi("4.r.l.420.f.z.anything")).toEqual({
+      ...FULL,
+      tool: "report",
+      view: "places",
+    });
   });
 
   it("round-trips the panel size boundaries", () => {
@@ -135,7 +145,7 @@ describe("parseUi: version-3 backward compatibility (R4-B mapping)", () => {
   });
 
   it("tab=info on another tool does not change that tool", () => {
-    expect(parseUi("3.t.r.380.h.d.i.1")?.tool).toBe("table");
+    expect(parseUi("3.t.r.380.h.d.i.1")).toMatchObject({ tool: "places", view: "table" });
     expect(parseUi("3.r.r.380.h.d.i.2")).toMatchObject({ tool: "report" });
     expect(parseUi("3.r.r.380.h.d.i.2")).not.toHaveProperty("reportTab");
   });
@@ -166,10 +176,10 @@ describe("parseUi: version-1 backward compatibility (the retired 'flower' rail t
     });
   });
 
-  it("a v1 token naming the old 'places' tool code opens Report on the places tab", () => {
+  it("a v1 token naming the old 'places' tool code opens Summarize (0.18.0: the Places flow's own entry)", () => {
     expect(parseUi("1.p.r.380.h.d")).toEqual({
       ...BASE,
-      tool: "report",
+      tool: "places",
       dock: "right",
     });
   });
@@ -177,13 +187,29 @@ describe("parseUi: version-1 backward compatibility (the retired 'flower' rail t
   it("a v1 token naming any OTHER (still-current) tool maps straight across", () => {
     for (const [code, tool] of [
       ["l", "layers"],
-      ["t", "table"],
       ["r", "report"],
     ] as const) {
       expect(parseUi(`1.${code}.r.380.h.n`)).toEqual({
         ...BASE,
         expandedRow: null,
         tool,
+        dock: "right",
+      });
+    }
+  });
+
+  it("regression (0.18.0): an old Table tool code (any version) opens Summarize on its Table view", () => {
+    for (const token of [
+      "1.t.r.380.h.n",
+      "2.t.r.380.h.n.l",
+      "3.t.r.380.h.n.l.1",
+      "4.t.r.380.h.n",
+    ]) {
+      expect(parseUi(token)).toEqual({
+        ...BASE,
+        expandedRow: null,
+        tool: "places",
+        view: "table",
         dock: "right",
       });
     }
@@ -204,10 +230,10 @@ describe("parseUi: version-1 backward compatibility (the retired 'flower' rail t
 });
 
 describe("parseUi: version-2 backward compatibility (the retired 'places' rail tool)", () => {
-  it("a v2 token naming the old 'places' tool code opens Report on the places tab", () => {
+  it("a v2 token naming the old 'places' tool code opens Summarize", () => {
     expect(parseUi("2.p.r.380.h.d.i")).toEqual({
       ...BASE,
-      tool: "report",
+      tool: "places",
       dock: "right",
     });
   });
@@ -218,10 +244,7 @@ describe("parseUi: version-2 backward compatibility (the retired 'places' rail t
   });
 
   it("a v2 token naming any OTHER (still-current) tool maps straight across", () => {
-    for (const [code, tool] of [
-      ["t", "table"],
-      ["r", "report"],
-    ] as const) {
+    for (const [code, tool] of [["r", "report"]] as const) {
       expect(parseUi(`2.${code}.r.380.h.n.l`)).toEqual({
         ...BASE,
         expandedRow: null,

@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.18.0 (2026-12-21)
+
+- **MarineSensitivity's rail is the new one: Layers, Details, Summarize, Report.** Summarize takes the place of Table
+  and of the Report tool's place list, as on the Ocean Metrics rail. Its Places view is the place list it had under
+  Report (add a Program Area, Pick mode, Pick from gazetteer, draw, coordinates, upload, each place's results), with
+  "Report on these places" at the bottom. Its Table view is the Scores table (species, every Program Area ranked,
+  composition), still on the whole screen. Report is now only the report: what it covers, Open report, the reports
+  opened this session, and "Choose places in Summarize". Old links with `tool=table`, `tool=places` or an old `ui=`
+  open the matching view. Details' "Add to report" is now "Add to places".
+- **Pick from gazetteer opens the place picker in both atlases**: the dialog with the map, the table and the search,
+  the same one "Add boundaries" opens. On MarineSensitivity it opens on BOEM's Program Areas. The old dropdown of
+  collections and its click-the-map pick mode are gone.
+- **Place boundaries in Layers, in every lens.** The row was called "Boundaries" and was empty on the Scores lens. It
+  is now "Place boundaries" and opens like Outlines, with an arrow. It says in one line what it is (boundaries of named
+  places, such as EEZs, sanctuaries and protected areas, from the places gazetteer), lists the boundaries drawn, each
+  with its colour and count, or says "None drawn yet.", and offers "Add boundaries". Closed, it says how many are
+  drawn. Links with `ov=`, `ovp=`, `ovx=` and `ovs=` are unchanged.
+- **The tour on the Scores lens walks its own stops** (the map, the release, the lenses, Layers, a click, Details,
+  Summarize, its Table, Report). It walked the Collections stops before, on an atlas with no Collections lens. The
+  Species tour's last step points back to Scores on MarineSensitivity.
+- MarineSensitivity's top bar does not search places (`places.search: false` in its `instance.json`): its 476 KB
+  first load has no room, and its Scores search finds regions and Program Areas.
+- Sizes: oceanmetrics 446.0 of 450 KB gzip, marinesensitivity 474.2 of 476 KB (475.6 with Node 22's gzip, as CI
+  measures; unchanged from 0.17.0).
+
 ## 0.17.0 (2026-12-21)
 
 - **The national flower says what its 100 is.** Under the flower in "Across the nation": "100 = the national average:

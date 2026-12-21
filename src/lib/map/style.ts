@@ -28,12 +28,6 @@ import {
   hexSource,
   type HexLayerSpec,
 } from "./layers/hex";
-import {
-  GAZETTEER_SOURCE_ID,
-  gazetteerFillLayer,
-  gazetteerLineLayer,
-  gazetteerSource,
-} from "./layers/gazetteer";
 import { HIGHLIGHT_SOURCE_ID, highlightLayers, highlightSource } from "./layers/highlight";
 import { overlayLayers, overlaySource, overlaySourceId } from "./layers/overlays";
 // R3 layer stack model (round-2 plan §5 U4, docs/usability.md §7 R3): the user-reorderable/
@@ -52,7 +46,6 @@ import {
 import type {
   BasemapSpec,
   CollectionOverlayParts,
-  GazetteerLayerSpec,
   H3LayerSpec,
   HighlightSpec,
   PlaceOverlaySpec,
@@ -192,11 +185,6 @@ export const LAYER_ORDER = [
   "place-overlay-fill",
   "place-overlay-line",
   "place-overlay-circle",
-  // gazetteer-places: the "Pick from gazetteer" tile polygons sit just under the selection
-  // highlight, in the same `data-places` group (the Layers panel's "Selection" row), so the picked
-  // place's pink outline always draws over them.
-  "gazetteer-fill",
-  "gazetteer-line",
   "selection-fill",
   "selection-line",
   // the Collections lens' clicked raster cell (its square, then the ring at the point): above everything
@@ -235,8 +223,6 @@ const ROLE_GROUP: Partial<Record<LayerRole, LayerGroupId>> = {
   "place-overlay-fill": "data-overlays",
   "place-overlay-line": "data-overlays",
   "place-overlay-circle": "data-overlays",
-  "gazetteer-fill": "data-places",
-  "gazetteer-line": "data-places",
   "selection-fill": "data-places",
   "selection-line": "data-places",
   "highlight-line": "data-places",
@@ -265,14 +251,7 @@ const GROUP_ROLES: Record<LayerGroupId, readonly LayerRole[]> = {
   ],
   "data-zones": ["zone-fill", "zone-line", "zone-label"],
   "data-overlays": ["place-overlay-fill", "place-overlay-line", "place-overlay-circle"],
-  "data-places": [
-    "gazetteer-fill",
-    "gazetteer-line",
-    "selection-fill",
-    "selection-line",
-    "highlight-line",
-    "highlight-ring",
-  ],
+  "data-places": ["selection-fill", "selection-line", "highlight-line", "highlight-ring"],
 };
 
 /**
@@ -354,8 +333,6 @@ export interface ComposeStyleInput {
   /** a collection's own overlays that are on (`atlas:overlays`), already built by
    * `layers/collectionOverlays.ts#collectionOverlayStyle`; absent/`null` for none. */
   collectionOverlays?: CollectionOverlayParts | null;
-  /** the gazetteer collection shown for "Pick from gazetteer" -- `null`/absent for none. */
-  gazetteer?: GazetteerLayerSpec | null;
   /** override only in a test: the glyph endpoint used when a label layer exists. */
   glyphs?: string;
   /** override only in a test: skips `loadBasemapStyle()`'s network fetch entirely and merges this
@@ -549,12 +526,6 @@ export function composeStyle(input: ComposeStyleInput): StyleSpecification {
   for (const spec of input.placeOverlays ?? []) {
     sources[overlaySourceId(spec.slug)] = overlaySource(spec);
     roled.push(...overlayLayers(spec));
-  }
-
-  if (input.gazetteer) {
-    sources[GAZETTEER_SOURCE_ID] = gazetteerSource(input.gazetteer);
-    roled.push({ role: "gazetteer-fill", layer: gazetteerFillLayer(input.gazetteer) });
-    roled.push({ role: "gazetteer-line", layer: gazetteerLineLayer(input.gazetteer) });
   }
 
   if (input.selection) {

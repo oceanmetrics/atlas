@@ -91,7 +91,7 @@ describe("the generated virtual:instance-modules", () => {
       __LENS_SCORES__: false,
       __LENS_COLLECTION__: true,
       __TOOL_REPORT__: false,
-      __TOOL_PLACES__: true,
+      __PLACE_SEARCH__: true,
       __RELEASE__: false,
       __SEAL__: false,
       __NAV__: true,
@@ -101,12 +101,21 @@ describe("the generated virtual:instance-modules", () => {
       __LENS_SCORES__: true,
       __LENS_COLLECTION__: false,
       __TOOL_REPORT__: true,
-      __TOOL_PLACES__: false,
+      // 0.18.0: Summarize on this rail too, but no place search in the top bar (`places.search: false`: the
+      // static path has no room for it)
+      __PLACE_SEARCH__: false,
       __RELEASE__: true,
       __SEAL__: true,
       __NAV__: false,
       __TRY_THESE__: false,
     });
+    // regression (0.18.0): Summarize alone does not turn the place search on where `places.search` is false
+    expect(
+      instanceFlags({ ...MST, places: { ...MST.places, search: undefined } }).__PLACE_SEARCH__,
+    ).toBe(true);
+    expect(instanceFlags({ ...OM, places: { ...OM.places, search: false } }).__PLACE_SEARCH__).toBe(
+      false,
+    );
     expect(instanceDefines(MST).__RELEASE__).toBe("true");
   });
 });

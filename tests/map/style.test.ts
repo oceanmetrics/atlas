@@ -121,12 +121,14 @@ describe("orderLayers", () => {
     );
     expect(LAYER_ORDER.indexOf("basemap-land")).toBeLessThan(LAYER_ORDER.indexOf("raster"));
     expect(LAYER_ORDER.indexOf("basemap-labels")).toBeLessThan(LAYER_ORDER.indexOf("raster"));
-    // the collection's hex fill is data, like the raster, so it sits under the gazetteer/selection
-    expect(LAYER_ORDER.indexOf("hex")).toBeLessThan(LAYER_ORDER.indexOf("gazetteer-fill"));
-    expect(LAYER_ORDER.indexOf("raster")).toBeLessThan(LAYER_ORDER.indexOf("gazetteer-fill"));
-    expect(LAYER_ORDER.indexOf("gazetteer-line")).toBeLessThan(
+    // the collection's hex fill is data, like the raster, so it sits under the place boundaries and the selection
+    expect(LAYER_ORDER.indexOf("hex")).toBeLessThan(LAYER_ORDER.indexOf("place-overlay-fill"));
+    expect(LAYER_ORDER.indexOf("raster")).toBeLessThan(LAYER_ORDER.indexOf("place-overlay-fill"));
+    expect(LAYER_ORDER.indexOf("place-overlay-circle")).toBeLessThan(
       LAYER_ORDER.indexOf("selection-fill"),
     );
+    // 0.18.0: the old "Pick from gazetteer" map layer is gone (the picker is the shared dialog)
+    expect(LAYER_ORDER.filter((r) => r.startsWith("gazetteer"))).toEqual([]);
   });
 });
 

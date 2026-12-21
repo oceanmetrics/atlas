@@ -12,6 +12,7 @@ export { parseScoresSelection } from "./selection";
 export { placesSubjectHeader } from "./species";
 export { lastClickedLabel } from "./lastClicked";
 export { placeFromLastClicked } from "./lastClickedPlace";
+export { SCORES_TOUR_STEPS } from "./tour";
 
 /** the lens' components, each its own chunk (the shell mounts them once loaded). */
 export const components = {

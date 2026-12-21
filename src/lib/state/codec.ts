@@ -232,8 +232,8 @@ function parseSelUnsafe(loc: UrlLike, alias: AliasLookup): Sel {
   // a legacy sanctuary id or slug (`NMS:FKNMS`, `places`) is read as the canonical one (`../gazetteer/alias.ts`)
   let pl = canonicalPl(cleanString(hashParams.get("pl")));
   let selToken = parseSelToken(params.get("sel"));
-  // `?place=<id>` (an instance with the Places tool): another app's link to a gazetteer place, added by reference and selected
-  const linked = __TOOL_PLACES__ ? linkPlaces(pl, params.getAll("place")) : null;
+  // `?place=<id>` (an instance with the place search): another app's link to a gazetteer place, added by reference and selected
+  const linked = __PLACE_SEARCH__ ? linkPlaces(pl, params.getAll("place")) : null;
   if (linked) ({ pl, sel: selToken } = linked);
 
   return {

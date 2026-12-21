@@ -1,0 +1,14 @@
+diff --git a/src/places/ReportPlaces.svelte b/src/places/ReportPlaces.svelte
+--- a/src/places/ReportPlaces.svelte
++++ b/src/places/ReportPlaces.svelte
+@@ -1065,6 +1065,10 @@
+     {remember}
+     onRemoved={onPickerRemoved}
+   />
++  <!-- SEEDED FAULT (tests/faults/report-picker-old-select.patch): the Report instance's own "Pick from gazetteer"
++       again, a select of the gazetteer's collections beside the shared dialog -->
++  <Pill label="Pick from gazetteer" onclick={() => {}} />
++  <Select label="Collection" value="" options={[]} onchange={() => {}} />
+ 
+   <section class="draw-bar" aria-label="Draw a place" role="group">
+     <button

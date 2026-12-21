@@ -65,14 +65,13 @@ A failed fetch never removes the token: the place stays in the link and the list
 - `src/lib/geo/placeCodec.ts`: `GazPlace {kind:"gaz", id, name}`, `p.` encode/decode, `MAX_ID_CHARS`.
 - `src/lib/gazetteer/`: `config.ts` (bases, built-in credits; static-safe), `resolve.ts` (lazy: fetch,
   unwrap, manifest, credits) through `@oceanmetrics/places` (see below).
-- Pick from gazetteer: since 0.9.0 the Places panel is the first view of the rail's Summarize tool (Places | Table). Since 0.8.0 its button's button opens the place picker (a dialog with a map
-  and a table of one collection; "The place picker" below). The report tool's own Places step
-  (`src/places/ReportPlaces.svelte`, the marinesensitivity instance) still has the earlier on-map mode: a
-  toggle that shows a gazetteer PMTiles collection (composeStyle `gazetteer` input,
-  `src/lib/map/layers/gazetteer.ts`, role group "Selection") and adds the clicked polygon's `place_id`
-  (`src/places/gazPick.ts`, `model.ts#addGazPlace`). The sanctuaries (`noaa_sanctuaries`) are always
-  offered; others appear when `index/layers.json` is read.
-- Credits: the gazetteer's `attribution` joins the map credit line (`Shell.svelte`) while its layer or a
+- Pick from gazetteer: since 0.9.0 the Places panel is the first view of the rail's Summarize tool (Places | Table). Since 0.8.0 its button opens the place picker (a dialog with a map
+  and a table of one collection; "The place picker" below). Since 0.18.0 the button is
+  `src/places/GazetteerPick.svelte` alone, in both Places views: `Places.svelte` and the marinesensitivity
+  instance's `ReportPlaces.svelte` (Summarize's Places view there). Its earlier on-map mode (a select of
+  collections, their PMTiles drawn by a composeStyle `gazetteer` input and the clicked polygon added,
+  `gazPick.ts`, `layers/gazetteer.ts`) is deleted.
+- Credits: the gazetteer's `attribution` joins the map credit line (`Shell.svelte`) while a place boundary or a
   gazetteer place is on the map. Source order: the index (`places_index.parquet`) per place, then
   `layers.json`, then a built-in line for the sanctuaries (`noaa_sanctuaries`).
 - Report: `src/report/gazPlaces.ts` resolves `p.` places before the report expands them.
@@ -103,15 +102,16 @@ A failed fetch never removes the token: the place stays in the link and the list
 
 ## WP4: overlays, search, summaries (2026-10-14)
 
-- **Boundaries** (the place layers; "Place layers" until 0.10.0). `src/places/overlays.ts` (pure model),
+- **Place boundaries** (the place layers; "Place layers" until 0.10.0, "Boundaries" until 0.18.0). `src/places/overlays.ts` (pure model),
   `overlays.svelte.ts` (URL + manifest wiring), `PlaceLayerList.svelte` (the body of the Layers panel's
-  "Boundaries" stack row, `data-overlays`: since 0.10.0 one row per collection that is on, `drawnLayers` and
-  `rowCountWords`, then "Add boundaries", which opens the place picker's chooser), `src/lib/map/layers/overlays.ts` (style objects), `overlayInteraction.ts` (hover,
+  "Place boundaries" stack row, `data-overlays`, which expands like Outlines, open at first: one line on what they are,
+  then since 0.10.0 one row per collection that is on, `drawnLayers` and `rowCountWords`, or "None drawn yet.", then
+  "Add boundaries", which opens the place picker's chooser), `src/lib/map/layers/overlays.ts` (style objects), `overlayInteraction.ts` (hover,
   click, "Add <name> to Places"). The manifest is read with a plain `fetch`
   (`src/lib/gazetteer/manifest.ts`), never through the parquet client, so the overlay list adds nothing
   to the static graph beyond a few KB. `?ov=` grammar: `src/lib/gazetteer/overlayUrl.ts`. The overlays are
-  drawn in both lenses (WP11): `SpeciesLens.svelte` mounts `PlaceLayerList` through `LayersPanel`'s
-  `placeLayers` snippet like the Collections lens, and `Shell.svelte` no longer conditions the overlays on
+  drawn in every lens (WP11; the Scores lens since 0.18.0): `SpeciesLens.svelte` and `ScoresLens.svelte` mount
+  `PlaceLayerList` through `LayersPanel`'s `placeLayers` snippet like the Collections lens, and `Shell.svelte` no longer conditions the overlays on
   the lens, so `?ov=` works in either.
 - **Which places of a layer** (0.8.0). `ovp=<slug>:<id>,<id>` (only these) and `ovx=<slug>:<id>,<id>` (all
   but these), collections joined by `;`, parsed and written by `overlayUrl.ts` (`parseOvSubsets`,
@@ -161,7 +161,7 @@ A failed fetch never removes the token: the place stays in the link and the list
 
 ## The place picker (0.8.0)
 
-One dialog, opened from the Layers panel's Boundaries ("Add boundaries": its chooser; a boundary's count: that
+One dialog, opened from the Layers panel's Place boundaries ("Add boundaries": its chooser; a boundary's count: that
 collection's places) and from Summarize's "Pick from gazetteer" (its chooser of areas). Since 0.10.0 it ends in
 one of two actions worded by `pickerHost.ts` `pickerActions`: **Draw** (`drawChoice`: nothing ticked is every
 place; the collection becomes `ov` with `ovp`/`ovx`) and **Summarize these** (`applyToPlaces`: the ticked places

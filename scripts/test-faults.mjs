@@ -714,6 +714,21 @@ export const FAULTS = [
     gate: ["npx", "vitest", "run", "tests/placePicker/wiring.test.ts", "-t", "no static import"],
   },
   {
+    id: "report-picker-old-select",
+    patch: "tests/faults/report-picker-old-select.patch",
+    describe:
+      'the Report instance\'s Places flow gets its own "Pick from gazetteer" again, a select of the ' +
+      "gazetteer's collections beside the shared dialog (0.18.0: GazetteerPick.svelte is the one button)",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/placePicker/wiring.test.ts",
+      "-t",
+      "the button is GazetteerPick",
+    ],
+  },
+  {
     id: "picker-binding-adds-layers",
     patch: "tests/faults/picker-binding-adds-layers.patch",
     describe:

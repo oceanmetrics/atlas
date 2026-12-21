@@ -6,20 +6,21 @@
 // `<script module>` named exports the way svelte-check can, so `ToolRailItem` is a plain,
 // structurally-matching local type instead.
 //
-// The rail is the SPINE -- it changes the SURFACE, and it has THREE entries on the OceanMetrics instance, in
-// this order, in both lenses and on every viewport: Layers - Details - Summarize (the Places tool, whose
-// panel holds two views: Places, the list to compute over, and Table, the current item summarised over it;
-// the Table rail entry is folded in, `TABLE_FOLDED` in lib/state/legacy.ts). An instance whose `tools` still
-// name `table` (MarineSensitivity: Layers - Details - Table - Report) keeps it. "Details" holds the species
-// information (Species lens) and the clicked-cell detail (Collection lens); neither lens needs its
-// own entry. Every tool is active in both lenses, so `buildRailItems` needs no lens argument or
-// inactive/inactiveReason concept.
+// The rail is the SPINE -- it changes the SURFACE, and it is the instance's `tools`, in this order, in every
+// lens and on every viewport: OceanMetrics Layers - Details - Summarize, MarineSensitivity Layers - Details -
+// Summarize - Report (0.18.0). Summarize is the Places tool, whose panel holds two views: Places, the list
+// to compute over, and Table, what the lens summarises over it (the Table rail entry is folded in,
+// `TABLE_FOLDED` in lib/state/legacy.ts; the Scores lens' Table is its species, Program Areas and
+// composition tables). Report is the printable report on those places. An instance whose `tools` still
+// name `table` keeps it. "Details" holds the species information (Species lens) and the clicked-cell
+// detail (Collection and Scores lenses); neither lens needs its own entry. Every tool is active in every
+// lens, so `buildRailItems` needs no lens argument or inactive/inactiveReason concept.
 import { INSTANCE } from "../lib/brand/instance";
 import type { IconName } from "../lib/ui/icon-paths";
 
-/** every rail tool this codebase can build. `report` is the Places flow plus the report actions
- * (ReportPane.svelte), the rail entry of an instance whose `tools` name it; `places` is the same flow
- * without them. An instance names one or the other. */
+/** every rail tool this codebase can build. `places` is Summarize (the Places flow and the lens' Table);
+ * `report` is the printable report on those places (ReportPane.svelte), the rail entry of an instance
+ * whose `tools` name it (MarineSensitivity, beside Summarize since 0.18.0). */
 export type ToolName = "layers" | "details" | "table" | "places" | "report";
 
 /** every tool this build has, the run-time twin of {@link ToolName}; an instance enables a subset. */
@@ -67,7 +68,7 @@ export const TOOL_BODY: Record<ToolName, string> = {
   details: "Select a cell or an area on the map to see its details.",
   table: "The tables arrive in a later phase.",
   places: "Choose places to summarize the layer over.",
-  report: "Draw, upload or pick a place, then open its report.",
+  report: "Open a printable report on your places.",
 };
 
 /** every tool is always active, in both lenses, on every viewport. */
@@ -80,10 +81,16 @@ export function buildRailItems(): ToolRailItem[] {
 }
 
 /** R4-B: whether a tool takes the whole stage ("Layers, Details and Places
- * open as a side panel; Table takes the whole stage"). One rule, one place -- Shell.svelte hands
- * the result to Panel.svelte's `fullStage`. */
-export function toolTakesFullStage(tool: ToolName): boolean {
-  return tool === "table";
+ * open as a side panel; Table takes the whole stage"). Summarize's Table view takes it where the lens'
+ * table is wide (`wideTable`: the Scores lens' species, Program Areas and composition tables, which had
+ * the whole stage as their own Table tool); the Collections lens' summary stays a side panel. One rule, one
+ * place -- Shell.svelte hands the result to Panel.svelte's `fullStage`. */
+export function toolTakesFullStage(
+  tool: ToolName,
+  view: "places" | "table" = "places",
+  wideTable = false,
+): boolean {
+  return tool === "table" || (tool === "places" && view === "table" && wideTable);
 }
 
 /** the tool a map click on a cell switches to (Collections lens; Neil Hammerschlag, 2026-10-23: a click

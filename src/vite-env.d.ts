@@ -22,8 +22,9 @@ declare const __APP_SOURCE__: string;
 declare const __LENS_SCORES__: boolean;
 declare const __LENS_COLLECTION__: boolean;
 declare const __TOOL_REPORT__: boolean;
-/** the Places tool (`tools` holds `places`): the top search finds places, `?place=` deep links, the link to a place's page. */
-declare const __TOOL_PLACES__: boolean;
+/** an instance with Summarize (`tools` holds `places`) whose `places.search` is not false: the top search finds places,
+ * `?place=` deep links add them. */
+declare const __PLACE_SEARCH__: boolean;
 declare const __RELEASE__: boolean;
 declare const __SEAL__: boolean;
 declare const __NAV__: boolean;

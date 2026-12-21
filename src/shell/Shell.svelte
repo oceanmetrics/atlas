@@ -237,7 +237,7 @@
     }
   });
   // the top-bar search (desktop field, phone button and modal): what it searches on this lens
-  const searchLabel = $derived(topSearchLabel(sel.lens, __TOOL_PLACES__));
+  const searchLabel = $derived(topSearchLabel(sel.lens, __PLACE_SEARCH__));
   const resolvedTheme = $derived(resolveTheme(sel.theme, prefersDark));
   // the Ocean Metrics bar (@oceanmetrics/nav): registered by a dynamic import, only in an instance
   // with `nav` (`__NAV__`), so the bar's 4.9 kB stays out of the static path and out of an instance
@@ -272,9 +272,9 @@
   // "layers" (unchanged) otherwise.
   // a legacy `?tool=flower` / `?tool=report` (legacy.ts) opens Details / Places when no `ui=`
   // token supplied a tool.
-  // `?place=<id>` (an instance with the Places tool: another app's link to a gazetteer place, `lib/gazetteer/placeLink.ts`):
+  // `?place=<id>` (an instance with the place search: another app's link to a gazetteer place, `lib/gazetteer/placeLink.ts`):
   // the parse has put the place in the list and selected it; the Places tool opens on it and the map frames it (below)
-  const linkedPlaces = __TOOL_PLACES__ ? linkedPlaceIds(location.search) : [];
+  const linkedPlaces = __PLACE_SEARCH__ ? linkedPlaceIds(location.search) : [];
   let activeTool = $state<ToolName>(
     initialUi?.tool ??
       legacyToolFromParams(new URLSearchParams(location.search)) ??
@@ -380,10 +380,11 @@
     selectTool(name);
   }
 
-  // the Layers panel's "Boundaries" helper line: open Summarize on its Places view when it has no Places
-  // rail entry to open (an instance whose rail has the Report tool opens that)
+  // Summarize on its Places view: the Layers panel's Place boundaries line, the Scores lens' Table hint and the
+  // Report tool's "Choose places in Summarize"
   function openSummarize() {
     selectTool(PLACES_FLOW_TOOL);
+    summarizeView = "places";
   }
 
   function selectTool(name: string) {
@@ -555,12 +556,16 @@
     tourActive = true;
     const lens = sel.lens;
     const { startTour } = await import("./tourRuntime");
-    const steps = tourStepsForLens(
-      lens,
-      __LENS_COLLECTION__ && lens === "collection" && collectionLens?.drawsH3
-        ? (await import("./tourH3")).H3_TOUR_STEPS
-        : [],
-    );
+    // the Scores lens walks its own stops (its lazy module's); the others the shared ones
+    const steps =
+      __LENS_SCORES__ && lens === "scores" && scoresMod
+        ? scoresMod.SCORES_TOUR_STEPS
+        : tourStepsForLens(
+            lens,
+            __LENS_COLLECTION__ && lens === "collection" && collectionLens?.drawsH3
+              ? (await import("./tourH3")).H3_TOUR_STEPS
+              : [],
+          );
     const actions = buildTourActions();
     analytics.track("tour_start", { lens });
     startTour(steps, actions, {
@@ -705,10 +710,10 @@
     // the "Place layers" list is mounted in the Layers panel of BOTH lenses, so `?ov=` works in either
   });
   // `?place=` (above): frame the linked places once their outlines are read, unless the link names its own camera (`map=`)
-  if (__TOOL_PLACES__ && linkedPlaces.length && !new URLSearchParams(location.search).has("map"))
+  if (__PLACE_SEARCH__ && linkedPlaces.length && !new URLSearchParams(location.search).has("map"))
     placesMap.fitPlaces(linkedPlaces.map((id) => ({ kind: "gaz" as const, id })));
 
-  // the top bar's place search (an instance with the Places tool, ATL-09): a lazy chunk, loaded on the first focus of the
+  // the top bar's place search (an instance with the place search, ATL-09): a lazy chunk, loaded on the first focus of the
   // plain field shown until then (or of the species search), so a first load reads none of it (ATL-06); what was typed and
   // the focus carry over. A place it adds opens the Places tool.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -717,7 +722,7 @@
   let topSearchFocused = $state(false);
   let topSearchLoading = false;
   function wantTopSearch() {
-    if (!__TOOL_PLACES__ || TopPlaceSearchComp || topSearchLoading) return;
+    if (!__PLACE_SEARCH__ || TopPlaceSearchComp || topSearchLoading) return;
     topSearchLoading = true;
     import("../places/TopPlaceSearch.svelte")
       .then((mod) => (TopPlaceSearchComp = mod.default))
@@ -726,8 +731,8 @@
         announceChunkFailure("the place search");
       });
   }
-  // the plain field's handlers (an instance with the Places tool; inert otherwise, as before)
-  const plainSearch = __TOOL_PLACES__
+  // the plain field's handlers (an instance with the place search; inert otherwise, as before)
+  const plainSearch = __PLACE_SEARCH__
     ? {
         onfocus: () => {
           topSearchFocused = true;
@@ -909,11 +914,6 @@
     }
     selStore.set({ pl: model.hashFromPlaces(result.places) || undefined });
     notify("Added to places.");
-  }
-
-  // the Table's "open the places" button: the Places flow's own rail entry (Report, or Places)
-  function openPlacesFlow() {
-    selectTool(PLACES_FLOW_TOOL);
   }
 
   // a link that names an h3 layer's selected hexagon (`cell=`) opens on its Cell pane, once
@@ -1626,8 +1626,6 @@
       __LENS_COLLECTION__ && sel.lens === "collection"
         ? (collectionLens?.mapInputs.highlight ?? null)
         : null,
-    // gazetteer-places: the "Pick from gazetteer" tile polygons, only while that picker is on
-    gazetteer: placesMap.gazetteer,
     layerStack,
     seaFloor,
   });
@@ -1895,20 +1893,21 @@
     }
   });
 
-  // the Report tool's pane and its Places flow (an instance whose rail has Report), when it opens
+  // the Report tool's pane when it opens, and the instance's Places flow when Summarize opens (an instance
+  // whose rail has Report: its Places flow is Summarize's Places view, 0.18.0)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let ReportPaneComp = $state<Component<any> | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let ReportPlacesComp = $state<Component<any> | null>(null);
   $effect(() => {
     const c = reportMod?.components;
-    if (!__TOOL_REPORT__ || !c || activeTool !== "report") return;
-    if (!ReportPaneComp) {
+    if (!__TOOL_REPORT__ || !c) return;
+    if (activeTool === "report" && !ReportPaneComp) {
       c.Pane()
         .then((mod) => (ReportPaneComp = mod.default))
         .catch(() => announceChunkFailure("the report tool"));
     }
-    if (!ReportPlacesComp) {
+    if (activeTool === "places" && !ReportPlacesComp) {
       c.Places()
         .then((mod) => (ReportPlacesComp = mod.default))
         .catch(() => announceChunkFailure("the Places panel"));
@@ -2026,7 +2025,7 @@
      resolved to `#shell.app` itself, nowhere near any toast, and every rail/panel click timed out. -->
 <Toast phoneBottomOffsetPx={toastPhoneBottomOffsetPx} />
 
-<!-- the places part of the species search's dropdown (an instance with the Places tool): its text drives the place
+<!-- the places part of the species search's dropdown (an instance with the place search): its text drives the place
      search, and a place added opens the Places tool (and closes the phone's search dialog) -->
 {#snippet placesInSearch(q: string)}
   {#if TopPlaceSearchComp}
@@ -2047,7 +2046,7 @@
   <!-- `nosearch` with the Places tool: the top bar's own search finds places in the app (one search, ATL-09); without
        it the bar's place search goes to the places site (its default) -->
   <om-nav
-    nosearch={__TOOL_PLACES__ ? "" : undefined}
+    nosearch={__PLACE_SEARCH__ ? "" : undefined}
     current={NAV.current}
     items={NAV.items ? JSON.stringify(NAV.items) : undefined}
     mark={NAV.mark}
@@ -2111,9 +2110,9 @@
             wantTopSearch();
           }}
           label={searchLabel}
-          extra={__TOOL_PLACES__ ? placesInSearch : undefined}
+          extra={__PLACE_SEARCH__ ? placesInSearch : undefined}
         />
-      {:else if __TOOL_PLACES__ && sel.lens === "collection" && TopPlaceSearchComp}
+      {:else if __PLACE_SEARCH__ && sel.lens === "collection" && TopPlaceSearchComp}
         <!-- the Collections lens: the search finds places (TopPlaceSearch.svelte) -->
         {@const Comp = TopPlaceSearchComp}
         <Comp
@@ -2558,50 +2557,77 @@
     data-maximized={isPhone ? undefined : panelGeom.maximized}
     style={isPhone ? undefined : `--panel-size: ${panelGeom.size}px`}
   >
-    <!-- the ONE panel body: Places owns its tool on either lens; otherwise the active lens decides
-         what the tool's panel shows (the species lens takes "layers" and "details", plus its own
-         "table"). -->
+    <!-- the ONE panel body: Summarize and Report own their tools on every lens; otherwise the active lens
+         decides what the tool's panel shows (the species lens takes "layers" and "details", plus its own
+         "table" where the rail has one). -->
+    <!-- the Scores lens' panel for one of its tools (Layers, Details, and Table: Summarize's Table view) -->
+    {#snippet scoresPanel(tool: ToolName)}
+      {#if ScoresLensComp && scoresLens}
+        {@const Comp = ScoresLensComp}
+        <Comp
+          {sel}
+          {selStore}
+          {boot}
+          {manifest}
+          ver={earlyVersion}
+          {mapHandle}
+          activeTool={tool}
+          fallbackBody={TOOL_BODY[activeTool]}
+          lens={scoresLens}
+          {layerStack}
+          {onLayerStackChange}
+          compactFlower={isPhone && sheetGeom.detent === "half"}
+          {expandedRow}
+          onExpandedRowChange={(id: LayerGroupId | null) => (expandedRow = id)}
+          lastClickedLabel={lastClickedRowLabel}
+          onAddLastClicked={() => void onAddLastClicked()}
+          onOpenTable={() => selectTool("table")}
+          onOpenPlaces={openSummarize}
+          overlays={placesMap.overlays}
+          onOpenSummarize={openSummarize}
+        />
+      {:else}
+        <p>{TOOL_BODY[activeTool]}</p>
+      {/if}
+    {/snippet}
+    {#snippet scoresTable()}
+      {@render scoresPanel("table")}
+    {/snippet}
+    <!-- Summarize's Places view on an instance with the Report tool: its own Places flow (MarineSensitivity/atlas
+         R4-D: the list, Add a Program Area, pick mode, the gazetteer picker, draw, coordinates, upload, the
+         selected place's results), whose footer leads to the Report tool -->
+    {#snippet reportPlacesView()}
+      {#if ReportPlacesComp}
+        {@const Comp = ReportPlacesComp}
+        <Comp
+          {sel}
+          {selStore}
+          {boot}
+          {manifest}
+          {mapHandle}
+          {zoneUnits}
+          mapStore={placesMap}
+          lastClickedLabel={reportLastClickedLabel}
+          onAddLastClicked={() => void onAddLastClicked()}
+          onOpenReport={() => selectTool("report")}
+        />
+      {:else}
+        <p>{TOOL_BODY.places}</p>
+      {/if}
+    {/snippet}
     {#snippet panelBody()}
       {#if __TOOL_REPORT__ && activeTool === "report"}
-        <!-- the Report tool (an instance whose rail has it, MarineSensitivity/atlas R4-D): ONE flow
-             on either lens -- the Places flow, Add a place, and a pinned footer (the subject
-             sentence, Open report, Share, Download places). `ReportPane` hands the Places flow the
-             footer lead and the recent reports as snippets. -->
-        {#snippet placesContent(slots: {
-          lastClickedLabel: string | null;
-          onAddLastClicked: () => void;
-          footerLead: import("svelte").Snippet;
-          recentsExtra: import("svelte").Snippet;
-        })}
-          {#if ReportPlacesComp}
-            {@const Comp = ReportPlacesComp}
-            <Comp
-              {sel}
-              {selStore}
-              {boot}
-              {manifest}
-              {mapHandle}
-              {zoneUnits}
-              mapStore={placesMap}
-              lastClickedLabel={slots.lastClickedLabel}
-              onAddLastClicked={slots.onAddLastClicked}
-              footerLead={slots.footerLead}
-              recentsExtra={slots.recentsExtra}
-            />
-          {:else}
-            <p>{TOOL_BODY[activeTool]}</p>
-          {/if}
-        {/snippet}
+        <!-- the Report tool (an instance whose rail has it): the printable report on Summarize's places -->
         {#if ReportPaneComp && reportSubject}
           {@const Pane = ReportPaneComp}
           <Pane
             {sel}
             ver={earlyVersion}
-            places={placesContent}
             subject={reportSubject}
             lastClickedLabel={reportLastClickedLabel}
             onAddLastClicked={() => void onAddLastClicked()}
             lastClickedPl={lastClickedCellPl}
+            onChoosePlaces={openSummarize}
           />
         {:else}
           <p>{TOOL_BODY[activeTool]}</p>
@@ -2618,38 +2644,16 @@
             view={summarizeView}
             onview={(v: SummarizeView) => (summarizeView = v)}
             TableComp={PlaceSummaryTableComp}
+            placesView={__TOOL_REPORT__ ? reportPlacesView : undefined}
+            table={__LENS_SCORES__ && sel.lens === "scores" ? scoresTable : undefined}
           />
         {:else}
           <p>{TOOL_BODY[activeTool]}</p>
         {/if}
       {:else if __LENS_SCORES__ && sel.lens === "scores"}
-        <!-- the Scores lens takes every other tool (Layers, Details with the flower, Table with the
-             zones and species tables) and falls back to the tool's own text -->
-        {#if ScoresLensComp && scoresLens}
-          {@const Comp = ScoresLensComp}
-          <Comp
-            {sel}
-            {selStore}
-            {boot}
-            {manifest}
-            ver={earlyVersion}
-            {mapHandle}
-            {activeTool}
-            fallbackBody={TOOL_BODY[activeTool]}
-            lens={scoresLens}
-            {layerStack}
-            {onLayerStackChange}
-            compactFlower={isPhone && sheetGeom.detent === "half"}
-            {expandedRow}
-            onExpandedRowChange={(id: LayerGroupId | null) => (expandedRow = id)}
-            lastClickedLabel={lastClickedRowLabel}
-            onAddLastClicked={() => void onAddLastClicked()}
-            onOpenTable={() => selectTool("table")}
-            onOpenPlaces={openPlacesFlow}
-          />
-        {:else}
-          <p>{TOOL_BODY[activeTool]}</p>
-        {/if}
+        <!-- the Scores lens takes every other tool (Layers, Details with the flower) and falls back to the
+             tool's own text -->
+        {@render scoresPanel(activeTool)}
       {:else if __LENS_COLLECTION__ && sel.lens === "collection" && collectionLens && (activeTool === "layers" || activeTool === "details")}
         {#if CollectionLensPanelComp}
           {@const Comp = CollectionLensPanelComp}
@@ -2753,7 +2757,11 @@
       <Panel
         id="shell"
         title={panelTitle}
-        fullStage={toolTakesFullStage(activeTool)}
+        fullStage={toolTakesFullStage(
+          activeTool,
+          summarizeView,
+          __LENS_SCORES__ && sel.lens === "scores",
+        )}
         bind:this={panelRef}
         ongeometry={(g) => (panelGeom = g)}
         initialGeometryOverride={initialUi ? { dock: initialUi.dock, size: initialUi.size } : null}
@@ -2909,9 +2917,9 @@
               wantTopSearch();
             }}
             label={searchLabel}
-            extra={__TOOL_PLACES__ ? placesInSearch : undefined}
+            extra={__PLACE_SEARCH__ ? placesInSearch : undefined}
           />
-        {:else if __TOOL_PLACES__ && sel.lens === "collection" && TopPlaceSearchComp}
+        {:else if __PLACE_SEARCH__ && sel.lens === "collection" && TopPlaceSearchComp}
           {@const Comp = TopPlaceSearchComp}
           <Comp
             {selStore}

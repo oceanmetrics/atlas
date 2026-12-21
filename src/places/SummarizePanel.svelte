@@ -5,7 +5,12 @@
   // `PlaceSummaryTable.svelte`). The view is chrome, like the rail tool (`ui=` token, v5); the places
   // themselves stay `#pl=` in the URL. Tabs, not a pill: both views show the same selection a different way
   // (control grammar, `Tabs.svelte`).
-  import type { Component } from "svelte";
+  //
+  // 0.18.0: the same panel on every instance and lens. An instance with the Report tool hands in its own Places
+  // flow (`placesView`: `ReportPlaces.svelte`, with Program Areas, pick mode and each place's results), and the
+  // Scores lens its own table (`table`: species, the ranked Program Areas and composition); without them the
+  // views are `Places.svelte` and the Collections lens' summary.
+  import type { Component, Snippet } from "svelte";
   import Tabs from "../lib/ui/Tabs.svelte";
   import type { Sel } from "../lib/state/types";
   import type { SelStore } from "../lib/state/sel.svelte";
@@ -28,6 +33,10 @@
     /** `PlaceSummaryTable.svelte`, loaded by the shell when the Table view is open (null until then). */
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     TableComp?: Component<any> | null;
+    /** the instance's own Places flow (an instance with the Report tool); omitted = `Places.svelte`. */
+    placesView?: Snippet;
+    /** the lens' own Table view (the Scores lens); omitted = the Collections lens' summary or its note. */
+    table?: Snippet;
   }
   let {
     sel,
@@ -38,12 +47,16 @@
     view,
     onview,
     TableComp = null,
+    placesView,
+    table,
   }: Props = $props();
 
   const count = $derived(placesFromHash(sel.pl).length);
   // only the Collections lens summarises an item over places; the Species lens has no such table
   const summarizable = $derived(sel.lens === "collection" && !!summaries);
-  const sentence = $derived(summarizeSentence(summarizable ? (summaries?.subject ?? null) : null));
+  const sentence = $derived(
+    summarizeSentence(summarizable ? (summaries?.subject ?? null) : null, sel.lens),
+  );
   const options = $derived(summarizeOptions(count));
   const note = $derived(tableNote(summarizable, count));
 </script>
@@ -60,7 +73,9 @@
   </div>
   <div class="view" role="tabpanel" aria-label={view === "table" ? "Table" : "Places"}>
     {#if view === "table"}
-      {#if note}
+      {#if table}
+        {@render table()}
+      {:else if note}
         <p class="note" role="status" data-testid="summarize-table-note">
           {note}
           {#if summarizable && count === 0}
@@ -74,6 +89,8 @@
       {:else}
         <p class="note" role="status">Loading the table…</p>
       {/if}
+    {:else if placesView}
+      {@render placesView()}
     {:else}
       <Places {sel} {selStore} {mapHandle} {mapStore} {summaries} />
     {/if}

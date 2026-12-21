@@ -9,6 +9,13 @@ describe("summarizeSentence", () => {
   it("says a layer when there is no item", () => {
     expect(summarizeSentence(null)).toBe("Summarize a layer over the places you choose.");
   });
+  it("the Scores lens (0.18.0) says what its two views hold, whatever the item", () => {
+    expect(summarizeSentence(null, "scores")).toBe(
+      "See the scores of the places you choose; the Table lists species and ranks every Program Area.",
+    );
+    expect(summarizeSentence("Score", "scores")).toBe(summarizeSentence(null, "scores"));
+    expect(summarizeSentence("Fin whale", "species")).toBe(summarizeSentence("Fin whale"));
+  });
 });
 
 describe("summarizeOptions: Places | Table", () => {

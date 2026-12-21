@@ -1,5 +1,7 @@
 // atlas-3 step 3, spec.md §5.1 / R4-B: the spine is FOUR controls, the SAME four, in the SAME order,
-// on every viewport AND every lens: Layers, Details, Table, Report (control-grammar.md). This pins src/shell/tools.ts's data against that rule directly,
+// on every viewport AND every lens: Layers, Details, Summarize, Report (control-grammar.md; 0.18.0: Summarize,
+// the Places flow and the Scores lens' Table in one panel, as on the OceanMetrics rail, took the Table
+// entry's place and the Report tool's Places flow). This pins src/shell/tools.ts's data against that rule directly,
 // and also closes the loop on the ONE piece of text index.html's static skeleton duplicates by hand
 // (its default "Layers" panel body): if this drifts from TOOL_BODY.layers, the CLS gate would
 // eventually catch the resulting height mismatch in a real browser, but this test catches the TEXT
@@ -16,11 +18,17 @@ import {
   toolTakesFullStage,
   type PanelContext,
 } from "../../src/shell/tools";
-import { legacyToolFromParams } from "../../src/lib/state/legacy";
+import { legacyToolFromParams, summarizeViewOfTool } from "../../src/lib/state/legacy";
 
-describe("TOOL_ORDER: the spine is Layers, Details, Table, Report -- in that order", () => {
+describe("TOOL_ORDER: the spine is Layers, Details, Summarize, Report -- in that order", () => {
   it("has exactly these four tools, in this exact order (spec.md §5.1)", () => {
-    expect(TOOL_ORDER).toEqual(["layers", "details", "table", "report"]);
+    expect(TOOL_ORDER).toEqual(["layers", "details", "places", "report"]);
+    expect(TOOL_ORDER.map((t) => TOOL_LABEL[t])).toEqual([
+      "Layers",
+      "Details",
+      "Summarize",
+      "Report",
+    ]);
   });
 
   it("every tool has a label and a body sentence -- nothing is missing", () => {
@@ -62,9 +70,12 @@ describe("Details uses one icon in both lenses", () => {
   });
 });
 
-describe("toolTakesFullStage: only Table takes the whole stage", () => {
-  it("table yes; layers, details and report no", () => {
-    expect(TOOL_ORDER.filter(toolTakesFullStage)).toEqual(["table"]);
+describe("toolTakesFullStage: Summarize's Table view of the Scores lens takes the whole stage", () => {
+  it("no rail entry by itself; Summarize's Table view of a wide table does, as the Table tool did", () => {
+    expect(TOOL_ORDER.filter((t) => toolTakesFullStage(t))).toEqual([]);
+    expect(toolTakesFullStage("places", "table", true)).toBe(true);
+    expect(toolTakesFullStage("places", "places", true)).toBe(false);
+    expect(toolTakesFullStage("report", "table", true)).toBe(false);
   });
 });
 
@@ -85,6 +96,12 @@ describe("panelHeaderTitle: the header says what is shown, not the tool name", (
   });
   it("table: its subject line", () => {
     expect(panelHeaderTitle("table", ctx)).toBe("2 places · Zones");
+  });
+  it("places (Summarize): N places, else Last clicked place, else the tool label", () => {
+    expect(panelHeaderTitle("places", ctx)).toBe("3 places");
+    expect(panelHeaderTitle("places", { ...ctx, placeCount: 0, lastClicked: null })).toBe(
+      "Summarize",
+    );
   });
   it("report: N places, else Last clicked place, else the tool label", () => {
     expect(panelHeaderTitle("report", ctx)).toBe("3 places");
@@ -108,14 +125,19 @@ describe("panelHeaderTitle: the header says what is shown, not the tool name", (
   });
 });
 
-describe("legacyToolFromParams: ?tool= legacy values (R4-B)", () => {
+describe("legacyToolFromParams: ?tool= legacy values (R4-B, 0.18.0)", () => {
   const q = (s: string) => legacyToolFromParams(new URLSearchParams(s));
-  it("tool=flower opens Details; tool=places opens Report", () => {
+  it("tool=flower opens Details; tool=places opens Summarize; tool=report the Report tool", () => {
     expect(q("tool=flower")).toBe("details");
-    expect(q("tool=places")).toBe("report");
+    expect(q("tool=places")).toBe("places");
+    expect(q("tool=report")).toBe("report");
   });
-  it("the four current names pass through; anything else is absent", () => {
-    for (const t of ["layers", "details", "table", "report"]) expect(q(`tool=${t}`)).toBe(t);
+  it("regression (0.18.0): an old tool=table link opens Summarize (its Table view), not a missing Table tool", () => {
+    expect(q("tool=table")).toBe("places");
+    expect(summarizeViewOfTool("table")).toBe("table");
+  });
+  it("layers and details pass through; anything else is absent", () => {
+    for (const t of ["layers", "details"]) expect(q(`tool=${t}`)).toBe(t);
     expect(q("tool=bogus")).toBeNull();
     expect(q("")).toBeNull();
   });

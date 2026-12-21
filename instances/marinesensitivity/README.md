@@ -13,9 +13,15 @@ repo once that repo calls this one's `.github/workflows/build-instance.yml` at a
   `shell.ts`): raster cells and Program Areas, the flower, the zones, species and composition tables,
   search, the glossary and the welcome. No Collections lens (decision D2: the Ocean Metrics catalog is
   not listed here this week).
-- **Rail** `layers, details, table, report`: the Report tool is the 0.10.93 Places flow
-  (`src/places/ReportPlaces.svelte`: pick mode, the Program Area picker, draw, coordinates, upload, the
-  results panel) with the report actions (`src/shell/ReportPane.svelte`).
+- **Rail** `layers, details, places, report` (0.18.0; `table, report` before): Layers · Details · Summarize ·
+  Report. Summarize (`src/places/SummarizePanel.svelte`, the Ocean Metrics rail's) shows the 0.10.93 Places
+  flow as its Places view (`src/places/ReportPlaces.svelte`: pick mode, the Program Area picker, Pick from
+  gazetteer, draw, coordinates, upload, the results panel; "Report on these places" opens Report) and the Scores
+  lens' table as its Table view (`src/lens/scores/TablePanel.svelte`, full stage). Report
+  (`src/shell/ReportPane.svelte`) is the report alone: the subject, Open report, the recent reports. Pick from
+  gazetteer opens the shared place picker on `places.summarize`, BOEM's 11th National OCS Program areas
+  (`boem_program_11_draft`). `places.search: false`: no place search in the top bar and no `?place=` links (the
+  static path has no room).
 - **Pages** `index, report`: `report.html`, the print-first report (`src/report/`, `src/lib/report/`).
 - **Release** the marine-atlas registry (`latest.txt`, `versions.json`, `{ver}/...` under the bucket's
   `marine-atlas/`), the preview origin `https://preview.marinesensitivity.org` with the access gate (a

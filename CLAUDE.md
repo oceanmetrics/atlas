@@ -68,8 +68,11 @@ uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only 
 - Every gate ships with a seeded fault that proves it can fail. A bug fix adds a named regression test.
 - **The place picker** is `<om-place-picker>` of `@oceanmetrics/places-ui` (npm, ^0.3.1 since 0.16.0; the element since 0.14.0; source in
   `oceanmetrics/platform` `packages/places-ui`; `docs/gazetteer-places.md` "The place picker"): one dialog for the Layers
-  panel's Boundaries ("Add boundaries" opens its chooser, a boundary's count its places; 0.10.0) and Summarize's "Pick
-  from gazetteer". The element is the chooser (`group-by="authority"`), the one search over places and collections, the
+  panel's Place boundaries ("Add boundaries" opens its chooser, a boundary's count its places; 0.10.0) and Summarize's "Pick
+  from gazetteer", in every lens and both instances. "Pick from gazetteer" is `src/places/GazetteerPick.svelte` alone (0.18.0),
+  mounted by both Places views (`Places.svelte`, and the Report instance's `ReportPlaces.svelte`, whose old select of
+  collections and map-click pick mode, `gazPick.ts` and the `gazetteer` map layer, are deleted; `wiring.test.ts`, seeded
+  fault `report-picker-old-select`). The element is the chooser (`group-by="authority"`), the one search over places and collections, the
   table and the cap; this app keeps no copy of it (`tests/placePicker/wiring.test.ts`) and never forks it back: a need the
   package does not meet is a thin adapter here and a platform release there. `src/places/PlacePickerDialog.svelte` puts it
   in the Modal with this app's own map in its `map` slot (`createMap`; since 0.15.0 the package's
@@ -90,14 +93,23 @@ uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only 
   stays (a place of it unticked is "all but these", place by place); Summarize's picker keeps `places` (one by one,
   under its 50). The element lays out its map (0.3.1: the pane's height beside the table, a band of 8-12rem on a
   phone); the dialog sets only its height (`--om-place-picker-height`), never the map's.
-  The Boundaries section lists only the collections that are on (no list of switches); each row's swatch opens its style
+  The Place boundaries section says in one line what they are (named places from the places gazetteer), then lists only the
+  collections that are on (no list of switches), or "None drawn yet.", then "Add boundaries"; each row's swatch opens its style
   (0.11.0: one colour, a ramp, single places, outline, fill; `ovs=`, `overlayStyleUrl.ts`; rules in
   `src/places/overlayStyle*.ts` and `overlayLook.ts`, all lazy, never in the first load). The Layers panel's group is
-  "Boundaries" (display only); the rail's **Summarize** tool (0.9.0; `src/places/SummarizePanel.svelte`) holds the Places
-  list and the summary Table as two tabs, the view kept in the `ui=` token (v5, last field) and an old `?tool=table` or
-  `t` token opening its Table view (`TABLE_FOLDED`, `src/lib/state/legacy.ts`); an instance whose `tools` still name
-  `table` (MarineSensitivity) keeps the Table tool. The picker opens on `places.summarize` of `instance.json` when the
-  manifest draws it (`firstPickSlug`; `mr_eez` for OceanMetrics, listed once its row has `pmtiles`). Hosts reach the
+  "Place boundaries" (display only; 0.18.0, "Boundaries" before): a row that expands like Outlines but on its own (open at
+  first, "— N drawn" when closed; chrome, never the URL), mounted through `LayersPanel`'s `placeLayers` snippet by every
+  lens (Collections, Scores, Species). The rail's **Summarize** tool (0.9.0; `src/places/SummarizePanel.svelte`) holds the
+  Places list and the summary Table as two tabs, the view kept in the `ui=` token (v5, last field) and an old `?tool=table`
+  or `t` token opening its Table view (`TABLE_FOLDED`, `src/lib/state/legacy.ts`). Since 0.18.0 both rails have it and no
+  instance builds a Table tool (`table` is out of the module table): OceanMetrics' rail is Layers · Details · Summarize,
+  MarineSensitivity's Layers · Details · Summarize · Report. An instance with the Report tool hands Summarize its own Places
+  view (`ReportPlaces.svelte`: Program Areas, pick mode, each place's results; its footer opens Report), and the Scores lens
+  its own Table view (`TablePanel.svelte`: species, the ranked Program Areas, composition), which takes the full stage
+  (`toolTakesFullStage`); the Report tool (`ReportPane.svelte`) is the report alone (subject, Open report, recent reports)
+  and sends to Summarize to choose places. The Scores lens' tour is its own (`src/lens/scores/tour.ts`, through the lens'
+  lazy module). The picker opens on `places.summarize` of `instance.json` when the manifest draws it (`firstPickSlug`;
+  `mr_eez` for OceanMetrics, `boem_program_11_draft` (BOEM's Program Areas) for MarineSensitivity). Hosts reach the
   element, the dialog and `src/places/pickerHost.ts` only through `loadPickerKit()` (`src/places/pickerKit.ts`), a
   dynamic import (`tests/placePicker/wiring.test.ts`); never import any of them statically.
 
@@ -189,7 +201,7 @@ tests are not in CI (run `cd pipeline && uv run --group dev pytest -q`).
   capability (`release`, `seal`) names its modules (`eager` exports or `lazy` loaders), the source paths it `owns`, a
   `markers` string and its `tests`. `virtual:instance-modules` gives the shell each module or `null`; Shell.svelte never
   imports a table-owned module directly (`tests/instance-modules.test.ts`) and guards each instance-only branch with a
-  build flag (`__LENS_SCORES__`, `__LENS_COLLECTION__`, `__TOOL_REPORT__`, `__TOOL_PLACES__`, `__RELEASE__`, `__SEAL__`). A new lens or
+  build flag (`__LENS_SCORES__`, `__LENS_COLLECTION__`, `__TOOL_REPORT__`, `__PLACE_SEARCH__`, `__RELEASE__`, `__SEAL__`). A new lens or
   tool: a table entry, a bridge module (`src/lens/<lens>/shell.ts`), its tests listed, and the d.ts in
   `src/vite-env.d.ts`. `check-instance-dist.mjs` (CI, every build) proves the dist carries only its instance's modules.
 - Tests run once per instance (`vitest.config.ts`: `logic:<id>`); a module's tests run under an instance that builds it.
@@ -200,20 +212,20 @@ mark?, label?, changes_href? }`; `NAV` (`lib/brand/instance.ts`) is `null` for `
   the top bar behind `__NAV__` and registers it with a dynamic `import('@oceanmetrics/nav/define')` (a 4.9 kB lazy chunk), so an
   instance with `nav: false` carries neither element nor chunk (`check-instance-dist.mjs`, the `nav` capability's markers are
   `<om-nav` and `om-nav-search`, never the bare tag: shell.css's `om-nav:not(:defined)` is in every build). The shell grid's
-  extra row is `.app:has(> om-nav)`; the bar follows the shell's theme (`theme` attribute). With the Places tool (`__TOOL_PLACES__`)
+  extra row is `.app:has(> om-nav)`; the bar follows the shell's theme (`theme` attribute). With the place search (`__PLACE_SEARCH__`: Summarize on the rail and `places.search` not false, so not MarineSensitivity)
   the bar has `nosearch` and the top bar's own search finds places (one search, 0.13.0: `src/places/TopPlaceSearch.svelte`, lazy;
   "Search places" on Collections, "Search species and places" on Species); without it the bar's place search goes to the places site.
 - **Places and links** (0.13.0): the built-in gazetteer collection is `noaa_sanctuaries` (ids `ONMS:<CODE>`); a link's legacy
   `places` slug and `NMS:<CODE>` ids are read as those by the URL parse (`src/lib/gazetteer/alias.ts`, over
   `@oceanmetrics/places/alias`: `#pl=`, `ov`, `ovp`/`ovx`, `ovs`, `filter=coll:`), and the manifest's `places` row is unlisted
-  beside it. `?place=<id>` (repeatable; an instance with the Places tool) adds and selects a gazetteer place and frames it; it is
+  beside it. `?place=<id>` (repeatable; an instance with the place search) adds and selects a gazetteer place and frames it; it is
   never written back (`src/lib/gazetteer/placeLink.ts`). A selected gazetteer place links to its page in the Places app
   (`placePageUrl`, `<places.site>p/<id>/`). Search hits fold the copies of one place (`foldHits`, the client's `groupHits`).
   A gazetteer place cut at the antimeridian is framed as one place within 1e-3 degrees (`geo/antimeridian.ts` `joinCutParts`
   in `resolveGazPlace`; the client's own test is exact to 1e-6, which missed `BOEM:PA:ALB`) and outlined without the edges its
   parts share on 180 (`outlineWithoutCut`; `selection-line` skips a feature marked `outline: false`), 0.17.0.
-- The two instances: `oceanmetrics` (Collections, Species; Places rail; index, catalog; 450/150 KB) and
-  `marinesensitivity` (Scores, Species; Report rail; index, report; the marine-atlas release registry with the access
+- The two instances: `oceanmetrics` (Collections, Species; Layers · Details · Summarize; index, catalog; 450/150 KB) and
+  `marinesensitivity` (Scores, Species; Layers · Details · Summarize · Report; index, report; the marine-atlas release registry with the access
   gate; the MMA seal; 472/150 KB (470 plus 2 for the registry lens's copy assets; CI measures 1.4 KB over a laptop), raised from 0.10.93's 460 because this codebase carries maplibre-gl 6.15 (the
   `@oceanmetrics/map` peer range, about 10 KB gzip over 0.10.93's 6.10) and the shared Place layers). Both build from
   `.github/workflows/build-instance.yml`; MarineSensitivity/atlas calls it at a pinned tag (`docs/mst-thin-repo.md`).

@@ -51,8 +51,9 @@ describe("linkedPlaceIds", () => {
   });
 });
 
-describe("the URL parse (an instance with the Places tool reads ?place=; another ignores it)", () => {
-  const withPlaces = INSTANCE.tools.includes("places");
+describe("the URL parse (an instance with the place search reads ?place=; another ignores it)", () => {
+  // Summarize on the rail and `places.search` not false (`__PLACE_SEARCH__`; MarineSensitivity has Summarize, no search)
+  const withPlaces = INSTANCE.tools.includes("places") && INSTANCE.places.search !== false;
   it("?place=ONMS:FKNMS puts the place in #pl= and selects it; the key is never written back", () => {
     const sel = parseSel({ search: "?place=ONMS:FKNMS", hash: "" });
     if (!withPlaces) {

@@ -34,13 +34,15 @@
   },
   "lenses": ["scores", "species"],
   "defaults": { "lens": "scores", "theme": "dark", "tour": "on", "bathymetry": "off" },
-  "tools": ["layers", "details", "table", "report"],
+  "tools": ["layers", "details", "places", "report"],
   "pages": ["index", "report"],
   "repo": "MarineSensitivity/atlas",
   "download": { "prefix": "marine-atlas" },
   "feedback": { "app": "atlas" },
   "places": {
     "site": "https://oceanmetrics.io/places/",
+    "summarize": "boem_program_11_draft",
+    "search": false,
     "attribution": "National Oceanic and Atmospheric Administration (NOAA), Office of National Marine Sanctuaries (ONMS). Public domain. Processed by Ocean Metrics."
   },
   "titiler": { "host": "https://titiler-v8.marinesensitivity.org" },

@@ -31,12 +31,19 @@
 // `5.<tool>.<side>.<size>.<detent>.<expandedRow>.<view>` (7 fields). A v1-v4 token whose tool is `t` (Table)
 // reads, on an instance whose rail has Places and no Table, as tool Places with the Table view; the v4 token
 // stays 6 fields (or 7 for a pre-R4-D one) and its view is Places.
+// 0.18.0: both instances have Summarize, so a `p` tool (any version) opens Summarize and an `r` tool the Report
+// tool where the instance has one (MarineSensitivity), else Summarize.
 //
 // Plain, Node-testable module (no svelte, no DOM).
 import type { Dock } from "../lib/ui/panelGeometry";
 import { PANEL_SIZE_MAX, PANEL_SIZE_MIN, clampPanelSize } from "../lib/ui/panelGeometry";
 import type { SheetDetent } from "../lib/ui/sheetGeometry";
-import { PLACES_FLOW_TOOL, TABLE_FOLDED, type SummarizeView } from "../lib/state/legacy";
+import {
+  PLACES_FLOW_TOOL,
+  REPORT_TOOL,
+  TABLE_FOLDED,
+  type SummarizeView,
+} from "../lib/state/legacy";
 import { RELEASE_KEYS } from "../lib/state/types";
 import type { ToolName } from "./tools";
 
@@ -70,13 +77,12 @@ const TOOL_CODE: Record<ToolName, string> = {
   places: "p",
   report: "r",
 };
-// `p` and `r` both name the Places flow: each reads as the one this instance's rail carries (the
-// Report tool on an instance whose `tools` name it, else Places), so a link shared from one atlas
-// opens the same flow on the other
+// `p` names the Places flow this instance's rail carries (Summarize), `r` the Report tool where there is
+// one, else the Places flow, so a link shared from one atlas opens a tool the other has
 const CODE_TOOL: Partial<Record<string, ToolName>> = {
   ...Object.fromEntries(Object.entries(TOOL_CODE).map(([tool, code]) => [code, tool as ToolName])),
   p: PLACES_FLOW_TOOL,
-  r: PLACES_FLOW_TOOL,
+  r: REPORT_TOOL,
 };
 
 const VIEW_CODE: Record<SummarizeView, string> = { places: "p", table: "t" };
@@ -175,11 +181,10 @@ function parseUiV4(parts: string[]): UiState | null {
   return { ...foldTable(tool), dock, size, detent, expandedRow: CODE_ROW[rowCode] ?? null };
 }
 
-/** the pre-v4 tool codes, forward-mapped: `f` (flower, retired v1->v2) and `p` (places) as before;
- * `l` with the retired `info` tab -> `details`. `tabCode` is undefined for v1 (no tab field). */
+/** the pre-v4 tool codes, forward-mapped: `f` (flower, retired v1->v2) -> `details`; `p` and `r` as in
+ * `CODE_TOOL`; `l` with the retired `info` tab -> `details`. `tabCode` is undefined for v1 (no tab field). */
 function legacyTool(toolCode: string, tabCode: string | undefined): ToolName | null {
   if (toolCode === "f") return "details";
-  if (toolCode === "p" || toolCode === "r") return PLACES_FLOW_TOOL;
   const tool = CODE_TOOL[toolCode];
   if (!tool) return null;
   return tool === "layers" && tabCode === "i" ? "details" : tool;

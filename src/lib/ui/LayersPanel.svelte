@@ -202,10 +202,13 @@
      * single Shell-level value is enough regardless of which lens is active. */
     expandedRow?: LayerGroupId | null;
     onExpandedRowChange?: (id: LayerGroupId | null) => void;
-    /** WP4: the list of gazetteer collections shown under the "Place layers" row (toggles, swatches,
-     * credits). A snippet, so this lib component never imports `src/places/`; omitted = the row is
-     * just its visible/opacity/reorder controls. */
+    /** WP4: the list of gazetteer collections shown under the "Place boundaries" row (the ones drawn, each
+     * with its swatch and count, then "Add boundaries"). A snippet, so this lib component never imports
+     * `src/places/`; omitted = the row is just its visible/opacity/reorder controls. 0.18.0: the row
+     * expands like "Outlines" (a caret; open at first), in every lens. */
     placeLayers?: Snippet;
+    /** how many place boundaries are drawn, for the row's note while it is closed. */
+    placeLayersCount?: number;
     /** a collection's own vector overlays (`atlas:overlays`: sightings, tracklines), listed under the "Data"
      * row whether or not it is expanded (they draw as part of the lens's data). A snippet, so this lib
      * component never imports the lens; omitted = no list. */
@@ -230,6 +233,7 @@
     expandedRow,
     onExpandedRowChange,
     placeLayers,
+    placeLayersCount = 0,
     collectionLayers,
     zoom,
   }: Props = $props();
@@ -251,6 +255,13 @@
    * is ever mounted at a time (the active lens owns the rail), so static ids are safe. */
   const DATA_ROW_BODY_ID = "layers-data-row-body";
   const ZONES_ROW_BODY_ID = "layers-zones-row-body";
+  const PLACE_ROW_BODY_ID = "layers-place-row-body";
+
+  /** the Place boundaries row (`data-overlays`, 0.18.0): it expands like Outlines, but on its own (open at first,
+   * so the list of what is drawn and "Add boundaries" show without a click), beside the Data/Outlines
+   * expander the `ui=` token carries. Chrome, never the URL. */
+  const PLACE_ROW_ID: LayerGroupId = "data-overlays";
+  let placesOpen = $state(true);
 
   // "the stack in draw order (top of the list = top of the map)" (Deliverable 3) -- the MODEL's own
   // array is bottom-to-top (style.ts#LAYER_ORDER's convention: index 0 paints first, i.e. lowest),
@@ -401,6 +412,7 @@
     {#each rows as entry (entry.id)}
       {@const enabled = LAYER_GROUP_ENABLED[entry.id]}
       {@const label = LAYER_GROUP_LABEL[entry.id]}
+      {@const isPlaceRow = entry.id === PLACE_ROW_ID && !!placeLayers}
       {@const isExpandable = EXPANDABLE_ROW_IDS.includes(entry.id)}
       {@const bodyId = entry.id === DATA_ROW_ID ? DATA_ROW_BODY_ID : ZONES_ROW_BODY_ID}
       {@const rState = rowState?.[entry.id]}
@@ -423,7 +435,28 @@
             onchange={(e) => setVisible(entry.id, e.currentTarget.checked)}
           />
 
-          {#if isExpandable}
+          {#if isPlaceRow}
+            <button
+              type="button"
+              class="row-name row-name--button"
+              aria-expanded={placesOpen}
+              aria-controls={PLACE_ROW_BODY_ID}
+              data-testid="place-layers-toggle"
+              onclick={() => (placesOpen = !placesOpen)}
+            >
+              <Icon
+                name="chevronRight"
+                size={16}
+                class={`row-caret ${placesOpen ? "row-caret--open" : ""}`}
+              />
+              {label}
+            </button>
+            {#if !placesOpen}
+              <span class="hint" data-testid="place-layers-count"
+                >— {placeLayersCount ? `${placeLayersCount} drawn` : "none drawn"}</span
+              >
+            {/if}
+          {:else if isExpandable}
             <button
               type="button"
               class="row-name row-name--button"
@@ -532,8 +565,8 @@
           </div>
         {/if}
 
-        {#if entry.id === "data-overlays" && placeLayers}
-          <div class="row-body" data-testid="place-layers-body">
+        {#if isPlaceRow && placesOpen && placeLayers}
+          <div class="row-body" id={PLACE_ROW_BODY_ID} data-testid="place-layers-body">
             {@render placeLayers()}
           </div>
         {/if}
