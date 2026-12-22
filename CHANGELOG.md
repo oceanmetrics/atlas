@@ -38,7 +38,7 @@
   `envlayer-opacity-multiplied`. `datalayer-labels-not-lifted` is retired with the lifting it guarded
   (`src/lib/map/dataLayerPlace.ts` and its tests are gone).
 - Sizes, within the budgets:
-  - Ocean Metrics: the first load 460,308 to 460,348 bytes gzip on a laptop (449.5 KB of 452; about 451.4 in CI). The
+  - Ocean Metrics: the first load 460,308 to 460,362 bytes gzip on a laptop (449.6 KB of 452; about 451.5 in CI). The
     placement module went and the row's static parts came (the stack group, the old-link mapping, the shell's context).
     The row's markup is in the Layers panel's lazy chunk (10.4 to 10.6 KB), the picker in the data layer's (22.6 to
     23.3 KB).
