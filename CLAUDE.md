@@ -18,7 +18,7 @@ Brand: "OceanMetrics Atlas", supported by MMA and MBON (Neil's BioTrack collecti
   collections at https://file.marinesensitivity.org/stac/). `src/lens/collection/` is the generic lens.
 - External: MST titiler `https://titiler.marinesensitivity.org` (stock `/cog`), gazetteer
   `https://storage.oceanmetrics.io/gazetteer/` (`index/layers.json`, `<collection>/places.parquet|pmtiles`).
-- Platform packages from npm (`oceanmetrics/platform`): `@oceanmetrics/map` (^0.5.1: the MapLibre setup, the COG
+- Platform packages from npm (`oceanmetrics/platform`): `@oceanmetrics/map` (^0.5.2: the MapLibre setup, the COG
   provider, the h3 release slot with its tile costs (`stats()`) and `speciesForCell`, and since 0.19.0 the legend's colour
   scale: `src/lib/ui/Legend.svelte` draws `<om-ramp>` from `@oceanmetrics/map/ramp/define`, a lazy import, the scale of the
   places pages and the Dashboards Map too; the histogram goes in its `above` slot, the click in its `marker`, and the Atlas's
