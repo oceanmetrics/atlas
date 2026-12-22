@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.1 (2026-12-22)
+
+- `@oceanmetrics/map` 0.5.2: the legend's colour scale keeps its colours in Windows high contrast (forced colors), where
+  the bar, the marker and the edge take the system's colours, and in print, where browsers otherwise drop background
+  colours. The histogram above it already kept its own.
+
 ## 0.19.0 (2026-12-22)
 
 - **The legend's colour scale is the platform's.** The bar, its ticks and the clicked value are now `<om-ramp>` from
