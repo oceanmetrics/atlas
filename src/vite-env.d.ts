@@ -58,3 +58,15 @@ declare module "virtual:instance-modules" {
   /** Help -> "Try these": the example views (lazy, an instance with `tryThese`). */
   export const loadTryThese: (() => Promise<typeof import("./lib/tryThese")>) | null;
 }
+
+// the colour scale (@oceanmetrics/map/ramp, map 0.5.2), a custom element: its attributes as Svelte sees them
+declare namespace svelteHTML {
+  interface IntrinsicElements {
+    "om-ramp": import("svelte/elements").HTMLAttributes<HTMLElement> & {
+      colors?: string; min?: number; max?: number; units?: string; ticks?: string | number; palette?: string; "default-palette"?: string;
+      palettes?: string; "no-reverse"?: string; choose?: string; quiet?: boolean | string; marker?: number; "marker-label"?: string; label?: string;
+      "data-testid"?: string;
+      onpalettechange?: (e: CustomEvent<{ palette: string }>) => void;
+    };
+  }
+}

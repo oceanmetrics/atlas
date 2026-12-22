@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.19.0 (2026-12-22)
+
+- **The legend's colour scale is the platform's.** The bar, its ticks and the clicked value are now `<om-ramp>` from
+  `@oceanmetrics/map` (0.5.x), the scale the places pages and the Dashboards Map draw. The look and the reading are the same
+  across Ocean Metrics. The histogram sits above the bar as before. The high tick carries a unit of measure (°C, %,
+  × national avg) but not "score" or "value". The legend is 320 px wide on the map (was 280).
+- On a phone, the Legend dialog of the Collections lens (the default) was empty. That lens's legend kept its desktop
+  position and was drawn outside the dialog. It now shows, and the scale fills the dialog (324 px at 390). Regression test
+  `legend-chip-every-lens`.
+- The palette is still chosen in the Layers panel (the release's palettes), so the scale offers no palette menu here.
+- Sizes: Ocean Metrics 446.3 of 450 KB, unchanged (the element is a lazy chunk of 5.6 KB gzip); MarineSensitivity 474.1 of
+  476 KB.
+
 ## 0.18.1 (2026-12-21)
 
 - `@oceanmetrics/places-ui` 0.3.2: in Pick from gazetteer and the place picker dialog on a phone, the pager (Previous, the
