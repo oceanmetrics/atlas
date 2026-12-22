@@ -59,12 +59,14 @@
   const legend = $derived(store.legend);
   const tiles = $derived(!!sel.layer?.startsWith("cmems:"));
   const kind = $derived(tiles ? (store.tilesInfo?.grain ?? "month") : stepKind(store.grid?.step));
+  // a view held for its stride (rules.ts `viewHeld`) has no cells: the line says so, not the slot's "no cells"
+  const held = $derived(!tiles && store.sliced?.kind === "held");
   const line = $derived(
     !legend
       ? ""
       : (legend.line ??
           legendLine(
-            legend,
+            held ? { ...legend, ramp: null, problem: "not drawn at this zoom" } : legend,
             atLabel(sel.lt ?? null, store.progress?.step ?? null, kind),
             !!store.progress?.stage,
           )),
@@ -267,7 +269,14 @@
     {#if store.sliced && !tiles}<p class="dl-line" data-testid="data-layer-sliced">
         {slicedLine(store.sliced)}
       </p>{/if}
-    {#if legend.problem}
+    {#if held}
+      <button
+        type="button"
+        class="dl-retry"
+        data-testid="data-layer-slice-anyway"
+        onclick={() => store.sliceAnyway()}>Slice anyway</button
+      >
+    {:else if legend.problem}
       <button type="button" class="dl-retry" onclick={() => store.retry()}>Retry</button>
     {/if}
   </div>

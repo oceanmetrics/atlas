@@ -8,6 +8,8 @@ import {
   compareDrawn,
   hostNote,
   MAX_SLICE_PLACES,
+  MAX_VIEW_STRIDE,
+  viewHeld,
   sideBySideNote,
   slicedLine,
   slicePlaces,
@@ -236,5 +238,22 @@ describe("splitStage", () => {
   });
   it("no open part: the split at the panel's edge", () => {
     expect(splitStage({ top: 0, right: 0, bottom: 0, left: 900 }, 800).split).toBe(900);
+  });
+});
+
+describe("viewHeld: the view is not sliced on its own past the measured stride", () => {
+  it("35 is the line (MUR monthly: every 35th cell in 4.1 s, every 38th in 5.1 to 5.3 s)", () => {
+    expect(MAX_VIEW_STRIDE).toBe(35);
+    expect(viewHeld(35)).toBe(false);
+    expect(viewHeld(36)).toBe(true);
+    expect(viewHeld(1)).toBe(false);
+  });
+  it("Slice anyway slices it at any stride", () => {
+    expect(viewHeld(107, true)).toBe(false);
+  });
+  it("the legend says why in one sentence and what to do", () => {
+    expect(slicedLine({ kind: "held", stride: 51 })).toBe(
+      "This grid is too fine to slice for the whole view in a few seconds (it would take every 51st cell). Zoom in or draw places to see it.",
+    );
   });
 });

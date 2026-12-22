@@ -115,6 +115,8 @@ export class DataLayer {
   private region: { key: string; region: Region } | null = null;
   private lastView: { box: Box; stride: number } | null = null;
   private retrySlice: (() => void) | null = null;
+  /** the view "Slice anyway" was pressed for (its region key): sliced once at any stride, until the view moves */
+  private forced: string | null = null;
 
   constructor(private deps: DataLayerDeps) {
     this.stop = $effect.root(() => {
@@ -218,11 +220,19 @@ export class DataLayer {
       if (
         region.kind === "view" &&
         this.region?.region.kind === "view" &&
+        this.sliced?.kind !== "held" &&
         !viewNeedsSlice(this.lastView, region.box)
       )
         return;
       this.retrySlice?.();
     });
+  }
+
+  /** "Slice anyway": slice the view held for its stride (rules.ts `viewHeld`), this view once */
+  sliceAnyway(): void {
+    if (this.sliced?.kind !== "held" || !this.region) return;
+    this.forced = this.region.key;
+    this.retrySlice?.();
   }
 
   /** ask the slot again (a slice or tiles that failed) */
@@ -250,6 +260,7 @@ export class DataLayer {
     this.licence = null;
     this.region = null;
     this.lastView = null;
+    this.forced = null;
     const spec = parseLayerKey(key);
     if (!spec || (spec.kind !== "grid" && spec.kind !== "cmems")) return;
     const k = untrack(() => this.deps.sel());
@@ -356,13 +367,15 @@ export class DataLayer {
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a plain cache of the slot's prepared regions, never read reactively
     const prepared = new Map<string, Promise<GridSource>>();
     const prepare = (r: { key: string; region: Region }) => {
-      let p = prepared.get(r.key);
+      const force = r.key === this.forced;
+      const key = force ? `${r.key}|anyway` : r.key;
+      let p = prepared.get(key);
       if (!p) {
         p = import("../lib/datalayer/gridSource").then((m) =>
-          m.prepareGridSource(raw, name, r.region, fetchFn),
+          m.prepareGridSource(raw, name, r.region, fetchFn, force),
         );
-        prepared.set(r.key, p);
-        p.catch(() => prepared.delete(r.key));
+        prepared.set(key, p);
+        p.catch(() => prepared.delete(key));
       }
       return p;
     };
@@ -388,6 +401,20 @@ export class DataLayer {
             } catch (e) {
               throw new Error(problemText(e), { cause: e });
             }
+            const source = g.source;
+            if (!source) {
+              // held: the view is too coarse to slice on its own; nothing is asked of the server, the legend says why
+              if (mine === run && seq === this.seq) {
+                this.region = r;
+                this.sliced = g.sliced;
+                if (r.region.kind === "view")
+                  this.lastView = {
+                    box: r.region.box,
+                    stride: g.sliced.kind === "held" ? g.sliced.stride : 1,
+                  };
+              }
+              return [];
+            }
             const m = await import("../lib/datalayer/gridSource");
             ({ step, latest } = await m
               .stepFor(raw, periodOf(t, kind), fetchFn)
@@ -396,7 +423,7 @@ export class DataLayer {
             const at = t && step ? step.at : t;
             const s0 = performance.now();
             const rows = await withRetries(
-              () => g.source.slice(at, signal),
+              () => source.slice(at, signal),
               3,
               RETRY_MS,
               signal,

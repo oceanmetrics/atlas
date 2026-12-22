@@ -99,10 +99,27 @@ export function strideUrl(url: string, k: number): string {
 
 export type Sliced =
   | { kind: "places"; names: readonly string[]; inView: number; skipped: number }
-  | { kind: "view"; stride: number; cells: number };
+  | { kind: "view"; stride: number; cells: number }
+  // the view was not sliced: its stride is over MAX_VIEW_STRIDE (until "Slice anyway")
+  | { kind: "held"; stride: number };
+
+/**
+ * the coarsest stride the view is sliced at on its own. Measured 2026-12-22 on CoastWatch's MUR monthly
+ * (`jplMURSST41mday`, 0.01 degrees), on a laptop against vite preview, 1440 x 900, the slab's request and the slice in
+ * the browser, by stride: 7th cell 2.0 s, 15th 2.9 s, 27th 4.0 s, 34th 4.1 and 4.6 s, 35th 4.1 s, 38th 5.1 and 5.3 s,
+ * 51st 6.3 s, 59th 7.7 s, 106th 24 s, 107th 25 s. ERDDAP's strided read grows with the area it walks, not with the
+ * cells it returns (about 40,000 at every stride). The largest stride under about 5 s is 35: coarser, the view waits
+ * for "Slice anyway", and the places drawn are sliced as before
+ */
+export const MAX_VIEW_STRIDE = 35;
+
+/** whether the view at stride `k` is held, not sliced; `forced` is "Slice anyway" for this view */
+export const viewHeld = (k: number, forced = false): boolean => k > MAX_VIEW_STRIDE && !forced;
 
 /** what the legend says was sliced */
 export function slicedLine(s: Sliced): string {
+  if (s.kind === "held")
+    return `This grid is too fine to slice for the whole view in a few seconds (it would take every ${ordinal(s.stride)} cell). Zoom in or draw places to see it.`;
   if (s.kind === "places") {
     const n = s.names.length;
     const which = n === 1 ? s.names[0] : `${n} places`;

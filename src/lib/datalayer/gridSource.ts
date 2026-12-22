@@ -21,7 +21,15 @@ import {
   type SliceSource,
 } from "@oceanmetrics/engine";
 import { axisSteps, overBudget, type StepPick } from "@oceanmetrics/map/layers";
-import { strided, strideUrl, viewPolygons, viewStride, type Box, type Sliced } from "./rules";
+import {
+  strided,
+  strideUrl,
+  viewHeld,
+  viewPolygons,
+  viewStride,
+  type Box,
+  type Sliced,
+} from "./rules";
 
 const erddapFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
   patientFetch(String(input), init)) as typeof fetch;
@@ -40,7 +48,8 @@ export type Region =
   { kind: "places"; places: SlicePlace[]; inView: number } | { kind: "view"; box: Box };
 
 export interface GridSource {
-  source: SliceSource;
+  /** null when the view is held (rules.ts `viewHeld`): nothing is asked of the server */
+  source: SliceSource | null;
   /** what was sliced, in the legend's terms */
   sliced: Sliced;
   lobes: number;
@@ -65,6 +74,8 @@ export async function prepareGridSource(
   variableName: string,
   region: Region,
   fetchFn: typeof fetch = erddapFetch,
+  /** "Slice anyway": slice the view at whatever stride it takes */
+  force = false,
 ): Promise<GridSource> {
   const eng = theEngine();
   const ds = toDataset(collection);
@@ -108,6 +119,8 @@ export async function prepareGridSource(
   );
   const full = await lobeAxes(ds, lobes, { fetch: fetchFn });
   const k = viewStride(full.reduce((s, a) => s + a.lon.length * a.lat.length, 0));
+  if (viewHeld(k, force))
+    return { source: null, sliced: { kind: "held", stride: k }, lobes: lobes.length };
   const axes = full.map((a) => ({ lon: strided(a.lon, k), lat: strided(a.lat, k) }));
   const { cells } = lobeMasks(ds, lobes, axes);
   const strideFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
