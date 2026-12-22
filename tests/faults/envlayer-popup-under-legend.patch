@@ -1,0 +1,13 @@
+diff --git a/src/lib/datalayer/together.ts b/src/lib/datalayer/together.ts
+index 45813603..e6d5052a 100644
+--- a/src/lib/datalayer/together.ts
++++ b/src/lib/datalayer/together.ts
+@@ -98,7 +98,7 @@ export function clearShift(
+   o: { gap?: number; vertical?: boolean } = {},
+ ): [number, number] | null {
+   const gap = o.gap ?? 8;
+-  const over = covers.filter((c) => overlaps(popup, c));
++  const over = covers.filter(() => false);
+   if (!over.length) return [0, 0];
+   let best: [number, number] | null = null;
+   for (const c of covers) {

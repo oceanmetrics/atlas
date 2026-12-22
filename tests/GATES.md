@@ -30,7 +30,7 @@ measured, 11 to 17 minutes while the machine was busy; every spec builds a softw
 minutes that would justify adding it to `pages.yml`. Playwright-gated seeded faults are still not kept; re-add them with their specs as needed.
 The upstream inventory is in the upstream repository's history.
 
-## Seeded faults wired into `npm run test:faults` (`85` listed here)
+## Seeded faults wired into `npm run test:faults` (`86` listed here)
 
 | id                                          | the fault                                                                                                                                                                                                | gate                                                                                                         |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -119,3 +119,4 @@ The upstream inventory is in the upstream repository's history.
 | `envlayer-legend-order-ignores-over`        | partsInOrder() ignores the order -- drawn over the Atlas layer, the environmental layer is still listed second in the legend (0.21.0)                                                                    | `tests/datalayer/together.test.ts -t partsInOrder`                                                           |
 | `envlayer-share-in-view-slice`              | gridValueLines() gives a cell's share inside the place for a view slice, which has no place (0.21.0)                                                                                                     | `tests/datalayer/together.test.ts -t gridValueLines`                                                         |
 | `atlas-row-named-data`                      | the Atlas's own row (data-raster) is named "Data" again -- two layers read as Data in the Layers panel (0.21.0)                                                                                          | `tests/datalayer/together.test.ts -t "the two names"`                                                        |
+| `envlayer-popup-under-legend`               | clearShift() never sees the legend panel over the popup -- the popup's last lines and close button stay under the one legend (0.21.0)                                                                    | `tests/datalayer/together.test.ts -t clearShift`                                                             |

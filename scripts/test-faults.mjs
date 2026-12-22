@@ -1477,6 +1477,14 @@ export const FAULTS = [
       "the Atlas's own row is named 'Data' again -- the Layers panel shows two rows read as 'Data' (the row and the environmental layer's old name), the confusion Ben reported on 0.20.0",
     gate: ["npx", "vitest", "run", "tests/datalayer/together.test.ts", "-t", "the two names"],
   },
+  {
+    id: "envlayer-popup-under-legend",
+    patch: "tests/faults/envlayer-popup-under-legend.patch",
+    describe:
+      "clearShift() never sees the legend panel over the popup -- a click near the bottom right leaves the popup's " +
+      "value, coordinates and close button under the one legend (01b of the 0.21.0 check)",
+    gate: ["npx", "vitest", "run", "tests/datalayer/together.test.ts", "-t", "clearShift"],
+  },
 ];
 
 /** usability B1: a fault whose gate boots a real DuckDB-WASM needs the gitignored extension mirror
