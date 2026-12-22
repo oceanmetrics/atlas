@@ -14,6 +14,9 @@
     - with places drawn (the place list's, then the boundaries' in view, at most 12), one slice per place, each cut to
       its own boundary;
     - with none, the view's box at a stride that keeps it under 40,000 cells, sliced again when the view settles outside it;
+    - past every 35th cell the view is not sliced on its own (`MAX_VIEW_STRIDE`, measured on MUR monthly: every 35th
+      cell 4.1 s, every 38th 5.1 to 5.3 s, every 107th 25 s). The legend says why, "Zoom in or draw places to see it", and
+      "Slice anyway" slices that view once;
     - the legend says which.
 - **Opacity, order and compare.**
   - Opacity: a 0 to 100 % slider, the same control as the Atlas's layers.
@@ -36,6 +39,8 @@
   in both instances.
 - Regression test: an ERDDAP request at a stride. The rule once looked for an encoded colon; the engine writes `:1:`, so
   a zoomed-out MUR view asked for 46 million cells and hung the page.
+- Seeded faults: `datalayer-labels-not-lifted`, `datalayer-stride-colon-unread`, `datalayer-split-pads-both` and
+  `datalayer-view-never-held`.
 - The shell measures the stage, not the map, for its padding. The two are one box except side by side.
 - **Sizes: the budget lines rise.** Ocean Metrics goes from 450 to 452 KB and MarineSensitivity from 476 to 477 KB.
   - Ocean Metrics: 446.3 to 449.5 KB on a laptop, about 451.4 in CI (CI's gzip reads about 0.4 % higher). Of the 3.2 KB:

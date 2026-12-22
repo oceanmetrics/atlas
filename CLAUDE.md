@@ -55,7 +55,9 @@ Brand: "OceanMetrics Atlas", supported by MMA and MBON (Neil's BioTrack collecti
     stage's `--split` halves the open part (`splitStage`), and the shell's padding and the stage measure the stage, not
     the map element.
   - An ERDDAP view slice asks each slab at the stride (`strideUrl`: the engine writes `%5B(lo):1:(hi)%5D`), and keys on
-    axes strided from index 0. Its regression test is in `tests/datalayer/rules.test.ts`.
+    axes strided from index 0. Its regression test is in `tests/datalayer/rules.test.ts`. Past `MAX_VIEW_STRIDE` (35,
+    measured on MUR monthly; re-measure before moving it) the view is held (`viewHeld`, `Sliced` kind `held`: nothing is
+    asked of the server) until "Slice anyway" (`store.sliceAnyway()`, that view's region key only).
 
 ## Commands
 

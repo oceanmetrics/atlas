@@ -189,8 +189,10 @@ of the module table) draws a layer from another server with the Atlas's own, as 
 - **How it is drawn**: Copernicus Marine through `cmemsSlot` (its WMTS tiles, whose palette its server redraws); an ERDDAP
   grid through the engine's slice in the browser (DuckDB-WASM), never ERDDAP's WMS. With places drawn (the place list's,
   then the boundaries' in view, at most 12), each place is sliced and masked by its own boundary; with none, the view's
-  box is sliced at a stride that keeps it under 40,000 cells, and sliced again when the view settles outside it. The
-  legend's last line says what was sliced. The slot is mounted on a recorder, never on the map: its sources and layers
+  box is sliced at a stride that keeps it under 40,000 cells, and sliced again when the view settles outside it. Past
+  every 35th cell (`MAX_VIEW_STRIDE`) the view is not sliced on its own: the legend says the grid is too fine to slice
+  for the whole view in a few seconds, "Zoom in or draw places to see it", and offers **Slice anyway** for that view.
+  The legend's last line says what was sliced. The slot is mounted on a recorder, never on the map: its sources and layers
   reach the map in the one composed style (`src/lib/map/dataLayerPlace.ts`), and a slice's cells reach MapLibre's worker
   through the `omslice://` protocol.
 - **The legend**: `<om-ramp>` with its palette menu, the period, depth, range and where the cells come from, and a
@@ -205,9 +207,11 @@ Link keys (query): `layer=<grid|cmems>:<dataset>:<variable>`, `src=` (the server
 (opacity, 80 when absent), `lpos=over`, `lcmp=swipe|side`, `swipe=` (the divider, 0 to 1). Every key is read only with a
 layer, and written only when it reads back the same (`src/lib/datalayer/link.ts`).
 
-Measured (2026-12-22, a laptop, vite preview): an ERDDAP MUR slice for three Channel Islands sanctuaries, 32,472 cells, in
-3.5 s; MUR for the view at zoom 7 (every 3rd cell) 1.6 to 3.0 s, zoom 4 (every 35th, two lobes across 180) 6.0 s, zoom 2
-(every 109th) 29 s, nearly all of it ERDDAP's own strided read. Side by side: the second map's first paint 0.6 to 1.1 s,
+Measured (2026-12-22, a laptop, vite preview, 1440 x 900): an ERDDAP MUR slice for three Channel Islands sanctuaries,
+32,472 cells, in 3.5 s. MUR monthly (CoastWatch `jplMURSST41mday`) for the view, the slice's own time by stride: every
+7th cell 2.0 s, 15th 2.9 s, 27th 4.0 s, 34th 4.1 and 4.6 s, 35th 4.1 s, 38th 5.1 and 5.3 s, 51st 6.3 s, 59th 7.7 s,
+106th 24 s, 107th 25 s (about 40,000 cells each; ERDDAP's strided read grows with the area it walks). The view is held
+past the 35th. Side by side: the second map's first paint 0.6 to 1.1 s,
 two WebGL contexts while it is on and one after.
 
 ## The basemap
