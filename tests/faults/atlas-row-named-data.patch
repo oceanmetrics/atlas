@@ -1,0 +1,13 @@
+diff --git a/src/lib/map/layerStack.ts b/src/lib/map/layerStack.ts
+index 1f8e3766..0acd2a69 100644
+--- a/src/lib/map/layerStack.ts
++++ b/src/lib/map/layerStack.ts
+@@ -77,7 +77,7 @@ export const LAYER_GROUP_LABEL: Record<LayerGroupId, string> = {
+   "basemap-labels": "Place labels",
+   // "Atlas layer" since 0.21.0 ("Data" before): the instance's own layer, named apart from the environmental layer
+   // of another server (the data layer, src/datalayer/) that an instance with `dataLayer` draws with it
+-  "data-raster": "Atlas layer",
++  "data-raster": "Data",
+   // "Outlines," not "Program Areas" (M5 fix, Opus 5.5 review): a REAL choropleth (computed
+   // values) now classifies as role "choropleth" -> group `data-raster` (`style.ts`'s own M5
+   // comment) — this group only ever holds the OUTLINE (`zone-line`) + the invisible B3 query-fill

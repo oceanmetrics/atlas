@@ -1,0 +1,13 @@
+diff --git a/src/lib/datalayer/together.ts b/src/lib/datalayer/together.ts
+index 45813603..f3492fd4 100644
+--- a/src/lib/datalayer/together.ts
++++ b/src/lib/datalayer/together.ts
+@@ -65,7 +65,7 @@ export function valuePlace(o: {
+   own: boolean;
+ }): "join" | "own" | "wait" {
+   if (o.host) return "join";
+-  return o.known && o.has && !o.own ? "own" : "wait";
++  return o.known && !o.own ? "own" : "wait";
+ }
+ 
+ /** a popup that found no room clear of what floats over the map: drawn above the legend panel (wide screens only:

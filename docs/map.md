@@ -95,7 +95,8 @@ so CARTO's own place/road labels always painted UNDER the score raster, invisibl
 three data groups (`raster`+`range`+`overlay` folded into `data-raster` — "the lens's data"; the
 three zone roles into `data-zones`; the selection pair into `data-places`), each a `LayerGroupId` a
 viewer can reorder and dim from the Layers panel (`src/lib/ui/LayersPanel.svelte`, shared by both
-lenses — the panel IS the stack, its "Data" row expanding into the lens's own controls). Eight lines:
+lenses — the panel IS the stack, its "Atlas layer" row, "Data" before 0.21.0, expanding into the lens's own
+controls). Eight lines:
 
 1. **The model is an ordered `LayerStackEntry[]`** (`{id, visible, opacity}`), bottom-to-top —
    `DEFAULT_LAYER_STACK` is exactly today's rendering (every basemap sub-role still under the
@@ -175,7 +176,7 @@ lenses — the panel IS the stack, its "Data" row expanding into the lens's own 
    "Zone outlines" (data-zones) no longer hides the invisible query-fill placeholder (role
    `"zone-fill"`, which after M5 is ALWAYS that placeholder): it stays composed and queryable —
    `fill-opacity: 0` already keeps it invisible — so zone click/pick keeps working while the
-   outline row is hidden. The mirror case needs no exception: hiding "Data" (data-raster) in zone
+   outline row is hidden. The mirror case needs no exception: hiding "Atlas layer" (data-raster; "Data" then) in zone
    mode hides a REAL choropleth, which is simply correct (nothing else reads through it the way
    pick-mode depends on the query fill).
 

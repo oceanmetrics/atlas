@@ -1,8 +1,9 @@
 <script lang="ts">
-  // the Layers tool's "Data layer" section (0.20.0): a layer from another server drawn with the Atlas's own, as the
+  // the Layers tool's "Environmental layer" section ("Data layer" in 0.20.0): a layer from another server drawn with the
+  // Atlas layer, as the
   // places site draws one under its map. the menu (None, the gazetteer's ERDDAP grids, Copernicus Marine's products, a
   // dataset added from a URL heading it), the period (a month on a monthly layer, else a day), the depth of a 3-D
-  // layer, the opacity (the Layers rows' own control and words), the order (under the Atlas's layers or over them),
+  // layer, the opacity (the Layers rows' own control and words), the order (under the Atlas layer or over it),
   // compare (off, a swipe, or side by side where the window is wide enough), and where the data comes from: its links,
   // its credit, its licence and that Ocean Metrics does not host it. every choice is written to the link (link.ts);
   // the store (store.svelte.ts) reads it back. the menu's and the period's rules are `@oceanmetrics/map/layers`' and
@@ -24,6 +25,7 @@
   import type { Sel } from "../lib/state/types";
   import { NO_DATA_LAYER, opacityOf } from "../lib/datalayer/link";
   import { compareChoices, hostNote, sideBySideNote, TILES_NOTE } from "../lib/datalayer/rules";
+  import { ENV_LAYER } from "../lib/datalayer/together";
   import type { DataLayer } from "./store.svelte";
   import type { UrlLayer } from "../lib/datalayer/urlLayer";
   import UrlLayerForm from "./UrlLayerForm.svelte";
@@ -156,10 +158,10 @@
 <svelte:window bind:innerWidth={width} />
 
 <section class="dl" aria-labelledby="dl-head" data-testid="data-layer">
-  <h3 id="dl-head">Data layer</h3>
+  <h3 id="dl-head">{ENV_LAYER}</h3>
   <p class="note">
-    A layer from another server, drawn with the Atlas's own: an ocean product of Copernicus Marine
-    or an ERDDAP grid.
+    An environmental layer from another server, drawn with the Atlas layer: an ocean product of
+    Copernicus Marine or an ERDDAP grid.
   </p>
   <label class="field">
     <span class="field-label">Layer</span>
@@ -228,14 +230,14 @@
         </label>
       {/if}
       <!-- the opacity: the Layers rows' own control and words (LayersPanel.svelte) -->
-      <Popover label="Data layer opacity" triggerClass="opacity-btn" align="right">
+      <Popover label="Environmental layer opacity" triggerClass="opacity-btn" align="right">
         {#snippet trigger()}
           <Icon name="opacity" size={13} />
           <span class="opacity-pct" data-testid="data-layer-opacity-pct">{pct}%</span>
         {/snippet}
         <div class="opacity-popover-body">
           <label class="opacity-range-label">
-            <span>Data layer opacity</span>
+            <span>Environmental layer opacity</span>
             <input
               type="range"
               min="0"
@@ -253,29 +255,29 @@
     </div>
 
     <div class="field">
-      <span class="field-label">Draw it under or over the Atlas's layers</span>
+      <span class="field-label">Draw it under or over the Atlas layer</span>
       <Segmented
-        ariaLabel="Draw the data layer under or over the Atlas's layers"
+        ariaLabel="Draw the environmental layer under or over the Atlas layer"
         value={sel.lpos === "over" ? "over" : "under"}
         options={[
           {
             value: "under",
             label: "Under",
-            title: "A background: the Atlas's own layers draw over it",
+            title: "A background: the Atlas layer draws over it",
           },
           {
             value: "over",
             label: "Over",
-            title: "Over the Atlas's own layers; place boundaries and labels stay on top",
+            title: "Over the Atlas layer; place boundaries and labels stay on top",
           },
         ]}
         onchange={(v) => set({ lpos: v === "over" ? "over" : undefined })}
       />
     </div>
     <div class="field">
-      <span class="field-label">Compare with the Atlas's layers</span>
+      <span class="field-label">Compare with the Atlas layer</span>
       <Segmented
-        ariaLabel="Compare the data layer with the Atlas's layers"
+        ariaLabel="Compare the environmental layer with the Atlas layer"
         value={compareValue}
         options={compare}
         onchange={(v) =>

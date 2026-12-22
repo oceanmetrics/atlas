@@ -1,6 +1,6 @@
 // R3-W2: the Download menu, on the REAL shell (Collections lens), hermetic.
 //
-// The default view is the fixture catalog's hex collection (no COG, so "Data layer · GeoTIFF" is
+// The default view is the fixture catalog's hex collection (no COG, so "Atlas layer · GeoTIFF" is
 // disabled with its reason). The GeoTIFF case opens a raster item of the NOAA NCCOS seabird density
 // (`?c=msens-v8-nc&i=...`): its collection, titiler's `/cog/statistics` (the display range) and
 // `/cog/info.geojson` (the COG's footprint) and the COG itself are routed to fixtures, so the item
@@ -149,17 +149,17 @@ test.describe("R3-W2: Download menu", () => {
     expect(svg).toContain("linearGradient"); // the legend gradient (the collection publishes a ramp)
   });
 
-  test("'Data layer · GeoTIFF' is disabled, with its reason, for a hex collection", async ({
+  test("'Atlas layer · GeoTIFF' is disabled, with its reason, for a hex collection", async ({
     page,
   }) => {
     await gotoShell(page);
     await page.locator('[data-control="download"]').click();
-    const item = page.getByRole("menuitem", { name: /Data layer · GeoTIFF/ });
+    const item = page.getByRole("menuitem", { name: /Atlas layer · GeoTIFF/ });
     await expect(item).toBeDisabled();
     await expect(item).toContainText("no COG published for this layer");
   });
 
-  test("'Data layer · GeoTIFF' fetches the routed COG fixture of a raster item and saves it", async ({
+  test("'Atlas layer · GeoTIFF' fetches the routed COG fixture of a raster item and saves it", async ({
     page,
   }) => {
     await blockWasm(page);
@@ -187,7 +187,7 @@ test.describe("R3-W2: Download menu", () => {
     // the raster draws (and `cogUrl` exists) once its display range has been read
     await expect(page.getByTestId("collection-legend")).toBeVisible();
     await page.locator('[data-control="download"]').click();
-    const item = page.getByRole("menuitem", { name: /Data layer · GeoTIFF/ });
+    const item = page.getByRole("menuitem", { name: /Atlas layer · GeoTIFF/ });
     await expect(item).toBeEnabled();
     const [download] = await Promise.all([page.waitForEvent("download"), item.click()]);
     expect(cogRequested).toBe(true);

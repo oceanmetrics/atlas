@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.21.0 (2026-12-22)
+
+- **The environmental layer's value in the click popup.** A click shows the layer's value there as one section of the
+  Atlas's popup, in the words of `@oceanmetrics/map/layers` (the value with its unit, the month or day, the depth, the
+  cell's place):
+  - Copernicus Marine through the package's reader, `CmemsSlot.valueAt` (as the places site since web 0.9.7);
+  - an ERDDAP grid through the slice's `cellAt`. Outside the slice it says "Outside the cells sliced", before the slice
+    is in "The slice is still loading", and while the view is held "Not drawn at this zoom".
+  - Where the Atlas opens no popup and the layer has a value, a popup opens with that value alone.
+  - In swipe and side by side the popup holds both values, whichever side was clicked. Side by side opens it on the
+    Atlas's map (the left one), at the place clicked.
+- **One legend for both layers.** On a wide screen one panel holds a section for the Atlas layer and one for the
+  environmental layer (`<om-ramp>` with its palette menu), the one drawn on top first. Each heading folds its section;
+  both folded, the panel is two short lines. In side by side each heading says its map ("· left map", "· right map").
+- **Small tabs on a phone** (under 900 px). The Legend button opens the one legend with two tabs, the Atlas layer's name
+  and the environmental layer's ("Atlas layer: …" and "Environmental layer: …" to a screen reader). The popup uses the
+  same tabs when it holds both values. The ARIA tabs pattern: arrow keys, Home and End move between them, the focus is
+  visible, and the tab chosen last is kept while the page is open. On a phone the map moves so the popup shows above the
+  sheet and the Legend button, and a popup taller than that space scrolls.
+- **Fix: the swipe was drawn over the click popup.** The divider's handle and its two labels covered the popup. Popups now
+  sit above the swipe, under the legend and the sheets.
+- **The popup keeps clear of the legend panel.** On a wide screen the map pans so the popup sits outside the legend's box
+  (up, else beside it, the shortest way: `clearShift`). When no move fits (a tall popup in a short window) the popup is
+  drawn above the legend panel, which is not modal; sheets and dialogs stay above the popup.
+- **The two layers are named alike everywhere.** Both were "Data" in the Layers panel. Now:
+  - the Atlas's own row "Data" is **"Atlas layer"**, in both instances;
+  - "Data layer" (the layer from another server) is **"Environmental layer"**: its Layers section, its opacity control,
+    the order and compare choices, the swipe's labels, the side-by-side labels, the legend and the popup;
+  - the download "Data layer · GeoTIFF" is **"Atlas layer · GeoTIFF"**.
+  - The link keys (`layer`, `lt`, `lpal`, ...) and the code's names stay, so old links open as before.
+- Seeded faults: `envlayer-popup-own-without-value`, `envlayer-joins-hover-popup`, `envlayer-legend-order-ignores-over`,
+  `envlayer-share-in-view-slice`, `atlas-row-named-data` and `envlayer-popup-under-legend`.
+- Sizes, within the budgets:
+  - Ocean Metrics: 449.4 to 449.5 KB of 452 on a laptop (about 451.4 in CI). The new code is in the data layer's lazy
+    chunks; the static path gained the shell's one legend wiring and the popup registry.
+  - MarineSensitivity: 474.7 to 474.8 KB of 477 (about 476.2 in CI).
+  - The data layer's lazy shell chunk: 15.9 to 22.0 KB gzip (the one legend, the value in the popup, the phone tabs, the popup kept clear and
+    the package's cell words).
+
 ## 0.20.0 (2026-12-22)
 
 - **A data layer in the Atlas, as on the places site.** Layers -> Data layer draws a layer from another server with the

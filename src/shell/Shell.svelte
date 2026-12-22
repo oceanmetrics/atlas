@@ -948,6 +948,8 @@
           ? (scoresLens?.mapExtra.legend ?? null)
           : null,
   );
+  // the phone's Legend chip: the lens's legend, or an environmental layer's alone (0.21.0)
+  const chipOn = $derived(!!phoneLegend || (__DATA_LAYER__ && !!sel.layer));
 
   // the header context (`panelHeaderTitle`, tools.ts): the panel/sheet header says what is being
   // SHOWN, not the spine entry's name. Species: the model's legend title alone.
@@ -1479,6 +1481,8 @@
       set: (patch) => selStore.set(patch),
       map: () => mapHandle?.map ?? null,
       boundaries: () => placesMap.overlays.specs,
+      atlasName: () => phoneLegend?.title ?? null,
+      owned: () => placesMap.interactionOwned,
     });
   });
   // the window's width (set below, with its height, for the feedback form and the compare)
@@ -2591,26 +2595,47 @@
        matter which placement is active -- switching between them (the sheet crossing the "full"
        boundary) unmounts/remounts it, which simply closes an open modal rather than leaving two
        chips live at once. -->
+  <!-- 0.21.0: the lens's own legend, wherever a legend goes (the phone's chip, the corner of a wide window); with an
+       environmental layer drawn, one legend holds both (src/datalayer/LegendPanel.svelte) -->
+  {#snippet lensLegend()}
+    {#if sel.lens === "species" && SpeciesLegendComp}
+      {@const Comp = SpeciesLegendComp}
+      <Comp legend={speciesLens.mapInputs.legend} tilesDown={health.isDown("tiler")} />
+    {:else if __LENS_COLLECTION__ && sel.lens === "collection" && collectionLens && CollectionLegendComp && collectionLens.mapInputs.legend}
+      {@const Comp = CollectionLegendComp}
+      <Comp
+        legend={collectionLens.mapInputs.legend}
+        tilesDown={health.isDown("tiler")}
+        isRaster={!!collectionLens.mapInputs.raster}
+        onZoom={() => collectionLens.zoomToLayer()}
+        zoomDisabled={!collectionLens.canZoomToLayer}
+        overlays={collectionLens.overlays}
+      />
+    {:else if __LENS_SCORES__ && sel.lens === "scores" && ScoresLegendComp}
+      {@const Comp = ScoresLegendComp}
+      <Comp legend={scoresLens?.mapExtra.legend ?? null} tilesDown={health.isDown("tiler")} />
+    {/if}
+  {/snippet}
+  {#snippet legendBody()}
+    {#if __DATA_LAYER__ && dataLayerMod && dataLayer && sel.layer}
+      {@const Panel = dataLayerMod.LegendPanel}
+      <Panel
+        store={dataLayer}
+        {sel}
+        set={(patch: Partial<Sel>) => selStore.set(patch)}
+        atlas={phoneLegend ? lensLegend : null}
+      />
+    {:else}
+      {@render lensLegend()}
+    {/if}
+  {/snippet}
   {#snippet legendChipContent()}
-    {#if phoneLegend}
-      <LegendChip title={phoneLegend.title} description={phoneLegendDescription}>
-        {#if sel.lens === "species" && SpeciesLegendComp}
-          {@const Comp = SpeciesLegendComp}
-          <Comp legend={phoneLegend} tilesDown={health.isDown("tiler")} />
-        {:else if __LENS_COLLECTION__ && sel.lens === "collection" && collectionLens && CollectionLegendComp}
-          {@const Comp = CollectionLegendComp}
-          <Comp
-            legend={phoneLegend}
-            tilesDown={health.isDown("tiler")}
-            isRaster={!!collectionLens.mapInputs.raster}
-            onZoom={() => collectionLens.zoomToLayer()}
-            zoomDisabled={!collectionLens.canZoomToLayer}
-            overlays={collectionLens.overlays}
-          />
-        {:else if __LENS_SCORES__ && sel.lens === "scores" && ScoresLegendComp}
-          {@const Comp = ScoresLegendComp}
-          <Comp legend={phoneLegend} tilesDown={health.isDown("tiler")} />
-        {/if}
+    {#if chipOn}
+      <LegendChip
+        title={phoneLegend?.title ?? "Environmental layer"}
+        description={phoneLegendDescription}
+      >
+        {@render legendBody()}
       </LegendChip>
     {/if}
   {/snippet}
@@ -2818,7 +2843,7 @@
         id="shell"
         title={panelTitle}
         ongeometry={(g) => (sheetGeom = g)}
-        headerExtra={phoneLegend && legendChipMode(sheetGeom.detent) === "inline"
+        headerExtra={chipOn && legendChipMode(sheetGeom.detent) === "inline"
           ? legendChipContent
           : undefined}
         initialDetentOverride={initialUi?.detent ?? null}
@@ -2862,33 +2887,13 @@
        so the chip tracks the sheet's actual top edge -- the CSS fallback (`0px`, shell.css) is
        what "no sheet mounted yet" degrades to, the same position the chip has always had. -->
   {#if isPhone}
-    {#if phoneLegend && legendChipMode(sheetGeom.detent) === "floating"}
+    {#if chipOn && legendChipMode(sheetGeom.detent) === "floating"}
       <div class="legend-chip-region" style={`--legend-chip-sheet-height: ${sheetGeom.height}px`}>
         {@render legendChipContent()}
       </div>
     {/if}
-  {:else if sel.lens === "species" && SpeciesLegendComp}
-    {@const Comp = SpeciesLegendComp}
-    <div class="lens-legend-region">
-      <Comp legend={speciesLens.mapInputs.legend} tilesDown={health.isDown("tiler")} />
-    </div>
-  {:else if __LENS_SCORES__ && sel.lens === "scores" && ScoresLegendComp}
-    {@const Comp = ScoresLegendComp}
-    <div class="lens-legend-region">
-      <Comp legend={scoresLens?.mapExtra.legend ?? null} tilesDown={health.isDown("tiler")} />
-    </div>
-  {:else if __LENS_COLLECTION__ && sel.lens === "collection" && collectionLens && CollectionLegendComp && collectionLens.mapInputs.legend}
-    {@const Comp = CollectionLegendComp}
-    <div class="lens-legend-region">
-      <Comp
-        legend={collectionLens.mapInputs.legend}
-        tilesDown={health.isDown("tiler")}
-        isRaster={!!collectionLens.mapInputs.raster}
-        onZoom={() => collectionLens.zoomToLayer()}
-        zoomDisabled={!collectionLens.canZoomToLayer}
-        overlays={collectionLens.overlays}
-      />
-    </div>
+  {:else}
+    <div class="lens-legend-region">{@render legendBody()}</div>
   {/if}
 </main>
 

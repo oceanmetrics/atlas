@@ -1,0 +1,13 @@
+diff --git a/src/lib/datalayer/together.ts b/src/lib/datalayer/together.ts
+index 25268630..1d40c06d 100644
+--- a/src/lib/datalayer/together.ts
++++ b/src/lib/datalayer/together.ts
+@@ -24,7 +24,7 @@ export type Part = "atlas" | "env";
+ 
+ /** the legend's sections and the tabs, the layer drawn on top first (`lpos=over`: the environmental layer) */
+ export const partsInOrder = (over: boolean, atlas = true): Part[] =>
+-  !atlas ? ["env"] : over ? ["env", "atlas"] : ["atlas", "env"];
++  !atlas ? ["env"] : ["atlas", "env"];
+ 
+ /** a section's heading: its name, and in side by side the map it is on (the Atlas's left, the other right) */
+ export const partHeading = (p: Part, side: boolean): string =>

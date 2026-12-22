@@ -1,0 +1,13 @@
+diff --git a/src/lib/datalayer/together.ts b/src/lib/datalayer/together.ts
+index 25268630..c885612d 100644
+--- a/src/lib/datalayer/together.ts
++++ b/src/lib/datalayer/together.ts
+@@ -52,7 +52,7 @@ export const isClickPopup = (el: {
+ }): boolean =>
+   !!el.classList?.contains("atlas-popup") &&
+   !el.classList.contains(OWN_POPUP) &&
+-  !!el.querySelector?.(".maplibregl-popup-close-button");
++  !!el.querySelector;
+ 
+ /**
+  * where a click's environmental value goes: into the Atlas popup of that click when there is one ("join"), else a popup

@@ -27,6 +27,8 @@ import {
   gridCredit,
   gridTitle,
   gridVia,
+  levelAt,
+  levelDepth,
   loadErddapLayer,
   loadErddapLayers,
   periodOf,
@@ -34,6 +36,7 @@ import {
   stepDate,
   stepKind,
   unitLabel,
+  variableLabel,
   withRetries,
   type ErddapLayer,
   type GridProgress,
@@ -57,6 +60,7 @@ import {
   type Sliced,
 } from "../lib/datalayer/rules";
 import type { GridSource, Region, SlicePlace } from "../lib/datalayer/gridSource";
+import { gridValueLines, tileValueLines, type ValueLines } from "../lib/datalayer/together";
 
 /** the pause before a dropped request is asked again (grows with each try: `withRetries`) */
 const RETRY_MS = 1500;
@@ -70,6 +74,10 @@ export interface DataLayerDeps {
   map: () => MapLibreMap | null;
   /** the Place boundaries drawn (the overlays' composeStyle specs) */
   boundaries: () => readonly PlaceOverlaySpec[];
+  /** the Atlas layer's own short name (its legend's title: the phone's tab), null with no legend (0.21.0) */
+  atlasName?: () => string | null;
+  /** a Places pick or draw session owns the map's clicks: no value popup then (0.21.0) */
+  owned?: () => boolean;
 }
 
 /** the legend of the layer drawn: the slot's, its palettes, and a Copernicus Marine layer's own line */
@@ -106,6 +114,10 @@ export class DataLayer {
   licence = $state<string | null>(null);
   /** the gazetteer's ERDDAP grids, for the menu (read once) */
   catalog = $state.raw<ErddapLayer[]>([]);
+  /** the variable's short name (a phone tab's words): an ERDDAP grid's variable, a Copernicus Marine layer's (0.21.0) */
+  name = $state<string | null>(null);
+  /** the depth an ERDDAP grid read from a URL is drawn at (metres down), null for one without a depth axis (0.21.0) */
+  depth = $state<number | null>(null);
   /** each change of the recorder, so the fragment is read again */
   private version = $state(0);
   readonly recorder = createRecorder(() => this.version++);
@@ -240,6 +252,52 @@ export class DataLayer {
     (this.mounted as Partial<Pick<GridSlot, "retry">> | null)?.retry?.();
   }
 
+  /** the Atlas layer's short name (the phone's tab), from the shell */
+  atlasName(): string | null {
+    return this.deps.atlasName?.() ?? null;
+  }
+
+  /** a Places pick or draw session owns the map's clicks */
+  owned(): boolean {
+    return this.deps.owned?.() === true;
+  }
+
+  /**
+   * the layer's value at a point, in the package's words (together.ts): an ERDDAP grid's cell of the slice drawn
+   * (`GridSlot.cellAt`), or Copernicus Marine's value at the month and depth drawn (`CmemsSlot.valueAt`, asked of its
+   * server); null with no layer drawn
+   */
+  async valueAt(lng: number, lat: number): Promise<ValueLines | null> {
+    const s = this.mounted;
+    const lg = this.legend;
+    if (!s || !lg) return null;
+    const cm = s as LayerSlot & Partial<CmemsSlot>;
+    if (cm.serverDrawn && cm.valueAt) {
+      const t = cm as CmemsSlot;
+      const drawn = t.drawn();
+      const o = {
+        units: lg.units ?? null,
+        month: drawn?.day ?? drawn?.month ?? null,
+        level: t.level(),
+      };
+      try {
+        return tileValueLines({ ...o, value: await t.valueAt(lng, lat) });
+      } catch {
+        return tileValueLines({ ...o, value: null, failed: true });
+      }
+    }
+    const g = s as LayerSlot & Partial<Pick<GridSlot, "cellAt">>;
+    return gridValueLines({
+      cell: lg.problem && this.sliced?.kind !== "held" ? null : (g.cellAt?.(lng, lat) ?? null),
+      units: lg.units ?? null,
+      step: this.progress?.step ?? null,
+      kind: stepKind(this.grid?.step),
+      depth: this.depth,
+      sliced: this.sliced,
+      loading: !!this.progress?.stage,
+    });
+  }
+
   // ---- the slot ----
 
   private unmount() {
@@ -258,6 +316,8 @@ export class DataLayer {
     this.tilesInfo = null;
     this.grid = null;
     this.licence = null;
+    this.name = null;
+    this.depth = null;
     this.region = null;
     this.lastView = null;
     this.forced = null;
@@ -325,6 +385,8 @@ export class DataLayer {
         if (seq !== this.seq) return;
         this.tilesInfo = i;
         this.licence = i?.product.licence?.title ?? null;
+        // the slot's title is the variable's name, then its product's: the name alone
+        this.name = i?.title.split(", ")[0] || null;
         this.speak();
       })
       .catch(() => {});
@@ -361,6 +423,9 @@ export class DataLayer {
     if (seq !== this.seq) throw new Error("superseded");
     this.grid = layer;
     this.licence = url ? url.u.licence : licenceOf(layer.raw);
+    this.name = variableLabel(layer, v);
+    const z = url?.u.z;
+    this.depth = z ? levelDepth(z, levelAt(z, lvl)) : null;
     const raw = url ? url.raw : layer.raw;
     const fetchFn = url?.u.fetch;
     const kind = stepKind(layer.step);

@@ -127,7 +127,7 @@ export const MODULE_TABLE = {
       tests: ["tests/lib/tryThese.test.ts"],
     },
     seal: { markers: ["Prepared for the"], tests: ["tests/ui/sealVisibility.test.ts"] },
-    // 0.20.0: the data layer (Layers -> Data layer: a layer from another server under or over the Atlas's own, its
+    // 0.20.0: the data layer (Layers -> Environmental layer, "Data layer" before 0.21.0: a layer from another server under or over the Atlas's own, its
     // opacity, its order and the compare). the shell loads it when a link names a layer or Layers opens; the link keys
     // (src/lib/datalayer/link.ts), the style's placement (src/lib/map/dataLayerPlace.ts) and the stage's split
     // (src/lib/datalayer/split.ts) are static, each behind `__DATA_LAYER__`, so an instance without it carries none
@@ -139,6 +139,7 @@ export const MODULE_TABLE = {
         "src/lib/datalayer/recorder.ts",
         "src/lib/datalayer/gridSource.ts",
         "src/lib/datalayer/urlLayer.ts",
+        "src/lib/datalayer/together.ts",
       ],
       markers: [`data-testid="data-layer"`],
       tests: ["tests/datalayer/**", "tests/map/dataLayerPlace.test.ts"],

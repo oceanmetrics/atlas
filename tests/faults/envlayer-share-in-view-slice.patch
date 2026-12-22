@@ -1,0 +1,13 @@
+diff --git a/src/lib/datalayer/together.ts b/src/lib/datalayer/together.ts
+index 25268630..99c26c1f 100644
+--- a/src/lib/datalayer/together.ts
++++ b/src/lib/datalayer/together.ts
+@@ -110,7 +110,7 @@ export function gridValueLines(o: {
+     .filter(Boolean)
+     .join(" · ");
+   return {
+-    lines: [w.value, when, w.where, o.sliced?.kind === "places" ? w.share : ""].filter(Boolean),
++    lines: [w.value, when, w.where, o.sliced ? w.share : ""].filter(Boolean),
+     has: o.cell.value !== null && Number.isFinite(o.cell.value),
+   };
+ }

@@ -19,9 +19,13 @@ export const POPUP_CLASS_NAME = "atlas-popup";
  * {@link POPUP_CLASS_NAME}, never a replacement — so no caller can accidentally opt out of the
  * theming by passing its own `className`.
  */
+/** the popups open now, by their element (0.21.0): a module that adds to an open popup (the environmental layer's value,
+ * src/datalayer/valuePopup.ts) places it again (`setLngLat`) once its size changed, so it stays on screen */
+export const openPopups = new Map<HTMLElement, Popup>();
+
 export function createPopup(options: PopupOptions = {}): Popup {
   const { className, ...rest } = options;
-  return new Popup({
+  const popup = new Popup({
     closeButton: true,
     closeOnClick: true,
     // R3-B3 (Opus eyes-on review, 2026-09-25, phone-06-flower-half): 260px was too narrow for a
@@ -36,6 +40,10 @@ export function createPopup(options: PopupOptions = {}): Popup {
     ...rest,
     className: [POPUP_CLASS_NAME, className].filter(Boolean).join(" "),
   });
+  let el: HTMLElement | undefined;
+  popup.on("open", () => openPopups.set((el = popup.getElement()), popup));
+  popup.on("close", () => el && openPopups.delete(el));
+  return popup;
 }
 
 // --- Ben's ask (round-3 review, 2026-09-25): ONE colour-coded value popup, every lens -----------

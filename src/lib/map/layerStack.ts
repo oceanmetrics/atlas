@@ -75,7 +75,9 @@ export const LAYER_GROUP_LABEL: Record<LayerGroupId, string> = {
   "basemap-boundaries": "Boundaries",
   "basemap-roads": "Roads & buildings",
   "basemap-labels": "Place labels",
-  "data-raster": "Data",
+  // "Atlas layer" since 0.21.0 ("Data" before): the instance's own layer, named apart from the environmental layer
+  // of another server (the data layer, src/datalayer/) that an instance with `dataLayer` draws with it
+  "data-raster": "Atlas layer",
   // "Outlines," not "Program Areas" (M5 fix, Opus 5.5 review): a REAL choropleth (computed
   // values) now classifies as role "choropleth" -> group `data-raster` (`style.ts`'s own M5
   // comment) — this group only ever holds the OUTLINE (`zone-line`) + the invisible B3 query-fill
