@@ -1434,6 +1434,14 @@ export const FAULTS = [
       "keeps the panel's padding and its centre is pushed off its half",
     gate: ["npx", "vitest", "run", "tests/datalayer/rules.test.ts", "-t", "splitStage"],
   },
+  {
+    id: "datalayer-view-never-held",
+    patch: "tests/faults/datalayer-view-never-held.patch",
+    describe:
+      "viewHeld() never holds the view -- a zoomed-out ERDDAP grid is sliced at any stride on its own, and MUR monthly " +
+      "at zoom 2 makes the reader wait 25 s for ERDDAP's strided read",
+    gate: ["npx", "vitest", "run", "tests/datalayer/rules.test.ts", "-t", "viewHeld"],
+  },
 ];
 
 /** usability B1: a fault whose gate boots a real DuckDB-WASM needs the gitignored extension mirror

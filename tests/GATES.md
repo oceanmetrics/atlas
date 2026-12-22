@@ -30,7 +30,7 @@ measured, 11 to 17 minutes while the machine was busy; every spec builds a softw
 minutes that would justify adding it to `pages.yml`. Playwright-gated seeded faults are still not kept; re-add them with their specs as needed.
 The upstream inventory is in the upstream repository's history.
 
-## Seeded faults wired into `npm run test:faults` (`79` listed here)
+## Seeded faults wired into `npm run test:faults` (`80` listed here)
 
 | id                                          | the fault                                                                                                                                                                                                | gate                                                                                                         |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -113,3 +113,4 @@ The upstream inventory is in the upstream repository's history.
 | `datalayer-labels-not-lifted`               | placeDataLayer() stops lifting the basemap's boundaries and labels over the data layer -- drawn over the Atlas's layers it covers the place boundaries and names (0.20.0)                                | `tests/map/dataLayerPlace.test.ts -t placeDataLayer`                                                         |
 | `datalayer-stride-colon-unread`             | strideUrl() reads only an encoded colon -- the engine writes `:1:`, so a view slice asks ERDDAP for every cell and hangs the page (0.20.0)                                                               | `tests/datalayer/rules.test.ts -t strideUrl`                                                                 |
 | `datalayer-split-pads-both`                 | splitStage() pads the Atlas's map on both sides -- side by side, a right-docked panel's padding pushes the left map's centre off its half (0.20.0)                                                       | `tests/datalayer/rules.test.ts -t splitStage`                                                                |
+| `datalayer-view-never-held`                 | viewHeld() never holds the view -- a zoomed-out ERDDAP grid is sliced at any stride, and MUR monthly at zoom 2 waits 25 s on ERDDAP (0.20.0)                                                             | `tests/datalayer/rules.test.ts -t viewHeld`                                                                  |

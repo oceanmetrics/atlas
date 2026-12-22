@@ -1,0 +1,13 @@
+diff --git a/src/lib/datalayer/rules.ts b/src/lib/datalayer/rules.ts
+index 7cd2fc4e..11c921d3 100644
+--- a/src/lib/datalayer/rules.ts
++++ b/src/lib/datalayer/rules.ts
+@@ -114,7 +114,7 @@ export type Sliced =
+ export const MAX_VIEW_STRIDE = 35;
+ 
+ /** whether the view at stride `k` is held, not sliced; `forced` is "Slice anyway" for this view */
+-export const viewHeld = (k: number, forced = false): boolean => k > MAX_VIEW_STRIDE && !forced;
++export const viewHeld = (k: number, forced = false): boolean => k > Infinity && !forced;
+ 
+ /** what the legend says was sliced */
+ export function slicedLine(s: Sliced): string {
