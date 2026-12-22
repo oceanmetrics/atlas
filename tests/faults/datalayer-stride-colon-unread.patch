@@ -1,0 +1,13 @@
+diff --git a/src/lib/datalayer/rules.ts b/src/lib/datalayer/rules.ts
+index f84ce85e..e49584a7 100644
+--- a/src/lib/datalayer/rules.ts
++++ b/src/lib/datalayer/rules.ts
+@@ -90,7 +90,7 @@ export function strideUrl(url: string, k: number): string {
+   // the engine writes `%5B(lo):1:(hi)%5D` (griddapUrl: brackets encoded, colons not); a colon encoded is read too.
+   // only numeric bounds: the time's `(last)` stays as it is
+   return url.replace(
+-    /%5B\((-?[\d.]+)\)(:|%3A)1(:|%3A)\((-?[\d.]+)\)%5D/gi,
++    /%5B\((-?[\d.]+)\)(%3A)1(%3A)\((-?[\d.]+)\)%5D/gi,
+     (_, a: string, c1: string, c2: string, b: string) => `%5B(${a})${c1}${k}${c2}(${b})%5D`,
+   );
+ }
