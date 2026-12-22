@@ -63,8 +63,20 @@ declare module "virtual:instance-modules" {
 declare namespace svelteHTML {
   interface IntrinsicElements {
     "om-ramp": import("svelte/elements").HTMLAttributes<HTMLElement> & {
-      colors?: string; min?: number; max?: number; units?: string; ticks?: string | number; palette?: string; "default-palette"?: string;
-      palettes?: string; "no-reverse"?: string; choose?: string; quiet?: boolean | string; marker?: number; "marker-label"?: string; label?: string;
+      colors?: string;
+      min?: number;
+      max?: number;
+      units?: string;
+      ticks?: string | number;
+      palette?: string;
+      "default-palette"?: string;
+      palettes?: string;
+      "no-reverse"?: string;
+      choose?: string;
+      quiet?: boolean | string;
+      marker?: number;
+      "marker-label"?: string;
+      label?: string;
       "data-testid"?: string;
       onpalettechange?: (e: CustomEvent<{ palette: string }>) => void;
     };

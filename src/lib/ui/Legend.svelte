@@ -109,42 +109,42 @@
   {#if stops.length === 0}
     <div class="ramp-none" role="img" aria-label={rampName}></div>
   {:else}
-  <om-ramp
-    bind:this={scale}
-    class="scale"
-    data-testid="legend-chart"
-    label={title}
-    colors={stops.map((s) => s.color).join(",")}
-    min={stops[0].value}
-    max={stops[stops.length - 1].value}
-    units={tickUnit(unit)}
-    ticks={tickCount(ticks)}
-    marker={markerFrac !== null && marker != null ? marker : undefined}
-    marker-label={markerFrac !== null ? markerLabel : undefined}
-  >
-    {#if bars.length}
-      <div slot="above">
-      <svg
-        class="hist"
-        data-testid="legend-histogram"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={histogramName}
-      >
-        {#each bars as b, i (i)}
-          <rect
-            x={b.x * 100}
-            y={100 - b.h * 100}
-            width={b.w * 100}
-            height={b.h * 100}
-            fill={b.color}
-          />
-        {/each}
-      </svg>
-      </div>
-    {/if}
-  </om-ramp>
+    <om-ramp
+      bind:this={scale}
+      class="scale"
+      data-testid="legend-chart"
+      label={title}
+      colors={stops.map((s) => s.color).join(",")}
+      min={stops[0].value}
+      max={stops[stops.length - 1].value}
+      units={tickUnit(unit)}
+      ticks={tickCount(ticks)}
+      marker={markerFrac !== null && marker != null ? marker : undefined}
+      marker-label={markerFrac !== null ? markerLabel : undefined}
+    >
+      {#if bars.length}
+        <div slot="above">
+          <svg
+            class="hist"
+            data-testid="legend-histogram"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            role="img"
+            aria-label={histogramName}
+          >
+            {#each bars as b, i (i)}
+              <rect
+                x={b.x * 100}
+                y={100 - b.h * 100}
+                width={b.w * 100}
+                height={b.h * 100}
+                fill={b.color}
+              />
+            {/each}
+          </svg>
+        </div>
+      {/if}
+    </om-ramp>
   {/if}
   {#if markerFrac !== null}
     <span class="sr-only">Clicked value: {markerLabel} {unit}</span>
@@ -207,5 +207,4 @@
       forced-color-adjust: none;
     }
   }
-
 </style>

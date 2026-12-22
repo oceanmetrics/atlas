@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 // Collections lens (the default), whose dialog was empty.
 const chip = readFileSync("src/lib/ui/LegendChip.svelte", "utf8");
 const legends = readdirSync("src/lens").flatMap((lens) =>
-  readdirSync(`src/lens/${lens}`).filter((f) => /Legend\.svelte$/.test(f)).map((f) => `src/lens/${lens}/${f}`),
+  readdirSync(`src/lens/${lens}`)
+    .filter((f) => /Legend\.svelte$/.test(f))
+    .map((f) => `src/lens/${lens}/${f}`),
 );
 
 describe("the phone's legend dialog (LegendChip.svelte)", () => {
