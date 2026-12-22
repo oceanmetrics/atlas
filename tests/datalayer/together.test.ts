@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { cellWords, tileCellLines } from "@oceanmetrics/map/layers";
 import {
   ATLAS_LAYER,
+  clearShift,
   ENV_LAYER,
   gridValueLines,
   isClickPopup,
@@ -90,6 +91,45 @@ describe("valuePlace: one popup per click", () => {
   it("the value still asked: nothing yet; its own popup open: not a second", () => {
     expect(valuePlace({ host: false, known: false, has: false, own: false })).toBe("wait");
     expect(valuePlace({ host: false, known: true, has: true, own: true })).toBe("wait");
+  });
+});
+
+describe("clearShift: the popup kept clear of the legend panel (and on a phone the sheet and the chip)", () => {
+  const box = (left: number, top: number, right: number, bottom: number) => ({
+    left,
+    top,
+    right,
+    bottom,
+  });
+  // 01b of the 0.21.0 check, 1440 x 900: a click right of the swipe; the legend panel covered the popup's last lines
+  const legend = box(1084, 532, 1428, 862);
+  const wide = box(480, 104, 1432, 892);
+  it("a popup clear of the legend does not move", () => {
+    expect(clearShift(box(600, 200, 880, 450), [legend], wide)).toEqual([0, 0]);
+  });
+  it("a popup over the legend's top moves up, the shortest way out (regression: 01b, 0.21.0)", () => {
+    expect(clearShift(box(996, 358, 1274, 606), [legend], wide)).toEqual([0, 532 - 8 - 606]);
+  });
+  it("no room above (a short window): it moves left of the legend instead", () => {
+    const short = box(480, 104, 1432, 900);
+    expect(clearShift(box(996, 150, 1274, 606), [legend], short)).toEqual([1084 - 8 - 1274, 0]);
+  });
+  it("no room anywhere (a tall popup in a short window): null, and the popup goes above the legend", () => {
+    expect(clearShift(box(700, 110, 1274, 700), [legend], box(680, 104, 1432, 720))).toBeNull();
+  });
+  it("a move that clears one cover but lands on another is not taken", () => {
+    const below = box(700, 380, 1428, 470);
+    const moved = clearShift(box(996, 358, 1274, 606), [legend, below], wide);
+    expect(moved).toEqual([0, 380 - 8 - 606]);
+  });
+  it("on a phone, up or down only: above the Legend chip and the sheet (390 x 844)", () => {
+    const chip = box(33, 324, 357, 368);
+    const sheet = box(0, 376, 390, 764);
+    const phone = box(8, 104, 382, 836);
+    expect(clearShift(box(50, 205, 373, 417), [chip, sheet], phone, { vertical: true })).toEqual([
+      0,
+      324 - 8 - 417,
+    ]);
   });
 });
 

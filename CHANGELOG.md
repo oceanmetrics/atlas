@@ -21,6 +21,9 @@
   sheet and the Legend button, and a popup taller than that space scrolls.
 - **Fix: the swipe was drawn over the click popup.** The divider's handle and its two labels covered the popup. Popups now
   sit above the swipe, under the legend and the sheets.
+- **The popup keeps clear of the legend panel.** On a wide screen the map pans so the popup sits outside the legend's box
+  (up, else beside it, the shortest way: `clearShift`). When no move fits (a tall popup in a short window) the popup is
+  drawn above the legend panel, which is not modal; sheets and dialogs stay above the popup.
 - **The two layers are named alike everywhere.** Both were "Data" in the Layers panel. Now:
   - the Atlas's own row "Data" is **"Atlas layer"**, in both instances;
   - "Data layer" (the layer from another server) is **"Environmental layer"**: its Layers section, its opacity control,
@@ -28,12 +31,12 @@
   - the download "Data layer · GeoTIFF" is **"Atlas layer · GeoTIFF"**.
   - The link keys (`layer`, `lt`, `lpal`, ...) and the code's names stay, so old links open as before.
 - Seeded faults: `envlayer-popup-own-without-value`, `envlayer-joins-hover-popup`, `envlayer-legend-order-ignores-over`,
-  `envlayer-share-in-view-slice` and `atlas-row-named-data`.
+  `envlayer-share-in-view-slice`, `atlas-row-named-data` and `envlayer-popup-under-legend`.
 - Sizes, within the budgets:
   - Ocean Metrics: 449.4 to 449.5 KB of 452 on a laptop (about 451.4 in CI). The new code is in the data layer's lazy
     chunks; the static path gained the shell's one legend wiring and the popup registry.
   - MarineSensitivity: 474.7 to 474.8 KB of 477 (about 476.2 in CI).
-  - The data layer's lazy shell chunk: 15.9 to 21.7 KB gzip (the one legend, the value in the popup, the phone tabs and
+  - The data layer's lazy shell chunk: 15.9 to 22.0 KB gzip (the one legend, the value in the popup, the phone tabs, the popup kept clear and
     the package's cell words).
 
 ## 0.20.0 (2026-12-22)

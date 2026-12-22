@@ -68,6 +68,62 @@ export function valuePlace(o: {
   return o.known && o.has && !o.own ? "own" : "wait";
 }
 
+/** a popup that found no room clear of what floats over the map: drawn above the legend panel (wide screens only:
+ * that panel is not modal, and the popup is what the reader just asked for; sheets and dialogs stay above it) */
+export const OVER_COVERS = "dl-over";
+
+/** a box on the screen, in a DOMRect's terms */
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+const overlaps = (a: Box, b: Box) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/**
+ * how far a popup must move on the screen to sit clear of what floats over the map (on a wide screen the legend
+ * panel; on a phone the sheet and the Legend chip), staying in the part of the map left free: the shortest move, by
+ * one edge of one cover, that clears them all. [0, 0] when it is clear already; null when no move fits (a tall
+ * popup in a short window). A vertical move keeps the popup inside `free` from top to bottom, a sideways one from left
+ * to right; `vertical` (a phone, whose covers span its width) tries up and down only. The caller pans the map by the
+ * opposite of the move.
+ */
+export function clearShift(
+  popup: Box,
+  covers: readonly Box[],
+  free: Box,
+  o: { gap?: number; vertical?: boolean } = {},
+): [number, number] | null {
+  const gap = o.gap ?? 8;
+  const over = covers.filter((c) => overlaps(popup, c));
+  if (!over.length) return [0, 0];
+  let best: [number, number] | null = null;
+  for (const c of covers) {
+    const moves: [number, number][] = [
+      [0, c.top - gap - popup.bottom],
+      [0, c.bottom + gap - popup.top],
+    ];
+    if (!o.vertical) moves.push([c.left - gap - popup.right, 0], [c.right + gap - popup.left, 0]);
+    for (const [x, y] of moves) {
+      const b = {
+        left: popup.left + x,
+        right: popup.right + x,
+        top: popup.top + y,
+        bottom: popup.bottom + y,
+      };
+      const fits = y
+        ? b.top >= free.top && b.bottom <= free.bottom
+        : b.left >= free.left && b.right <= free.right;
+      if (!fits || covers.some((k) => overlaps(b, k))) continue;
+      if (!best || Math.abs(x) + Math.abs(y) < Math.abs(best[0]) + Math.abs(best[1])) best = [x, y];
+    }
+  }
+  return best;
+}
+
 // ---- the value at a click ----
 
 /** the environmental layer's lines for a click: the first is the value (or why there is none); `has` when there is one */

@@ -210,7 +210,8 @@ and the download ("Atlas layer · GeoTIFF").
   "The slice is still loading", or "Not drawn at this zoom" while the view is held). Where the Atlas has no popup and
   the layer has a value, the popup holds that value alone. In swipe and side by side the popup holds both, whichever side
   was clicked (side by side opens it on the Atlas's map). On a phone it has the legend's tabs. Popups sit above the
-  swipe's divider and labels.
+  swipe's divider and labels, and the map pans to keep the popup clear of the legend panel (on a phone the sheet and the
+  Legend button); a popup with no room is drawn above the legend panel.
 - **Opacity** (0 to 100 %, the Atlas's own opacity control), **order** (under the Atlas's layers, the default, or over
   them; place boundaries and labels stay on top) and **compare**: Off, **Swipe** (a divider the pointer drags and the
   arrow keys, Page Up/Down, Home and End move) or **Side by side** (a second map, synced, the Atlas's layers on the left and

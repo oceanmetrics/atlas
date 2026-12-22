@@ -47,8 +47,10 @@ Brand: "OceanMetrics Atlas", supported by MMA and MBON (Neil's BioTrack collecti
     Marine reads `CmemsSlot.valueAt`, ERDDAP `GridSlot.cellAt`; the words are `tileCellLines` / `cellWords`
     (`gridValueLines`, `tileValueLines`). Side by side forwards the second map's clicks to the Atlas's map, so the popup
     with both values opens there. Popups sit at z-index 4 in the stage: above the swipe (3), under the legend (5) and the
-    sheet. On a phone the popup is placed again after it grows (`openPopups` of `src/lib/map/popup.ts`) and the map
-    pans it above the sheet and the Legend chip.
+    sheet. The popup is placed again after it grows (`openPopups` of `src/lib/map/popup.ts`), and the map pans it clear
+    of what floats over the map (`clearShift`: on a wide screen the legend panel `.dl-panel`, on a phone the sheet and
+    the Legend chip, up or down only). With no room it goes above the legend panel on a wide screen (`dl-over`, z-index
+    6, still under the panel region, sheets and dialogs) and scrolls inside on a phone.
   - The plain parts are `src/lib/datalayer/`, which imports no svelte:
     - `link.ts`: the link keys `layer src lvl lt lpal lop lpos lcmp swipe`. They are static, read by the codec.
     - `rules.ts`: the places a grid is sliced for, the view's box and stride, the sliced line, the host note, the compare

@@ -7,7 +7,9 @@
 //   written again (its lens sets its HTML anew): a MutationObserver keeps the section in it;
 // - a click that opens no Atlas popup opens one with the environmental value alone, when there is a value (a click
 //   outside the slice or while the view is held says so inside an Atlas popup, and opens nothing on its own);
-// - on a phone (under 900 px) a popup holding both values has the legend's small tabs, the same choice (ui.svelte.ts).
+// - on a phone (under 900 px) a popup holding both values has the legend's small tabs, the same choice (ui.svelte.ts);
+// - the popup is kept clear of the legend panel (on a phone the sheet and the Legend chip): the map pans, and a popup
+//   with no room is drawn above the legend panel (`clearShift`, `OVER_COVERS`).
 // the swipe and side by side change nothing here: the click is the Atlas map's wherever it falls (side by side's
 // second map hands its clicks to the Atlas's map, DataLayerStage.svelte), so both values show on either side.
 import type { LngLat, Map as MapLibreMap, Popup } from "maplibre-gl";
@@ -16,12 +18,15 @@ import { createPopup, openPopups } from "../lib/map/popup";
 import { tabsKeyTarget } from "../lib/ui/tabsKeys";
 import {
   ATLAS_LAYER,
+  clearShift,
   ENV_LAYER,
   isClickPopup,
+  OVER_COVERS,
   OWN_POPUP,
   partsInOrder,
   tabLabel,
   valuePlace,
+  type Box,
   type Part,
 } from "../lib/datalayer/together";
 import type { DataLayer } from "./store.svelte";
@@ -153,35 +158,47 @@ export function installValuePopup(map: MapLibreMap, store: DataLayer): () => voi
     if (c.host) inView(c.host);
   }
 
-  /** on a phone the sheet and the Legend chip cover the map's lower part: the map moves so the popup shows above
-   * them, and a popup taller than the part left scrolls inside. Measured, not the map's padding (an estimate there);
-   * on the globe a pan moves a point off the centre by less than the pan, so it is measured again after it */
+  /** the popup kept clear of what floats over the map (`clearShift`): on a wide screen the one legend panel, on a
+   * phone the sheet and the Legend chip. The map pans by the move; a popup with no room goes above the legend panel on
+   * a wide screen (`OVER_COVERS`) and scrolls inside on a phone. Measured from the page, not the map's padding on a
+   * phone (an estimate there); on the globe a pan moves a point off the centre by less than the pan, so it is measured
+   * again after it */
   function inView(el: HTMLElement, tries = 0) {
-    if (!ui.phone || !el.isConnected) return;
+    if (!el.isConnected) return;
+    const phone = ui.phone;
     const frame = box.getBoundingClientRect();
-    let bottom = frame.bottom;
-    for (const c of document.querySelectorAll(".sheet, .legend-chip-region > *")) {
-      const b = c.getBoundingClientRect();
-      if (b.height && b.top > frame.top && b.top < bottom) bottom = b.top;
-    }
-    const top = frame.top + 8;
-    bottom -= 8;
-    const content = el.querySelector<HTMLElement>(".maplibregl-popup-content");
-    if (content) {
-      content.style.maxHeight = "";
-      const room = bottom - top - (el.offsetHeight - content.offsetHeight);
-      if (content.offsetHeight > room) {
-        content.style.maxHeight = `${Math.max(120, room)}px`;
-        content.style.overflowY = "auto";
-        content.style.boxSizing = "border-box";
-      }
-    }
-    const r = el.getBoundingClientRect();
-    const dy =
-      r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - top) : Math.min(0, r.top - top);
-    if (Math.abs(dy) <= 1) return;
-    map.panBy([0, dy], { duration: 250 });
+    const covers = [
+      ...document.querySelectorAll(phone ? ".sheet, .legend-chip-region > *" : ".dl-panel"),
+    ]
+      .map((c) => c.getBoundingClientRect())
+      .filter((b) => b.width > 0 && b.height > 0 && b.bottom > frame.top && b.top < frame.bottom);
+    const pad: { left?: number; right?: number } = phone ? {} : map.getPadding();
+    const free: Box = {
+      left: frame.left + (pad.left ?? 0) + 8,
+      right: frame.right - (pad.right ?? 0) - 8,
+      top: frame.top + 8,
+      bottom: frame.bottom - 8,
+    };
+    if (phone) fitHeight(el, covers, free);
+    const move = clearShift(el.getBoundingClientRect(), covers, free, { vertical: phone });
+    el.classList.toggle(OVER_COVERS, !phone && !move);
+    if (!move || Math.abs(move[0]) + Math.abs(move[1]) <= 1) return;
+    map.panBy([-move[0], -move[1]], { duration: 250 });
     if (tries < 5) map.once("moveend", () => inView(el, tries + 1));
+  }
+
+  /** on a phone a popup taller than the map left above the sheet and the chip scrolls inside */
+  function fitHeight(el: HTMLElement, covers: readonly Box[], free: Box) {
+    const content = el.querySelector<HTMLElement>(".maplibregl-popup-content");
+    if (!content) return;
+    const bottom = Math.min(free.bottom, ...covers.map((b) => b.top - 8));
+    content.style.maxHeight = "";
+    const room = bottom - free.top - (el.offsetHeight - content.offsetHeight);
+    if (content.offsetHeight > room) {
+      content.style.maxHeight = `${Math.max(120, room)}px`;
+      content.style.overflowY = "auto";
+      content.style.boxSizing = "border-box";
+    }
   }
 
   function attach(host: HTMLElement) {

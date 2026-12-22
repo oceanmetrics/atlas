@@ -321,6 +321,11 @@
   :global(.stage .maplibregl-popup) {
     z-index: 4;
   }
+  /* a popup with no room clear of the legend panel (valuePopup.ts `OVER_COVERS`, wide screens only) goes above it
+     (z-index 5): that panel is not modal; the panel region, the sheet, the chip and dialogs (15 and up) stay above */
+  :global(.stage .maplibregl-popup.dl-over) {
+    z-index: 6;
+  }
   /* the environmental layer's section of a popup (valuePopup.ts) */
   :global(.dl-pop) {
     display: flex;
