@@ -1,1 +1,0 @@
-import{Ot as e}from"./index-D-jnACEP.js";function t(t,n,r){return e(t,n,r,`horizontal`)}export{t};
