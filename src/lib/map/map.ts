@@ -89,6 +89,9 @@ export interface MapHandle {
   readonly map: MapLibreMap;
   /** apply a composed style (`composeStyle`) — the one `setStyle(diff:true)`. */
   applyStyle(style: StyleSpecification): void;
+  /** 0.20.0: `fn` runs after each composed style is applied (the swipe's scissor layers, which are not in it); returns
+   * the function that stops it */
+  onStyleApplied(fn: () => void): () => void;
   /** globe ⇄ mercator. Also expressible as `composeStyle({projection})`; this is the imperative
    * twin for a control that flips it without recomposing anything else. */
   setProjection(projection: Projection): void;
@@ -324,7 +327,13 @@ export function createMap(container: HTMLElement, opts: CreateMapOptions): MapHa
     }
   }
 
-  const applyQueuedStyle = createStyleApplier(map, (s) => applyStyle(map, s));
+  // 0.20.0: who hears each applied style (the data layer's swipe places its scissor layers again: custom layers are
+  // not in the composed style, so a recompose moves the layers around them)
+  const appliedHooks = new Set<() => void>();
+  const applyQueuedStyle = createStyleApplier(map, (s) => {
+    applyStyle(map, s);
+    for (const fn of appliedHooks) fn();
+  });
   let writer: CameraWriter | undefined;
   const onMove = (e: unknown) => {
     if (!writer || isProgrammatic(e)) return;
@@ -342,6 +351,10 @@ export function createMap(container: HTMLElement, opts: CreateMapOptions): MapHa
     // style's one-off "style.load"), while an ISSUED style settles on its own "style.load"
     // (0.10.22); tests/map/styleQueue.test.ts holds the regression tests for both.
     applyStyle: applyQueuedStyle,
+    onStyleApplied(fn: () => void) {
+      appliedHooks.add(fn);
+      return () => void appliedHooks.delete(fn);
+    },
     setProjection(projection: Projection) {
       // deferred until a style exists: `setProjection` on a map whose first style has not loaded
       // throws "Style is not done loading" (measured, atlas-map — it is why the constructor above

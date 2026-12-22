@@ -16,6 +16,7 @@ import {
   canonicalPl,
 } from "../gazetteer/alias";
 import { linkPlaces } from "../gazetteer/placeLink";
+import { parseDataLayerKeys, writeDataLayerKeys } from "../datalayer/link";
 import {
   formatCff,
   formatCov,
@@ -275,6 +276,7 @@ function parseSelUnsafe(loc: UrlLike, alias: AliasLookup): Sel {
     covf: coll("covf") === "1" ? true : undefined,
     cff: parseCff(coll("cff")),
     filter: canonicalFilter(parseFilter(params.get("filter"))),
+    ...(__DATA_LAYER__ ? parseDataLayerKeys(params) : {}),
     pl,
     t: cleanString(hashParams.get("t")),
   };
@@ -370,6 +372,7 @@ export function formatSel(input: Sel): { search: string; hash: string } {
   if (cffToken !== null) params.set("cff", cffToken);
   if (sel.filter !== undefined && parseFilter(sel.filter) === sel.filter)
     params.set("filter", sel.filter);
+  if (__DATA_LAYER__) writeDataLayerKeys(params, sel);
 
   const hashParams = new URLSearchParams();
   if (sel.pl) hashParams.set("pl", sel.pl);

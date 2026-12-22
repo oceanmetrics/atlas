@@ -1,0 +1,11 @@
+diff --git a/src/lib/datalayer/split.ts b/src/lib/datalayer/split.ts
+index 6367142a..6380be87 100644
+--- a/src/lib/datalayer/split.ts
++++ b/src/lib/datalayer/split.ts
+@@ -17,5 +17,5 @@ export interface Pad {
+  */
+ export function splitStage(pad: Pad, width: number): { split: number; main: Pad; side: Pad } {
+   const split = Math.round(pad.left + Math.max(0, width - pad.left - pad.right) / 2);
+-  return { split, main: { ...pad, right: 0 }, side: { ...pad, left: 0 } };
++  return { split, main: { ...pad }, side: { ...pad, left: 0 } };
+ }

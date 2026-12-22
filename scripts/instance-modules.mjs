@@ -127,6 +127,22 @@ export const MODULE_TABLE = {
       tests: ["tests/lib/tryThese.test.ts"],
     },
     seal: { markers: ["Prepared for the"], tests: ["tests/ui/sealVisibility.test.ts"] },
+    // 0.20.0: the data layer (Layers -> Data layer: a layer from another server under or over the Atlas's own, its
+    // opacity, its order and the compare). the shell loads it when a link names a layer or Layers opens; the link keys
+    // (src/lib/datalayer/link.ts), the style's placement (src/lib/map/dataLayerPlace.ts) and the stage's split
+    // (src/lib/datalayer/split.ts) are static, each behind `__DATA_LAYER__`, so an instance without it carries none
+    dataLayer: {
+      lazy: { loadDataLayer: "src/datalayer/shell.ts" },
+      owns: [
+        "src/datalayer/",
+        "src/lib/datalayer/rules.ts",
+        "src/lib/datalayer/recorder.ts",
+        "src/lib/datalayer/gridSource.ts",
+        "src/lib/datalayer/urlLayer.ts",
+      ],
+      markers: [`data-testid="data-layer"`],
+      tests: ["tests/datalayer/**", "tests/map/dataLayerPlace.test.ts"],
+    },
     // the Ocean Metrics bar (@oceanmetrics/nav): the element in the shell and the skeleton, and the
     // package's lazy define chunk. The markers are not the bare tag: shell.css's `om-nav:not(:defined)`
     // is in every instance's CSS, so `<om-nav` (markup) and the bar's own event name stand for it.
@@ -219,7 +235,7 @@ export function instanceModulesSource(instance, root = ".") {
 
 /**
  * The instance's build-time flags (vite.config.ts `define`, the same in vitest): whether it builds the
- * Scores lens, the Collections lens and the Report tool, whether its top bar finds places, whether it has a release registry, a seal and the Ocean Metrics bar. The
+ * Scores lens, the Collections lens and the Report tool, whether its top bar finds places, whether it has a release registry, a seal, the Ocean Metrics bar and the data layer. The
  * shell guards each instance-only template branch with one, so the minifier drops the branch (and
  * the code only it reaches) from a build that does not have it, on top of the module table's `null`
  * modules never being bundled.
@@ -237,6 +253,7 @@ export function instanceFlags(instance) {
     __SEAL__: instance.seal !== undefined,
     __NAV__: instance.nav !== undefined && instance.nav !== false,
     __TRY_THESE__: instance.tryThese !== undefined && instance.tryThese !== false,
+    __DATA_LAYER__: instance.dataLayer !== undefined && instance.dataLayer !== false,
   };
 }
 

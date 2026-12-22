@@ -59,6 +59,7 @@ export default ts.config(
         __RELEASE__: "readonly",
         __SEAL__: "readonly",
         __TRY_THESE__: "readonly",
+        __DATA_LAYER__: "readonly",
         __NAV__: "readonly",
       },
     },

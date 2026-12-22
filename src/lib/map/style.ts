@@ -19,6 +19,12 @@ import {
   type SeaFloorModule,
 } from "./layers/basemap";
 import { SELECTION_COLOR } from "./colors";
+import {
+  placeDataLayer,
+  withOpacity,
+  type DataLayerFragment,
+  type DataLayerRole,
+} from "./dataLayerPlace";
 import { rasterLayer, rasterSource } from "./layers/raster";
 import { rangeLayer, rangeSource } from "./layers/ranges";
 import {
@@ -347,6 +353,9 @@ export interface ComposeStyleInput {
    * stack's `basemap-bathymetry` row is visible, CARTO's style gets the relief, the isobaths, the undersea names and
    * the land mask, dimmed under a data layer. Absent (not loaded yet, or a caller without it): CARTO's own style. */
   seaFloor?: Pick<SeaFloorModule, "withSeaFloor"> | null;
+  /** 0.20.0, the data layer (`layer=`, src/lib/datalayer/): its slot's sources and layers, spliced in by
+   * `placeDataLayer` (dataLayerPlace.ts) under the Atlas's own layers or over them; absent/`null` for none. */
+  dataLayer?: DataLayerFragment | null;
 }
 
 /** does this input draw the sea floor? the Bathymetry row visible, the composer loaded and a basemap at all */
@@ -471,7 +480,13 @@ export function composeStyle(input: ComposeStyleInput): StyleSpecification {
     let carto = input.basemapStyle ?? getCachedBasemapStyle(input.theme);
     // the GEBCO sea floor, composed into CARTO's own ids before they are prefixed (layers/gebco.ts); dimmed under data
     if (drawsSeaFloor(input)) {
-      const underData = !!(input.raster || input.h3 || input.hex || input.range);
+      const underData = !!(
+        input.raster ||
+        input.h3 ||
+        input.hex ||
+        input.range ||
+        input.dataLayer?.layers.length
+      );
       carto = input.seaFloor!.withSeaFloor(carto, input.theme, { underData });
     }
     const merged = mergeCartoStyle(carto, sources);
@@ -567,12 +582,30 @@ export function composeStyle(input: ComposeStyleInput): StyleSpecification {
     return { role, layer: applyLayerGroupStyling(layer, styledEntry) };
   });
 
+  let layers = orderLayers(styledRoled, rankForStack(stackEntries.map((e) => e.id)));
+  // 0.20.0: the data layer, spliced into that order (dataLayerPlace.ts: under the Atlas's layers or over them, the
+  // basemap's boundaries and labels above it either way)
+  const data = __DATA_LAYER__ ? input.dataLayer : null;
+  if (data?.layers.length) {
+    Object.assign(sources, data.sources);
+    const roleOf = new Map(styledRoled.map((r) => [r.layer.id, r.role]));
+    layers = placeDataLayer(
+      layers.map((layer) => ({ role: dataLayerRole(roleOf.get(layer.id)), layer })),
+      { layers: data.layers.map((l) => withOpacity(l, data.opacity)), position: data.position },
+    );
+  }
+
   const style: StyleSpecification = {
     version: 8,
     projection: { type: input.projection ?? "globe" },
     sources,
-    layers: orderLayers(styledRoled, rankForStack(stackEntries.map((e) => e.id))),
+    layers,
   };
+  if (__DATA_LAYER__)
+    DATA_GROUP_IDS.set(
+      style,
+      styledRoled.filter((r) => ROLE_GROUP[r.role] === "data-raster").map((r) => r.layer.id),
+    );
   // CARTO's own icon layers (POI markers, etc.) read this — carried over verbatim from the fetched
   // style; absent when the fetch failed (EMPTY_BASEMAP_STYLE has no sprite).
   if (cartoSprite) style.sprite = cartoSprite;
@@ -584,6 +617,20 @@ export function composeStyle(input: ComposeStyleInput): StyleSpecification {
     style.glyphs = input.glyphs ?? cartoGlyphs ?? GLYPHS_URL;
   }
   return style;
+}
+
+const DATA_GROUP_IDS = new WeakMap<StyleSpecification, string[]>();
+/** 0.20.0: the ids of a composed style's Data group (the lens's own data: a raster, hexagons, a species surface), the
+ * data layer's swipe's other side; empty for a style composeStyle did not make */
+export const dataGroupIdsOf = (style: StyleSpecification): string[] =>
+  DATA_GROUP_IDS.get(style) ?? [];
+
+/** a layer's place as `placeDataLayer` sees it: the basemap's own groups, the Atlas's Data group, the rest of its layers */
+function dataLayerRole(role: LayerRole | undefined): DataLayerRole {
+  if (!role || role === "background") return "background";
+  const group = ROLE_GROUP[role];
+  if (group === "data-raster") return "data";
+  return group?.startsWith("basemap-") ? (group as DataLayerRole) : "atlas";
 }
 
 /** the narrow slice of MapLibre's `Map` this module needs — so `applyStyle` is unit-testable with

@@ -3,7 +3,7 @@
 // against a real `vite build` (green) and the committed red fixtures (red).
 //
 // plan atlas-0 Deliverable 4: fail when the critical path — everything index.html loads before first
-// interaction — exceeds the static budget (450 KB gzip, plan D13 — see below), OR when any chunk that
+// interaction — exceeds the static budget (452 KB gzip, plan D13 and 0.20.0 — see below), OR when any chunk that
 // is supposed to be lazy (duckdb*, terra-draw*, docx*, shp*, the treemap) appears in the entry's
 // STATIC import graph. `dynamicImports` are deliberately never walked: that is exactly the escape
 // hatch that keeps those libraries lazy.
@@ -27,8 +27,17 @@ import { posix } from "node:path";
 // left under 54 KB for atlas-4/5's own lens code under the OLD 350 KB cap. 450 KB leaves ~54 KB
 // more than that (~50 KB free), the room the owner decided the lenses need. Runtime workers keep
 // their own, separate 150 KB gzip budget (F3, unchanged), so the two together ("before first
-// interaction") total 600 KB.
-export const CRITICAL_BUDGET_BYTES = 450 * 1024; // 450 KB gzip (plan D13, relaxed 2026-09-21)
+// interaction") total 600 KB (602 since 0.20.0).
+//
+// 0.20.0 (2026-12-22, the coordinator's decision): 450 -> 452 KB. The data layer (Layers -> Data layer) and nav's
+// stale-chunk reload put 3.2 KB on the static path, 446.3 -> 449.5 KB on a laptop, which CI's gzip reads about 0.4 % higher
+// (main at 0.19.1: 446.3 here, 448.2 in CI), so about 451.4. Of it: the shell's wiring, the style's placement, the stage's
+// split and `reloadOnStaleChunks` (static in every entry, so a stale page can always reload) about 1.5 KB; the link keys'
+// codec 1.06 KB (src/lib/datalayer/link.ts and the map package's layersLink, two shared chunks: Rolldown splits a module
+// out of the entry when lazy chunks reach it too); and about 0.5 KB of the map package's lazy-only exports
+// (`defaultRampFor`, `parseLayerKey`) that land in its modules already on the static path. Neither cut was taken: copying
+// the two rules would break the no-copies rule, and a light-read codec frees 0.8 KB, not enough to stay under 450.
+export const CRITICAL_BUDGET_BYTES = 452 * 1024; // 452 KB gzip (plan D13, relaxed 2026-09-21; 0.20.0)
 export const RUNTIME_WORKER_BUDGET_BYTES = 150 * 1024; // 150 KB gzip (F3) — a separate budget for every
 // runtime worker referenced from the static graph (measured: maplibre-gl's own worker is 143.9 KB gzip,
 // S2.md Consequences #10); pending the project owner's confirmation of the exact numbers.

@@ -112,8 +112,14 @@ with a build-time flag (`__LENS_SCORES__`, `__LENS_COLLECTION__`, `__TOOL_REPORT
 
 | instance            | lenses               | rail                           | pages          | release, seal                    | budget (KB gzip) |
 | ------------------- | -------------------- | ------------------------------ | -------------- | -------------------------------- | ---------------- |
-| `oceanmetrics`      | Collections, Species | Layers, Details, Table, Places | index, catalog | none                             | 450 / 150        |
-| `marinesensitivity` | Scores, Species      | Layers, Details, Table, Report | index, report  | marine-atlas registry, gate; MMA | 470 / 150        |
+| `oceanmetrics`      | Collections, Species | Layers, Details, Table, Places | index, catalog | none                             | 452 / 150        |
+| `marinesensitivity` | Scores, Species      | Layers, Details, Table, Report | index, report  | marine-atlas registry, gate; MMA | 477 / 150        |
+
+The budget column is the static path "before first interaction" and the runtime worker, in KB gzip. 0.20.0 raised it
+from 450 to 452 (oceanmetrics) and from 476 to 477 (marinesensitivity). The data layer and nav's stale-chunk reload added
+3.2 KB to the oceanmetrics static path (446.3 to 449.5 KB on a laptop, about 451.4 in CI, whose gzip reads about 0.4 %
+higher). The reload added 0.3 KB to marinesensitivity (474.1 to 474.7, about 476.1 in CI), which has no data layer.
+`scripts/size-budget-core.mjs` itemises the bytes.
 
 - `scripts/check-instance-dist.mjs` (every CI build) checks a dist carries exactly its instance's
   pages, no chunk from a source an unselected entry owns, and each selected entry's marker string but
@@ -171,6 +177,42 @@ Collections declare their renderers in STAC through `atlas:*` hooks; `src/lib/ca
 one registry that maps a hook (`atlas:flower`, `atlas:cell_species`, `atlas:taxa_registry`, and `h3`, the platform
 profile) to its module.
 `unknownHooks` lists a collection's `atlas:*` keys that are neither a registered hook nor a data field.
+
+## The data layer
+
+Layers -> **Data layer** (0.20.0, the oceanmetrics instance: `dataLayer` in `instance.json`, the capability `dataLayer`
+of the module table) draws a layer from another server with the Atlas's own, as the places site does under its map:
+
+- **What**: a Copernicus Marine product or an ERDDAP grid from the menu (`@oceanmetrics/map/layers` and `/cmems`), with its
+  month or day and its depth, or **Add a layer from a URL** (an ERDDAP griddap page or a Copernicus Marine product; a
+  tabledap address is refused and says why), with its variable and depth.
+- **How it is drawn**: Copernicus Marine through `cmemsSlot` (its WMTS tiles, whose palette its server redraws); an ERDDAP
+  grid through the engine's slice in the browser (DuckDB-WASM), never ERDDAP's WMS. With places drawn (the place list's,
+  then the boundaries' in view, at most 12), each place is sliced and masked by its own boundary; with none, the view's
+  box is sliced at a stride that keeps it under 40,000 cells, and sliced again when the view settles outside it. Past
+  every 35th cell (`MAX_VIEW_STRIDE`) the view is not sliced on its own: the legend says the grid is too fine to slice
+  for the whole view in a few seconds, "Zoom in or draw places to see it", and offers **Slice anyway** for that view.
+  The legend's last line says what was sliced. The slot is mounted on a recorder, never on the map: its sources and layers
+  reach the map in the one composed style (`src/lib/map/dataLayerPlace.ts`), and a slice's cells reach MapLibre's worker
+  through the `omslice://` protocol.
+- **The legend**: `<om-ramp>` with its palette menu, the period, depth, range and where the cells come from, and a
+  credit line and licence under the section ("Ocean Metrics does not host this data").
+- **Opacity** (0 to 100 %, the Atlas's own opacity control), **order** (under the Atlas's layers, the default, or over
+  them; place boundaries and labels stay on top) and **compare**: Off, **Swipe** (a divider the pointer drags and the
+  arrow keys, Page Up/Down, Home and End move) or **Side by side** (a second map, synced, the Atlas's layers on the left and
+  the data layer on the right, each with its legend; offered from 900 px wide, the swipe below that).
+
+Link keys (query): `layer=<grid|cmems>:<dataset>:<variable>`, `src=` (the server of a layer added from a URL), `lvl=`
+(metres down), `lt=` (the period: `t` is the report title's), `lpal=` (the palette: `pal` is the Atlas's own), `lop=`
+(opacity, 80 when absent), `lpos=over`, `lcmp=swipe|side`, `swipe=` (the divider, 0 to 1). Every key is read only with a
+layer, and written only when it reads back the same (`src/lib/datalayer/link.ts`).
+
+Measured (2026-12-22, a laptop, vite preview, 1440 x 900): an ERDDAP MUR slice for three Channel Islands sanctuaries,
+32,472 cells, in 3.5 s. MUR monthly (CoastWatch `jplMURSST41mday`) for the view, the slice's own time by stride: every
+7th cell 2.0 s, 15th 2.9 s, 27th 4.0 s, 34th 4.1 and 4.6 s, 35th 4.1 s, 38th 5.1 and 5.3 s, 51st 6.3 s, 59th 7.7 s,
+106th 24 s, 107th 25 s (about 40,000 cells each; ERDDAP's strided read grows with the area it walks). The view is held
+past the 35th. Side by side: the second map's first paint 0.6 to 1.1 s,
+two WebGL contexts while it is on and one after.
 
 ## The basemap
 

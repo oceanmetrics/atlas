@@ -1409,6 +1409,39 @@ export const FAULTS = [
       "union of the outlines and why it reads below 100",
     ],
   },
+  // --- 0.20.0: the data layer ----------------------------------------------------------------------
+  {
+    id: "datalayer-labels-not-lifted",
+    patch: "tests/faults/datalayer-labels-not-lifted.patch",
+    describe:
+      "placeDataLayer() stops lifting the basemap's boundaries and labels over the data layer -- drawn over the " +
+      "Atlas's layers, it covers the place boundaries and names it should sit under",
+    gate: ["npx", "vitest", "run", "tests/map/dataLayerPlace.test.ts", "-t", "placeDataLayer"],
+  },
+  {
+    id: "datalayer-stride-colon-unread",
+    patch: "tests/faults/datalayer-stride-colon-unread.patch",
+    describe:
+      "strideUrl() reads only an encoded colon again -- the engine writes `:1:`, so a view slice asks ERDDAP for " +
+      "every cell (46 million for MUR at zoom 4) and hangs the page",
+    gate: ["npx", "vitest", "run", "tests/datalayer/rules.test.ts", "-t", "strideUrl"],
+  },
+  {
+    id: "datalayer-split-pads-both",
+    patch: "tests/faults/datalayer-split-pads-both.patch",
+    describe:
+      "splitStage() pads the Atlas's map on both sides -- side by side with the panel docked right, the left map " +
+      "keeps the panel's padding and its centre is pushed off its half",
+    gate: ["npx", "vitest", "run", "tests/datalayer/rules.test.ts", "-t", "splitStage"],
+  },
+  {
+    id: "datalayer-view-never-held",
+    patch: "tests/faults/datalayer-view-never-held.patch",
+    describe:
+      "viewHeld() never holds the view -- a zoomed-out ERDDAP grid is sliced at any stride on its own, and MUR monthly " +
+      "at zoom 2 makes the reader wait 25 s for ERDDAP's strided read",
+    gate: ["npx", "vitest", "run", "tests/datalayer/rules.test.ts", "-t", "viewHeld"],
+  },
 ];
 
 /** usability B1: a fault whose gate boots a real DuckDB-WASM needs the gitignored extension mirror

@@ -17,6 +17,7 @@
 // no svelte/DOM/MapLibre dependency, only a plain type import.
 import type { OvSubsets, PlaceFilter } from "../gazetteer/overlayUrl";
 import type { LayerStackEntry } from "../map/layerStack";
+import type { DataLayerKeys } from "../datalayer/link";
 import { INSTANCE } from "../brand/instance";
 export type { LayerStackEntry } from "../map/layerStack";
 
@@ -56,7 +57,8 @@ export interface MapView {
   pitch?: number;
 }
 
-export interface Sel {
+/** 0.20.0: the data layer's keys (`layer`, `src`, `lvl`, `lt`, `lpal`, `lop`, `lpos`, `lcmp`, `swipe`; src/lib/datalayer/link.ts) */
+export interface Sel extends DataLayerKeys {
   /** release version (`ver=`), read only by an instance with a release registry (`instance.release`);
    * public-host-only (see the module header). `undefined` = "unset here". */
   ver?: string;
@@ -197,6 +199,16 @@ export const QUERY_KEYS = [
   "ovx",
   "ovs",
   "filter",
+  // 0.20.0, the data layer (src/lib/datalayer/link.ts `DATA_LAYER_KEYS`)
+  "layer",
+  "src",
+  "lvl",
+  "lt",
+  "lpal",
+  "lop",
+  "lpos",
+  "lcmp",
+  "swipe",
 ] as const;
 
 /** query keys written under a prefix (`dim.<key>`, `Sel.dim`): not in {@link QUERY_KEYS}, whose list is exact. */

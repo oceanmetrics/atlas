@@ -29,6 +29,7 @@ declare const __RELEASE__: boolean;
 declare const __SEAL__: boolean;
 declare const __NAV__: boolean;
 declare const __TRY_THESE__: boolean;
+declare const __DATA_LAYER__: boolean;
 
 // the instance's mark (vite.config.ts's atlas-instance plugin, from instances/<id>/<mark>.svg): its
 // viewBox and the markup inside the root <svg>, inlined by src/lib/brand/Mark.svelte.
@@ -57,6 +58,8 @@ declare module "virtual:instance-modules" {
   export const loadRelease: (() => Promise<typeof import("./lib/release/shell")>) | null;
   /** Help -> "Try these": the example views (lazy, an instance with `tryThese`). */
   export const loadTryThese: (() => Promise<typeof import("./lib/tryThese")>) | null;
+  /** Layers -> Data layer: the store, the section and the stage (lazy, an instance with `dataLayer`). */
+  export const loadDataLayer: (() => Promise<typeof import("./datalayer/shell")>) | null;
 }
 
 // the colour scale (@oceanmetrics/map/ramp, map 0.5.2), a custom element: its attributes as Svelte sees them

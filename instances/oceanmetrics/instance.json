@@ -63,7 +63,8 @@
     "attribution": "National Oceanic and Atmospheric Administration (NOAA), Office of National Marine Sanctuaries (ONMS). Public domain. Processed by Ocean Metrics."
   },
   "titiler": { "host": "https://titiler-v8.marinesensitivity.org" },
-  "budget": { "static_kb": 450, "worker_kb": 150 },
+  "budget": { "static_kb": 452, "worker_kb": 150 },
   "tryThese": true,
+  "dataLayer": true,
   "nav": { "current": "atlas" }
 }
