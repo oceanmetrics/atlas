@@ -1411,14 +1411,6 @@ export const FAULTS = [
   },
   // --- 0.20.0: the data layer ----------------------------------------------------------------------
   {
-    id: "datalayer-labels-not-lifted",
-    patch: "tests/faults/datalayer-labels-not-lifted.patch",
-    describe:
-      "placeDataLayer() stops lifting the basemap's boundaries and labels over the data layer -- drawn over the " +
-      "Atlas's layers, it covers the place boundaries and names it should sit under",
-    gate: ["npx", "vitest", "run", "tests/map/dataLayerPlace.test.ts", "-t", "placeDataLayer"],
-  },
-  {
     id: "datalayer-stride-colon-unread",
     patch: "tests/faults/datalayer-stride-colon-unread.patch",
     describe:
@@ -1484,6 +1476,38 @@ export const FAULTS = [
       "clearShift() never sees the legend panel over the popup -- a click near the bottom right leaves the popup's " +
       "value, coordinates and close button under the one legend (01b of the 0.21.0 check)",
     gate: ["npx", "vitest", "run", "tests/datalayer/together.test.ts", "-t", "clearShift"],
+  },
+  // --- 0.22.0: the environmental layer's row and its picker ------------------------------------------
+  {
+    id: "envlayer-picker-opens-down-with-no-room",
+    patch: "tests/faults/envlayer-picker-opens-down-with-no-room.patch",
+    describe:
+      "popoverPlace() always opens downward -- the environmental layer's picker at the bottom of the Layers panel " +
+      "opens into the few pixels left below it, as macOS's native menu did (Ben's 0.21.0 screenshot)",
+    gate: ["npx", "vitest", "run", "tests/ui/popoverPlace.test.ts", "-t", "popoverPlace"],
+  },
+  {
+    id: "envlayer-old-link-over-ignored",
+    patch: "tests/faults/envlayer-old-link-over-ignored.patch",
+    describe:
+      "legacyEnvStack() ignores a 0.21 link's lpos=over -- the environmental layer reopens under the Atlas layer " +
+      "that the shared link drew it over",
+    gate: ["npx", "vitest", "run", "tests/map/envLayer.test.ts", "-t", "legacyEnvStack"],
+  },
+  {
+    id: "envlayer-opacity-multiplied",
+    patch: "tests/faults/envlayer-opacity-multiplied.patch",
+    describe:
+      "composeStyle() keeps the slot's own 0.8 under the row's opacity -- the environmental layer at 80 % is drawn " +
+      "at 64 %, and at 100 % it is still see-through",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/map/envLayer.test.ts",
+      "-t",
+      "composeStyle draws the environmental layer",
+    ],
   },
 ];
 

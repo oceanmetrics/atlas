@@ -28,7 +28,7 @@ import {
   parseOv,
   parseOvSubsets,
 } from "../gazetteer/overlayUrl";
-import { formatLayerStack, parseLayerStack } from "../map/layerStack";
+import { formatLayerStack, legacyEnvStack, parseLayerStack } from "../map/layerStack";
 import { isVersionLabel } from "../release/version";
 import {
   NO_ALIAS_LOOKUP,
@@ -236,6 +236,8 @@ function parseSelUnsafe(loc: UrlLike, alias: AliasLookup): Sel {
   // `?place=<id>` (an instance with the place search): another app's link to a gazetteer place, added by reference and selected
   const linked = __PLACE_SEARCH__ ? linkPlaces(pl, params.getAll("place")) : null;
   if (linked) ({ pl, sel: selToken } = linked);
+  const dl = __DATA_LAYER__ ? parseDataLayerKeys(params) : {};
+  const stack = parseLayerStack(params.get("layers"), { keepDefault: true });
 
   return {
     ver: parseVersionLike(release("ver")),
@@ -256,7 +258,11 @@ function parseSelUnsafe(loc: UrlLike, alias: AliasLookup): Sel {
     sel: selToken,
     show: parseList(params.get("show")),
     hide: parseList(params.get("hide")),
-    layers: parseLayerStack(params.get("layers"), { keepDefault: true }) ?? undefined,
+    // a 0.20 or 0.21 link's `lpos=` and `lop=` are the environmental layer's row of the stack (0.22.0)
+    layers:
+      (__DATA_LAYER__ && dl.layer
+        ? legacyEnvStack(stack, params.get("lpos"), params.get("lop"))
+        : stack) ?? undefined,
     theme: parseEnum(aliasTheme(params.get("theme")), THEMES, DEFAULT_SEL.theme),
     tour: parseEnum(params.get("tour"), ["on", "off"] as const, DEFAULT_SEL.tour),
     zl: parseZoomToLayer(params.get("zl")),
@@ -276,7 +282,7 @@ function parseSelUnsafe(loc: UrlLike, alias: AliasLookup): Sel {
     covf: coll("covf") === "1" ? true : undefined,
     cff: parseCff(coll("cff")),
     filter: canonicalFilter(parseFilter(params.get("filter"))),
-    ...(__DATA_LAYER__ ? parseDataLayerKeys(params) : {}),
+    ...dl,
     pl,
     t: cleanString(hashParams.get("t")),
   };

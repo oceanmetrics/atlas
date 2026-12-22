@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.22.0 (2026-12-22)
+
+- **The environmental layer is a row of "Layers on the map".** It was a section of its own below "Sphere" and "Reset
+  layers", the one layer not in the list. Now it is a row like Selection, Place boundaries, the Atlas layer, Place labels
+  and Bathymetry, in the same component:
+  - a checkbox (shown or hidden), the name "Environmental layer" with the chosen layer's short name ("Environmental layer ·
+    Temperature"; "Environmental layer · none" with none chosen), the same opacity control and the same ↑ ↓ buttons;
+  - its chevron unfolds its settings: the layer picker, the URL form, period and depth, compare, and where the data comes
+    from (folded at first);
+  - its place is the stack's (`layers=`, the group `data-env`), just under the Atlas layer by default, at 80 %. "Reset
+    layers" puts it back there.
+- **Its order and opacity are the row's.** 0.20's opacity slider and under/over choice are gone, and so is "boundaries
+  and labels stay on top": the order is the user's, as for the other rows. By default the environmental layer is under the
+  Atlas layer and over the CARTO boundaries and Place labels, as the Atlas layer is; move Place labels up to read them over
+  it. The legend and the popup's tabs follow the row: the layer drawn on top first. The row's opacity is the one drawn
+  (the slot's own 0.8 is not multiplied in).
+- **Old links keep working.** A 0.20 or 0.21 link's `lop=` (0 to 100) is the row's opacity and `lpos=over` or `under`
+  puts the row just over or just under the Atlas layer. The next change writes `layers=` (`data-env:o40`) instead; `lop`
+  and `lpos` are never written again.
+- **The layer picker is not a native select any more.** On macOS the select opened with the chosen item over the field,
+  so at the bottom of a window it showed "None", one heading and one layer of the whole catalog (Ben's 0.21.0 screenshot,
+  Chrome, a window about 1000 px tall). Now:
+  - a button with the current choice opens a popover with a filter field and the list grouped by dataset (the groups of
+    `layerChoices`);
+  - it opens upward when there is more room above than below, and its height is the room left (the panel's body on a
+    wide screen, the sheet's body on a phone): at 1440 x 900 near the bottom of the panel it is 593 px tall with ten
+    layers and their headings in view, at 1280 x 720 413 px;
+  - the field is a combobox over a listbox: the arrow keys move, Enter chooses, Escape closes it and focus goes back to the
+    button; "Add a layer from a URL…" is the list's last entry;
+  - the filter and the keys are the place picker's rules (`@oceanmetrics/places-ui` `filterChooser`, `chooserOrder`,
+    `stepIn`), its look the Atlas's palette listbox; the depth of a 3-D layer is the same picker. The period stays the
+    browser's month or date field.
+- **Fix: a popover in the phone sheet opening upward** was measured to the top of the whole sheet, so it ran under the
+  sheet's title and the Legend button and its field scrolled the sheet's body. It is measured to the sheet's body now.
+- Seeded faults: `envlayer-picker-opens-down-with-no-room`, `envlayer-old-link-over-ignored` and
+  `envlayer-opacity-multiplied`. `datalayer-labels-not-lifted` is retired with the lifting it guarded
+  (`src/lib/map/dataLayerPlace.ts` and its tests are gone).
+- Sizes, within the budgets:
+  - Ocean Metrics: the first load 460,308 to 460,348 bytes gzip on a laptop (449.5 KB of 452; about 451.4 in CI). The
+    placement module went and the row's static parts came (the stack group, the old-link mapping, the shell's context).
+    The row's markup is in the Layers panel's lazy chunk (10.4 to 10.6 KB), the picker in the data layer's (22.6 to
+    23.3 KB).
+  - MarineSensitivity: 474.8 to 475.0 KB of 477 (about 476.5 in CI): the stack's tables name the new group, which is no
+    group of that instance.
+
 ## 0.21.0 (2026-12-22)
 
 - **The environmental layer's value in the click popup.** A click shows the layer's value there as one section of the

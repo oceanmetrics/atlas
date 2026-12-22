@@ -97,7 +97,7 @@ export function installValuePopup(map: MapLibreMap, store: DataLayer): () => voi
     c.section.id = "dl-pop-part-env";
     c.section.setAttribute("role", "tabpanel");
     c.section.setAttribute("aria-labelledby", "dl-pop-tab-env");
-    const parts = partsInOrder(store.fragment?.position === "over");
+    const parts = partsInOrder(store.over);
     const bar = document.createElement("div");
     bar.className = "dl-pop-tabs";
     bar.setAttribute("role", "tablist");

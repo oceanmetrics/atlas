@@ -14,7 +14,9 @@
   // there is exactly one source for every geometry value the CLS gate depends on. The real
   // src/lib/ui/* components below (Rail, Panel, Sheet, Segmented, Announcer) bring their own scoped
   // styles and are used only by import.
-  import { onMount, tick, untrack, type Component } from "svelte";
+  import { onMount, setContext, tick, untrack, type Component } from "svelte";
+  import { ENV_ROW } from "../lib/ui/envRow";
+  import type { EnvRowContext } from "../lib/ui/LayersPanel.svelte";
   import "./shell.css";
   import {
     buildRailItems,
@@ -1455,9 +1457,9 @@
     mapHandle.flyTo({ ...area, lon: fit.center[0], lat: fit.center[1], zoom: fit.zoom });
   });
 
-  // 0.20.0, the data layer (src/datalayer/, its rules in src/lib/datalayer/; an instance with `dataLayer`,
-  // `__DATA_LAYER__`): a layer from another server, under or over the Atlas's own. its module is loaded when the link
-  // names one or the Layers tool opens; nothing of it is on the first load
+  // 0.20.0, the environmental layer (src/datalayer/, its rules in src/lib/datalayer/; an instance with `dataLayer`,
+  // `__DATA_LAYER__`): a layer from another server, a row of the stack (`data-env`, 0.22.0). its module is loaded when
+  // the link names one or the Layers tool opens; nothing of it is on the first load
   type DataLayerModule = Awaited<ReturnType<NonNullable<typeof loadDataLayer>>>;
   let dataLayerMod = $state.raw<DataLayerModule | null>(null);
   let dataLayer = $state.raw<ReturnType<DataLayerModule["createDataLayer"]> | null>(null);
@@ -1483,8 +1485,27 @@
       boundaries: () => placesMap.overlays.specs,
       atlasName: () => phoneLegend?.title ?? null,
       owned: () => placesMap.interactionOwned,
+      stack: () => layerStack,
     });
   });
+  // its row of the Layers panel (LayersPanel.svelte `EnvRowContext`): the chosen layer's short name (its code until the
+  // layer names itself), whether its settings are unfolded, and the settings (`envBody`, below)
+  let envOpen = $state(false);
+  if (__DATA_LAYER__)
+    setContext<EnvRowContext>(ENV_ROW, {
+      get name() {
+        return sel.layer ? (dataLayer?.name ?? sel.layer.split(/[:/]/).pop() ?? "") : null;
+      },
+      get open() {
+        return envOpen;
+      },
+      set open(v) {
+        envOpen = v;
+      },
+      get body() {
+        return dataLayerMod && dataLayer ? envBody : null;
+      },
+    });
   // the window's width (set below, with its height, for the feedback form and the compare)
   let viewportW = $state(0);
   // side by side draws the data layer on a second map, in a window wide enough for two
@@ -2080,6 +2101,14 @@
 
 <!-- the places part of the species search's dropdown (an instance with the place search): its text drives the place
      search, and a place added opens the Places tool (and closes the phone's search dialog) -->
+<!-- 0.22.0: the environmental layer's settings, unfolded under its row of the Layers panel (the `ENV_ROW` context) -->
+{#snippet envBody()}
+  {#if dataLayerMod && dataLayer}
+    {@const Section = dataLayerMod.DataLayerSection}
+    <Section store={dataLayer} {sel} set={(patch: Partial<Sel>) => selStore.set(patch)} />
+  {/if}
+{/snippet}
+
 {#snippet placesInSearch(q: string)}
   {#if TopPlaceSearchComp}
     {@const Comp = TopPlaceSearchComp}
@@ -2831,11 +2860,6 @@
         {/if}
       {:else}
         <p>{TOOL_BODY[activeTool]}</p>
-      {/if}
-      {#if __DATA_LAYER__ && activeTool === "layers" && dataLayerMod && dataLayer}
-        <!-- 0.20.0: the data layer, on every lens's Layers tool -->
-        {@const Section = dataLayerMod.DataLayerSection}
-        <Section store={dataLayer} {sel} set={(patch: Partial<Sel>) => selStore.set(patch)} />
       {/if}
     {/snippet}
     {#if isPhone}

@@ -184,11 +184,20 @@ Layers -> **Environmental layer** (0.20.0, the oceanmetrics instance: `dataLayer
 `dataLayer` of the module table) draws a layer from another server with the Atlas's own, as the places site does under its
 map. Since 0.21.0 the two are named alike everywhere: the **Atlas layer** (the lens's own row, "Data" before) and the
 **Environmental layer** (this one, "Data layer" before), in the Layers panel, the swipe, side by side, the legend, the popup
-and the download ("Atlas layer · GeoTIFF").
+and the download ("Atlas layer · GeoTIFF"). Since 0.22.0 it is a row of **Layers on the map** like the others (the stack's
+`data-env` group), listed whether or not a layer is chosen ("Environmental layer · none"): its checkbox, its opacity (80 %
+on a fresh page), its ↑ ↓ order buttons (just under the Atlas layer by default) and a chevron that unfolds its settings.
 
-- **What**: a Copernicus Marine product or an ERDDAP grid from the menu (`@oceanmetrics/map/layers` and `/cmems`), with its
-  month or day and its depth, or **Add a layer from a URL** (an ERDDAP griddap page or a Copernicus Marine product; a
-  tabledap address is refused and says why), with its variable and depth.
+- **What**: a Copernicus Marine product or an ERDDAP grid from the layer picker (`@oceanmetrics/map/layers` and `/cmems`), with
+  its month or day and its depth, or **Add a layer from a URL** (the picker's last entry: an ERDDAP griddap page or a
+  Copernicus Marine product; a tabledap address is refused and says why), with its variable and depth.
+- **The picker** (0.22.0; not a native select, whose macOS menu opened over the field and showed three entries at the
+  bottom of a window): a button with the current choice opens a popover with a filter field and the list grouped by
+  dataset (`layerChoices`' groups). It opens upward when there is more room above, its height the room left in the panel
+  or the phone sheet's body (`src/lib/ui/popoverPlace.ts`, Popover.svelte's rule). The field is a combobox over a listbox:
+  the arrow keys move, Enter chooses, Escape closes and focus goes back to the button. The filter and the steps are the
+  place picker's own rules (`@oceanmetrics/places-ui` `filterChooser`, `chooserOrder`, `stepIn`; `src/lib/datalayer/picker.ts`).
+  The depth of a 3-D layer is the same picker.
 - **How it is drawn**: Copernicus Marine through `cmemsSlot` (its WMTS tiles, whose palette its server redraws); an ERDDAP
   grid through the engine's slice in the browser (DuckDB-WASM), never ERDDAP's WMS. With places drawn (the place list's,
   then the boundaries' in view, at most 12), each place is sliced and masked by its own boundary; with none, the view's
@@ -196,8 +205,9 @@ and the download ("Atlas layer · GeoTIFF").
   every 35th cell (`MAX_VIEW_STRIDE`) the view is not sliced on its own: the legend says the grid is too fine to slice
   for the whole view in a few seconds, "Zoom in or draw places to see it", and offers **Slice anyway** for that view.
   The legend's last line says what was sliced. The slot is mounted on a recorder, never on the map: its sources and layers
-  reach the map in the one composed style (`src/lib/map/dataLayerPlace.ts`), and a slice's cells reach MapLibre's worker
-  through the `omslice://` protocol.
+  reach the map in the one composed style as the stack's `env` role (`composeStyle`'s `dataLayer`: its row's place,
+  visibility and opacity, the slot's own opacity set to 1 so the row's is the one drawn), and a slice's cells reach
+  MapLibre's worker through the `omslice://` protocol.
 - **One legend** (0.21.0): a section for each layer, the one drawn on top first, each heading folding it (folded, the
   panel is two short lines); in side by side each heading says its map (left or right). The environmental section is
   `<om-ramp>` with its palette menu, the period, depth, range and where the cells come from; its credit line and licence
@@ -212,15 +222,19 @@ and the download ("Atlas layer · GeoTIFF").
   was clicked (side by side opens it on the Atlas's map). On a phone it has the legend's tabs. Popups sit above the
   swipe's divider and labels, and the map pans to keep the popup clear of the legend panel (on a phone the sheet and the
   Legend button); a popup with no room is drawn above the legend panel.
-- **Opacity** (0 to 100 %, the Atlas's own opacity control), **order** (under the Atlas's layers, the default, or over
-  them; place boundaries and labels stay on top) and **compare**: Off, **Swipe** (a divider the pointer drags and the
+- **Opacity and order** are its row's (0.22.0; 0.20 had a slider and an under/over choice in its section, with place
+  boundaries and labels kept on top): the row may sit anywhere in the stack, so the order is the user's. By default it is
+  just under the Atlas layer, which puts it over the CARTO boundaries and Place labels as the Atlas layer is; move Place
+  labels up to read them over it. **Compare**: Off, **Swipe** (a divider the pointer drags and the
   arrow keys, Page Up/Down, Home and End move) or **Side by side** (a second map, synced, the Atlas's layers on the left and
   the environmental layer on the right, one legend; offered from 900 px wide, the swipe below that).
 
 Link keys (query): `layer=<grid|cmems>:<dataset>:<variable>`, `src=` (the server of a layer added from a URL), `lvl=`
-(metres down), `lt=` (the period: `t` is the report title's), `lpal=` (the palette: `pal` is the Atlas's own), `lop=`
-(opacity, 80 when absent), `lpos=over`, `lcmp=swipe|side`, `swipe=` (the divider, 0 to 1). Every key is read only with a
-layer, and written only when it reads back the same (`src/lib/datalayer/link.ts`).
+(metres down), `lt=` (the period: `t` is the report title's), `lpal=` (the palette: `pal` is the Atlas's own),
+`lcmp=swipe|side`, `swipe=` (the divider, 0 to 1). Every key is read only with a layer, and written only when it reads back
+the same (`src/lib/datalayer/link.ts`). Its place, visibility and opacity are its row in `layers=` (`data-env`, e.g.
+`data-env:o40`). A 0.20 or 0.21 link's `lop=` (0 to 100) and `lpos=over|under` are read into that row (just over or just
+under the Atlas layer; `layerStack.ts` `legacyEnvStack`) and the next change writes `layers=` instead.
 
 Measured (2026-12-22, a laptop, vite preview, 1440 x 900): an ERDDAP MUR slice for three Channel Islands sanctuaries,
 32,472 cells, in 3.5 s. MUR monthly (CoastWatch `jplMURSST41mday`) for the view, the slice's own time by stride: every

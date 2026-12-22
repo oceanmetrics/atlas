@@ -1,0 +1,13 @@
+diff --git a/src/lib/map/layerStack.ts b/src/lib/map/layerStack.ts
+index cb7ecdf1..8dae2853 100644
+--- a/src/lib/map/layerStack.ts
++++ b/src/lib/map/layerStack.ts
+@@ -652,7 +652,7 @@ export function legacyEnvStack(
+   const env = all.find((e) => e.id === ENV_GROUP);
+   if (!env) return stack;
+   const out = all.filter((e) => e !== env);
+-  const at = out.findIndex((e) => e.id === "data-raster") + (lpos === "over" ? 1 : 0);
++  const at = out.findIndex((e) => e.id === "data-raster");
+   out.splice(at, 0, { ...env, opacity: pct <= 100 ? Math.max(0.01, pct / 100) : env.opacity });
+   return stack || !isDefaultLayerStack(out) ? out : null;
+ }

@@ -1,0 +1,13 @@
+diff --git a/src/lib/map/style.ts b/src/lib/map/style.ts
+index 915cdbf7..7291d8cd 100644
+--- a/src/lib/map/style.ts
++++ b/src/lib/map/style.ts
+@@ -553,7 +553,7 @@ export function composeStyle(input: ComposeStyleInput): StyleSpecification {
+   const data = __DATA_LAYER__ ? input.dataLayer : null;
+   if (data?.layers.length) {
+     Object.assign(sources, data.sources);
+-    for (const layer of data.layers) roled.push({ role: "env", layer: opaque(layer) });
++    for (const layer of data.layers) roled.push({ role: "env", layer });
+   }
+ 
+   if (input.selection) {

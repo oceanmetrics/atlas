@@ -2,8 +2,8 @@
   // the one legend of the Atlas layer and the environmental layer (0.21.0: in 0.20.0 the environmental layer had its
   // own card at the top of the map). the shell hands it the lens's own legend (`atlas`, a snippet) wherever a lens
   // legend goes: the bottom corner of a wide window, the phone's Legend dialog.
-  // - a wide window: one panel, a section for each layer, the layer drawn on top first (`lpos=over`: the environmental
-  //   layer); side by side names the map each is on. each heading folds its section, so a folded panel is two lines.
+  // - a wide window: one panel, a section for each layer, the layer drawn on top first (the environmental layer when its
+  //   row is above the Atlas layer's); side by side names the map each is on. each heading folds its section, so a folded panel is two lines.
   // - a phone (under 900 px): small tabs, the ARIA tabs pattern (the arrows, Home and End move and choose); the tab
   //   chosen last is kept while the page is open, and the value popup's tabs are the same choice (ui.svelte.ts).
   import type { Snippet } from "svelte";
@@ -37,7 +37,7 @@
 
   let width = $state(typeof window === "undefined" ? 1440 : window.innerWidth);
   const side = $derived(!ui.phone && compareDrawn(sel.lcmp, width) === "side");
-  const parts = $derived(partsInOrder(sel.lpos === "over", !!atlas));
+  const parts = $derived(partsInOrder(store.over, !!atlas));
   const tab = $derived(parts.includes(ui.tab) ? ui.tab : parts[0]);
   const shown = (p: Part) =>
     p === "atlas" ? (store.atlasName() ?? ATLAS_LAYER) : (store.name ?? ENV_LAYER);

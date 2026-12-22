@@ -1,4 +1,4 @@
-// the data layer (0.20.0): a layer from another server drawn under or over the Atlas's own layers, as the places site
+// the environmental layer (0.20.0): a layer from another server drawn with the Atlas's own layers, as the places site
 // draws one under its map. a lazy module: the shell loads it when the link names a layer (`layer=`) or the Layers tool
 // opens, and never on the first load. the files named below without a folder are its plain parts, in src/lib/datalayer/
 // (no svelte import there: tests/state/invariants.test.ts).
@@ -6,7 +6,7 @@
 // - the slot is `@oceanmetrics/map`'s: Copernicus Marine's WMTS tiles (`cmemsSlot`, the palette redrawn by its server)
 //   or an ERDDAP grid's cells (`gridSlot` over the engine's slice, gridSource.ts, a lazy chunk of its own). it is
 //   mounted on a recorder (recorder.ts), never on the map: its sources and layers reach the map in the composed style
-//   (`fragment`, style.ts `dataLayer`), under the Atlas's own layers or over them (`lpos=`), at the opacity of `lop=`.
+//   (`fragment`, style.ts `dataLayer`), where its row of the stack puts it and at its row's opacity (`data-env`, 0.22.0).
 // - an ERDDAP grid is sliced for the places drawn when there are any (the list's places, then the drawn boundaries'
 //   in view: rules.ts `slicePlaces`), each masked by its own place; otherwise for the view, at a stride for the zoom,
 //   sliced again when the view settles somewhere the last slice does not cover (`viewNeedsSlice`).
@@ -46,10 +46,10 @@ import {
 import type { CmemsInfo, CmemsSlot } from "@oceanmetrics/map/cmems";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { gazetteerDataBase } from "../lib/gazetteer/config";
-import type { DataLayerFragment } from "../lib/map/dataLayerPlace";
+import type { DataLayerFragment } from "../lib/map/style";
 import type { PlaceOverlaySpec } from "../lib/map/types";
 import type { Sel } from "../lib/state/types";
-import { opacityOf, type DataLayerKeys } from "../lib/datalayer/link";
+import type { DataLayerKeys } from "../lib/datalayer/link";
 import { createRecorder } from "../lib/datalayer/recorder";
 import {
   slicePlaces,
@@ -60,7 +60,13 @@ import {
   type Sliced,
 } from "../lib/datalayer/rules";
 import type { GridSource, Region, SlicePlace } from "../lib/datalayer/gridSource";
-import { gridValueLines, tileValueLines, type ValueLines } from "../lib/datalayer/together";
+import {
+  envOver,
+  gridValueLines,
+  tileValueLines,
+  type ValueLines,
+} from "../lib/datalayer/together";
+import type { LayerStackEntry } from "../lib/map/layerStack";
 
 /** the pause before a dropped request is asked again (grows with each try: `withRetries`) */
 const RETRY_MS = 1500;
@@ -78,6 +84,8 @@ export interface DataLayerDeps {
   atlasName?: () => string | null;
   /** a Places pick or draw session owns the map's clicks: no value popup then (0.21.0) */
   owned?: () => boolean;
+  /** the layer stack drawn: its row above the Atlas layer's heads the legend and the popup's tabs (0.22.0) */
+  stack?: () => readonly LayerStackEntry[];
 }
 
 /** the legend of the layer drawn: the slot's, its palettes, and a Copernicus Marine layer's own line */
@@ -199,17 +207,16 @@ export class DataLayer {
     });
   }
 
-  /** what the composed style takes: the slot's sources and layers, where they go and their opacity (null: none) */
+  /** what the composed style takes: the slot's sources and layers (null: none); the stack places them */
   get fragment(): DataLayerFragment | null {
     void this.version;
-    const k = this.deps.sel();
     if (!this.slot || !this.recorder.layers.length) return null;
-    return {
-      sources: this.recorder.sources,
-      layers: this.recorder.layers,
-      position: k.lpos === "over" ? "over" : "under",
-      opacity: opacityOf(k),
-    };
+    return { sources: this.recorder.sources, layers: this.recorder.layers };
+  }
+
+  /** drawn over the Atlas layer (its row above the Atlas layer's) */
+  get over(): boolean {
+    return envOver(this.deps.stack?.() ?? []);
   }
 
   /** the ids of the data layer's own layers (the swipe's right side) */

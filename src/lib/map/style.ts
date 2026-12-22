@@ -19,12 +19,6 @@ import {
   type SeaFloorModule,
 } from "./layers/basemap";
 import { SELECTION_COLOR } from "./colors";
-import {
-  placeDataLayer,
-  withOpacity,
-  type DataLayerFragment,
-  type DataLayerRole,
-} from "./dataLayerPlace";
 import { rasterLayer, rasterSource } from "./layers/raster";
 import { rangeLayer, rangeSource } from "./layers/ranges";
 import {
@@ -167,6 +161,9 @@ export const LAYER_ORDER = [
   "basemap-boundaries",
   "basemap-roads",
   "basemap-labels",
+  // 0.22.0: the environmental layer (src/datalayer/), a row of the stack: `data-env`, by default just under the
+  // Atlas layer
+  "env",
   "hex",
   "hex-selected",
   // an `h3` collection's hexagons (the map package's release slot, `lens/collection/h3/`) and the selected one
@@ -214,6 +211,7 @@ const ROLE_GROUP: Partial<Record<LayerRole, LayerGroupId>> = {
   "basemap-boundaries": "basemap-boundaries",
   "basemap-roads": "basemap-roads",
   "basemap-labels": "basemap-labels",
+  env: "data-env",
   raster: "data-raster",
   range: "data-raster",
   overlay: "data-raster",
@@ -244,6 +242,7 @@ const GROUP_ROLES: Record<LayerGroupId, readonly LayerRole[]> = {
   "basemap-boundaries": ["basemap-boundaries"],
   "basemap-roads": ["basemap-roads"],
   "basemap-labels": ["basemap-labels"],
+  "data-env": ["env"],
   "data-raster": [
     "hex",
     "hex-selected",
@@ -353,9 +352,15 @@ export interface ComposeStyleInput {
    * stack's `basemap-bathymetry` row is visible, CARTO's style gets the relief, the isobaths, the undersea names and
    * the land mask, dimmed under a data layer. Absent (not loaded yet, or a caller without it): CARTO's own style. */
   seaFloor?: Pick<SeaFloorModule, "withSeaFloor"> | null;
-  /** 0.20.0, the data layer (`layer=`, src/lib/datalayer/): its slot's sources and layers, spliced in by
-   * `placeDataLayer` (dataLayerPlace.ts) under the Atlas's own layers or over them; absent/`null` for none. */
+  /** 0.20.0, the environmental layer (`layer=`, src/datalayer/): its slot's sources and layers, drawn as the stack's
+   * `data-env` row says (its place, whether it shows, its opacity; 0.22.0); absent/`null` for none. */
   dataLayer?: DataLayerFragment | null;
+}
+
+/** what the environmental layer's slot made, ready for composeStyle (its place and opacity are the stack's) */
+export interface DataLayerFragment {
+  sources: Record<string, SourceSpecification>;
+  layers: LayerSpecification[];
 }
 
 /** does this input draw the sea floor? the Bathymetry row visible, the composer loaded and a basemap at all */
@@ -543,6 +548,14 @@ export function composeStyle(input: ComposeStyleInput): StyleSpecification {
     roled.push(...overlayLayers(spec));
   }
 
+  // 0.22.0: the environmental layer is one more role, so its row's order, visibility and opacity are the stack's. its
+  // slot draws at its own opacity (0.8 for both kinds); that is set to 1 here, so the row's opacity is the one drawn
+  const data = __DATA_LAYER__ ? input.dataLayer : null;
+  if (data?.layers.length) {
+    Object.assign(sources, data.sources);
+    for (const layer of data.layers) roled.push({ role: "env", layer: opaque(layer) });
+  }
+
   if (input.selection) {
     sources[SELECTION_SOURCE_ID] = { type: "geojson", data: input.selection.features };
     roled.push(...selectionLayers(input.selection));
@@ -582,18 +595,7 @@ export function composeStyle(input: ComposeStyleInput): StyleSpecification {
     return { role, layer: applyLayerGroupStyling(layer, styledEntry) };
   });
 
-  let layers = orderLayers(styledRoled, rankForStack(stackEntries.map((e) => e.id)));
-  // 0.20.0: the data layer, spliced into that order (dataLayerPlace.ts: under the Atlas's layers or over them, the
-  // basemap's boundaries and labels above it either way)
-  const data = __DATA_LAYER__ ? input.dataLayer : null;
-  if (data?.layers.length) {
-    Object.assign(sources, data.sources);
-    const roleOf = new Map(styledRoled.map((r) => [r.layer.id, r.role]));
-    layers = placeDataLayer(
-      layers.map((layer) => ({ role: dataLayerRole(roleOf.get(layer.id)), layer })),
-      { layers: data.layers.map((l) => withOpacity(l, data.opacity)), position: data.position },
-    );
-  }
+  const layers = orderLayers(styledRoled, rankForStack(stackEntries.map((e) => e.id)));
 
   const style: StyleSpecification = {
     version: 8,
@@ -619,19 +621,26 @@ export function composeStyle(input: ComposeStyleInput): StyleSpecification {
   return style;
 }
 
+/** the layer with its own opacity paint at 1 (fill, raster, line or circle), the rest as it is */
+function opaque(layer: LayerSpecification): LayerSpecification {
+  const key = (
+    {
+      fill: "fill-opacity",
+      raster: "raster-opacity",
+      line: "line-opacity",
+      circle: "circle-opacity",
+    } as const
+  )[layer.type as "fill"];
+  return key
+    ? ({ ...layer, paint: { ...(layer.paint ?? {}), [key]: 1 } } as LayerSpecification)
+    : layer;
+}
+
 const DATA_GROUP_IDS = new WeakMap<StyleSpecification, string[]>();
 /** 0.20.0: the ids of a composed style's Data group (the lens's own data: a raster, hexagons, a species surface), the
  * data layer's swipe's other side; empty for a style composeStyle did not make */
 export const dataGroupIdsOf = (style: StyleSpecification): string[] =>
   DATA_GROUP_IDS.get(style) ?? [];
-
-/** a layer's place as `placeDataLayer` sees it: the basemap's own groups, the Atlas's Data group, the rest of its layers */
-function dataLayerRole(role: LayerRole | undefined): DataLayerRole {
-  if (!role || role === "background") return "background";
-  const group = ROLE_GROUP[role];
-  if (group === "data-raster") return "data";
-  return group?.startsWith("basemap-") ? (group as DataLayerRole) : "atlas";
-}
 
 /** the narrow slice of MapLibre's `Map` this module needs — so `applyStyle` is unit-testable with
  * a two-line fake and `style.ts` never imports maplibre-gl at runtime. `getStyle` is OPTIONAL: a

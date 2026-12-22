@@ -358,7 +358,7 @@ describe("layers: the R3 layer stack (deltas against the default, via ../map/lay
   it("a reordered + dimmed stack round-trips", () => {
     const loc = {
       search:
-        "?layers=basemap-land,basemap-bathymetry,basemap-boundaries,data-raster:o50,basemap-roads,basemap-labels,data-overlays,data-places",
+        "?layers=basemap-land,basemap-bathymetry,basemap-boundaries,data-env:o80,data-raster:o50,basemap-roads,basemap-labels,data-overlays,data-places",
       hash: "",
     };
     const sel = parseSel(loc);
@@ -366,6 +366,7 @@ describe("layers: the R3 layer stack (deltas against the default, via ../map/lay
       "basemap-land",
       "basemap-bathymetry",
       "basemap-boundaries",
+      "data-env",
       "data-raster",
       "basemap-roads",
       "basemap-labels",

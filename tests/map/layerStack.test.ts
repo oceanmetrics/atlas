@@ -11,6 +11,7 @@ import {
   classifyBasemapLayer,
   DEFAULT_LAYER_STACK,
   defaultLayerStackEntries,
+  ENV_GROUP,
   formatLayerStack,
   isDefaultLayerStack,
   isLayerGroupId,
@@ -24,6 +25,10 @@ import {
   type LayerStackEntry,
   type StyleLikeLayer,
 } from "../../src/lib/map/layerStack";
+
+/** a group's index in the default stack (0.22.0: the Environmental layer's row sits between Place labels and the
+ * Atlas layer, so a move is named by the groups it moves, never by a fixed index) */
+const at = (id: string) => defaultLayerStackEntries().findIndex((e) => e.id === id);
 
 // B1 (blocker, Opus 5.5 review): `applyLayerGroupStyling` used to REPLACE a layer's existing
 // opacity paint value with the stack's own opacity, instead of scaling it -- painting every zone's
@@ -90,10 +95,10 @@ describe("scaleOpacity (B1 fix)", () => {
 });
 
 describe("defaultLayerStackEntries / isDefaultLayerStack", () => {
-  it("every group appears exactly once at full opacity, visible but for the Bathymetry row, which follows the instance", () => {
+  it("every group appears exactly once at full opacity (the Environmental layer at 80 %), visible but for the Bathymetry row, which follows the instance", () => {
     const entries = defaultLayerStackEntries();
     expect(entries.map((e) => e.id)).toEqual([...DEFAULT_LAYER_STACK]);
-    expect(entries.every((e) => e.opacity === 1)).toBe(true);
+    expect(entries.every((e) => e.opacity === (e.id === ENV_GROUP ? 0.8 : 1))).toBe(true);
     expect(entries.filter((e) => e.id !== "basemap-bathymetry").every((e) => e.visible)).toBe(true);
     // oceanmetrics: the GEBCO sea floor on every map (Ben 2026-10-22, instance defaults.bathymetry on)
     expect(entries.find((e) => e.id === "basemap-bathymetry")?.visible).toBe(true);
@@ -230,7 +235,7 @@ describe("normalizeLayerStack", () => {
   // would then rank `data-places` BELOW the raster, painting Selection under everything else.
   it("a complete stack with data-places NOT last is repaired -- moved to the very end", () => {
     const def = defaultLayerStackEntries();
-    const violating = [def[7], ...def.slice(0, 7)]; // data-places moved to the FRONT
+    const violating = [def[def.length - 1], ...def.slice(0, -1)]; // data-places moved to the FRONT
     const out = normalizeLayerStack(violating);
     expect(out.map((e) => e.id)).toEqual([...DEFAULT_LAYER_STACK]);
   });
@@ -410,12 +415,17 @@ describe("parseLayerStack / formatLayerStack (layers= round trip)", () => {
   });
 
   it("a reordered stack round-trips (order is draw order, bottom to top)", () => {
-    const entries = moveLayerStackEntry(defaultLayerStackEntries(), 4, 5); // basemap-labels above data-raster
+    const entries = moveLayerStackEntry(
+      defaultLayerStackEntries(),
+      at("basemap-labels"),
+      at("data-raster"),
+    ); // basemap-labels above data-raster
     expect(entries.map((e) => e.id)).toEqual([
       "basemap-land",
       "basemap-bathymetry",
       "basemap-boundaries",
       "basemap-roads",
+      ENV_GROUP,
       "data-raster",
       "basemap-labels",
       "data-overlays",
@@ -528,6 +538,7 @@ describe("moveLayerStackEntry", () => {
       "basemap-roads",
       "basemap-labels",
       "basemap-land",
+      ENV_GROUP,
       "data-raster",
       "data-overlays",
       "data-places",
@@ -566,13 +577,14 @@ describe("moveLayerStackEntry", () => {
 
   it("basemap groups can still move freely relative to data-raster (only data-places is pinned)", () => {
     const entries = defaultLayerStackEntries();
-    // basemap-labels (index 4) above data-raster (index 5) -- Ben's own example move, still legal.
-    const moved = moveLayerStackEntry(entries, 4, 5);
+    // basemap-labels above data-raster -- Ben's own example move, still legal.
+    const moved = moveLayerStackEntry(entries, at("basemap-labels"), at("data-raster"));
     expect(ids(moved)).toEqual([
       "basemap-land",
       "basemap-bathymetry",
       "basemap-boundaries",
       "basemap-roads",
+      ENV_GROUP,
       "data-raster",
       "basemap-labels",
       "data-overlays",
@@ -645,9 +657,12 @@ describe("moveLayerStackEntryVisible / canMoveLayerStackEntryVisible (D2 fix)", 
     );
   });
 
-  it("basemap-labels (Place labels) 'up' swaps with its real visible neighbour, data-raster (Data)", () => {
+  it("basemap-labels (Place labels) 'up' swaps with its real visible neighbour, the Environmental layer, then the Atlas layer", () => {
     const entries = defaultLayerStackEntries();
-    const next = moveLayerStackEntryVisible(entries, "basemap-labels", "up", LAYER_GROUP_IN_PANEL);
+    const once = moveLayerStackEntryVisible(entries, "basemap-labels", "up", LAYER_GROUP_IN_PANEL);
+    const onceIds = once.map((e) => e.id);
+    expect(onceIds.indexOf("basemap-labels")).toBe(onceIds.indexOf(ENV_GROUP) + 1);
+    const next = moveLayerStackEntryVisible(once, "basemap-labels", "up", LAYER_GROUP_IN_PANEL);
     const labelsIdx = next.findIndex((e) => e.id === "basemap-labels");
     const rasterIdx = next.findIndex((e) => e.id === "data-raster");
     expect(labelsIdx).toBeGreaterThan(rasterIdx); // labels now draws ABOVE the raster
