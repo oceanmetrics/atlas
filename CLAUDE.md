@@ -18,7 +18,8 @@ Brand: "OceanMetrics Atlas", supported by MMA and MBON (Neil's BioTrack collecti
   collections at https://file.marinesensitivity.org/stac/). `src/lens/collection/` is the generic lens.
 - External: MST titiler `https://titiler.marinesensitivity.org` (stock `/cog`), gazetteer
   `https://storage.oceanmetrics.io/gazetteer/` (`index/layers.json`, `<collection>/places.parquet|pmtiles`).
-- Platform packages from npm (`oceanmetrics/platform`): `@oceanmetrics/map` (^0.5.2: the MapLibre setup, the COG
+- Platform packages from npm (`oceanmetrics/platform`): `@oceanmetrics/map` (^0.7.0; since 0.20.0 also the data layer's
+  `/layers`, `/cmems` and `/compare`, below; ^0.5.2 before: the MapLibre setup, the COG
   provider, the h3 release slot with its tile costs (`stats()`) and `speciesForCell`, and since 0.19.0 the legend's colour
   scale: `src/lib/ui/Legend.svelte` draws `<om-ramp>` from `@oceanmetrics/map/ramp/define`, a lazy import, the scale of the
   places pages and the Dashboards Map too; the histogram goes in its `above` slot, the click in its `marker`, and the Atlas's
@@ -27,6 +28,34 @@ Brand: "OceanMetrics Atlas", supported by MMA and MBON (Neil's BioTrack collecti
   `src/lib/gazetteer/resolve.ts`, a dynamic import, elsewhere `import type` only, except its `alias` subpath (no imports), read by
   the URL parse through `src/lib/gazetteer/alias.ts`) and `@oceanmetrics/catalog` (^0.6.0: the
   `storage` subpath, the one rule for the storage host, `src/lib/catalog/storage.ts`; the `schemas/*.schema.json` the pipeline's profiles read). No vendored client.
+  `@oceanmetrics/engine` (^0.4.0: the data layer's ERDDAP slice, a lazy chunk) and `@oceanmetrics/nav` (^0.6.0: the bar, and
+  `/fresh` `reloadOnStaleChunks()`, a static import first in every HTML entry: `main.ts`, `catalog-main.ts`, `report-main.ts`).
+- **The data layer** (0.20.0; the oceanmetrics instance, the `dataLayer` capability, `__DATA_LAYER__`): Layers -> Data
+  layer, a layer from another server under or over the Atlas's own (README "The data layer").
+  - The Svelte parts are `src/datalayer/`: the store `store.svelte.ts`, the section, the stage (legend, swipe, side by
+    side) and the URL form. They are loaded by `loadDataLayer` of `virtual:instance-modules`, never imported by the shell.
+  - The plain parts are `src/lib/datalayer/`, which imports no svelte:
+    - `link.ts`: the link keys `layer src lvl lt lpal lop lpos lcmp swipe`. They are static, read by the codec.
+    - `rules.ts`: the places a grid is sliced for, the view's box and stride, the sliced line, the host note, the compare
+      by width, the swipe's range.
+    - `split.ts`: the side-by-side split and paddings, static.
+    - `recorder.ts`: what a slot mounts on.
+    - `gridSource.ts`: the engine's slice, a lazy chunk with DuckDB.
+    - `urlLayer.ts`: the URL reader, a lazy chunk.
+  - The slot (`cmemsSlot`, or `gridSlot` over the slice) is mounted on the recorder, never on the map. Its sources and
+    layers go into the one composed style through `composeStyle`'s `dataLayer` fragment (`src/lib/map/dataLayerPlace.ts`):
+    under the Atlas's layers (above the land), or after its last Data-group layer. Basemap boundaries and labels below
+    it are lifted above it. Its opacity is the layer's own paint.
+  - A slice's GeoJSON reaches MapLibre's worker as an `omslice://<n>` url (the recorder's protocol; the last 4 kept), so
+    the style queue never copies the cells.
+  - The swipe's two scissor layers (`@oceanmetrics/map/compare` `swipeScissor`) are the one `addLayer` after load besides
+    terra-draw's. They are custom layers, absent from `serialize()`, so the stage re-places them after every applied
+    style (`MapHandle.onStyleApplied`).
+  - Side by side is a second `createMap` synced by `syncMaps`, made only while it is on, at 900 px wide or more. The
+    stage's `--split` halves the open part (`splitStage`), and the shell's padding and the stage measure the stage, not
+    the map element.
+  - An ERDDAP view slice asks each slab at the stride (`strideUrl`: the engine writes `%5B(lo):1:(hi)%5D`), and keys on
+    axes strided from index 0. Its regression test is in `tests/datalayer/rules.test.ts`.
 
 ## Commands
 
@@ -67,7 +96,8 @@ uv run pipeline/build.py build --collection catalog; pipeline/publish.sh --only 
 - Pins: `@duckdb/duckdb-wasm` 1.32.0, `maplibre-gl` ^6.13.0 (the `@oceanmetrics/map` peer range), upload parsers
   pinned; see `package.json` `pinReasons`. `map.ts` calls `@oceanmetrics/map`'s `setupMapLibre` once (worker,
   `pmtiles://`, lazy `cog://`); worker chunks are named `.mjs` (`vite.config.ts`).
-- Size budget 450 KB gzip static path + 150 KB workers. Lazy modules stay dynamic imports.
+- Size budget 452 KB gzip static path (450 until 0.20.0: the data layer and nav's stale-chunk reload, `scripts/size-budget-core.mjs`
+  has the bytes) + 150 KB workers; MarineSensitivity 477. Lazy modules stay dynamic imports.
 - Every gate ships with a seeded fault that proves it can fail. A bug fix adds a named regression test.
 - **The place picker** is `<om-place-picker>` of `@oceanmetrics/places-ui` (npm, ^0.3.1 since 0.16.0; the element since 0.14.0; source in
   `oceanmetrics/platform` `packages/places-ui`; `docs/gazetteer-places.md` "The place picker"): one dialog for the Layers
@@ -227,9 +257,10 @@ mark?, label?, changes_href? }`; `NAV` (`lib/brand/instance.ts`) is `null` for `
   A gazetteer place cut at the antimeridian is framed as one place within 1e-3 degrees (`geo/antimeridian.ts` `joinCutParts`
   in `resolveGazPlace`; the client's own test is exact to 1e-6, which missed `BOEM:PA:ALB`) and outlined without the edges its
   parts share on 180 (`outlineWithoutCut`; `selection-line` skips a feature marked `outline: false`), 0.17.0.
-- The two instances: `oceanmetrics` (Collections, Species; Layers · Details · Summarize; index, catalog; 450/150 KB) and
+- The two instances: `oceanmetrics` (Collections, Species; Layers · Details · Summarize; index, catalog; the data layer; 452/150 KB) and
   `marinesensitivity` (Scores, Species; Layers · Details · Summarize · Report; index, report; the marine-atlas release registry with the access
-  gate; the MMA seal; 472/150 KB (470 plus 2 for the registry lens's copy assets; CI measures 1.4 KB over a laptop), raised from 0.10.93's 460 because this codebase carries maplibre-gl 6.15 (the
+  gate; the MMA seal; no data layer; 477/150 KB (470 plus 2 for the registry lens's copy assets, then 474, 475, 476 for shared shell code, 477 in
+  0.20.0 for nav's stale-chunk reload; CI measures about 0.4 % over a laptop), raised from 0.10.93's 460 because this codebase carries maplibre-gl 6.15 (the
   `@oceanmetrics/map` peer range, about 10 KB gzip over 0.10.93's 6.10) and the shared Place layers). Both build from
   `.github/workflows/build-instance.yml`; MarineSensitivity/atlas calls it at a pinned tag (`docs/mst-thin-repo.md`).
 

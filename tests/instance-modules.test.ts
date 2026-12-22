@@ -96,6 +96,7 @@ describe("the generated virtual:instance-modules", () => {
       __SEAL__: false,
       __NAV__: true,
       __TRY_THESE__: true,
+      __DATA_LAYER__: true,
     });
     expect(instanceFlags(MST)).toEqual({
       __LENS_SCORES__: true,
@@ -108,6 +109,8 @@ describe("the generated virtual:instance-modules", () => {
       __SEAL__: true,
       __NAV__: false,
       __TRY_THESE__: false,
+      // 0.20.0: no data layer (its static path, 474.1 of 476 KB, has no room for the link keys and the placement)
+      __DATA_LAYER__: false,
     });
     // regression (0.18.0): Summarize alone does not turn the place search on where `places.search` is false
     expect(
@@ -158,7 +161,7 @@ describe("the shell reaches instance-only code through the table alone", () => {
   // the MST modules the table owns (scores lens, report, release registry, analysis): Shell.svelte
   // may not import them statically or dynamically; it gets them from `virtual:instance-modules`
   const OWNED_DIRS =
-    /["'](\.\.\/lens\/(scores|collection)\/[^"']*|\.\.\/report\/[^"']*|\.\.\/lib\/analysis\/[^"']*|\.\.\/lib\/report\/[^"']*|\.\.\/lib\/release\/(?!mst)[^"']*|\.\/ReportPane\.svelte|\.\/reportTool)["']/g;
+    /["'](\.\.\/lens\/(scores|collection)\/[^"']*|\.\.\/report\/[^"']*|\.\.\/lib\/analysis\/[^"']*|\.\.\/lib\/report\/[^"']*|\.\.\/lib\/release\/(?!mst)[^"']*|\.\.\/datalayer\/[^"']*|\.\/ReportPane\.svelte|\.\/reportTool)["']/g;
 
   /** the import specifiers of `src` that name a table-owned module (type-only imports allowed). */
   const ownedImports = (src: string) =>
@@ -184,6 +187,12 @@ describe("the shell reaches instance-only code through the table alone", () => {
     expect(ownedImports(seeded)).toEqual(['"../lens/scores/state.svelte"']);
     expect(ownedImports('const m = await import("../report/data");')).toEqual(['"../report/data"']);
   });
+
+  it("SEEDED FAULT: the data layer's module loaded directly, not through the table, is caught (0.20.0)", () => {
+    expect(ownedImports('void import("../datalayer/shell").then((m) => m);')).toEqual([
+      '"../datalayer/shell"',
+    ]);
+  });
 });
 
 // --- scripts/check-instance-dist.mjs, over synthetic dists -------------------------------------
@@ -207,6 +216,7 @@ const OM_TEXT = [
   "<om-nav",
   "om-nav-search",
   "OBIS species richness on the globe",
+  'data-testid="data-layer"',
 ].join(";");
 const MST_TEXT = [
   'data-testid="scores-legend"',
@@ -288,8 +298,22 @@ describe("check-instance-dist over synthetic dists", () => {
     );
     expect(instanceDistProblems(none, OM)).toEqual([
       'capabilities.tryThese: its marker "OBIS species richness on the globe" is not in the build',
+      'capabilities.dataLayer: its marker "data-testid="data-layer"" is not in the build',
       'capabilities.nav: its marker "<om-nav" is not in the build',
       'capabilities.nav: its marker "om-nav-search" is not in the build',
+    ]);
+  });
+
+  it("SEEDED FAULT: the data layer in a marinesensitivity dist fails (0.20.0)", () => {
+    const bad = fakeDist(
+      "mst-dl-bad",
+      ["index.html", "report.html"],
+      ["index.html", "src/lens/scores/shell.ts", "src/datalayer/store.svelte.ts"],
+      `${MST_TEXT};data-testid="data-layer"`,
+    );
+    expect(instanceDistProblems(bad, MST)).toEqual([
+      "capabilities.dataLayer: src/datalayer/store.svelte.ts is in the build",
+      'capabilities.dataLayer: its marker "data-testid="data-layer"" is in assets/x.js',
     ]);
   });
 

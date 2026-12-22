@@ -5,6 +5,10 @@
 // both the placeholder and the real DOM present at once. Every geometry-relevant class the skeleton
 // used (src/shell/shell.css) is the SAME file src/shell/Shell.svelte imports, so the swap does not
 // move or resize anything the CLS gate (e2e/shell.cls.spec.ts) watches.
+// 0.20.0: a lazy chunk of an older build that 404s after a deploy reloads the page once (@oceanmetrics/nav/fresh),
+// set up before anything else of the page runs
+import { reloadOnStaleChunks } from "@oceanmetrics/nav/fresh";
+reloadOnStaleChunks();
 import { mount } from "svelte";
 import Shell from "./shell/Shell.svelte";
 

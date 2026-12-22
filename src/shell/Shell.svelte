@@ -82,6 +82,7 @@
   } from "../lib/state/types";
   import { createMap, type MapHandle } from "../lib/map/map";
   import { composeStyle, drawsSeaFloor, BASEMAP_LAYER_PREFIX } from "../lib/map/style";
+  import { splitStage } from "../lib/datalayer/split";
   import { tallyCounts, tallyRasters, type RasterOrigin } from "../lib/raster/drawTally";
   // R3 (round-2 plan §5 U4): the layer stack — resolved here (the SAME resolved object both
   // `composeStyleInput` and each lens's `LayersPanel` mount read, per this task's own instructions
@@ -106,6 +107,7 @@
     loadRelease,
     loadReport,
     loadScores,
+    loadDataLayer,
   } from "virtual:instance-modules";
   import {
     FALLBACK_FULL_STUDY_AREA,
@@ -190,7 +192,7 @@
   // dynamic import() -- see `beginTour()` below and that file's own header.
   import { tourStepsForLens, type TourActions } from "./tour";
   import { LENS_LABEL } from "./lenses";
-  import type { Lens } from "../lib/state/types";
+  import type { Lens, Sel } from "../lib/state/types";
 
   const selStore = createSelStore(location);
   const sel = selStore.sel;
@@ -1281,8 +1283,10 @@
     mapHandle = handle;
     // WP13: re-measure once the map has loaded (the estimate above came from localStorage and the
     // window), without easing so the first view does not shift twice; later settles ease 250 ms.
+    // 0.20.0: the stage is measured, not the map: the two are one box except side by side, where the map is the left part
+    const stageBox = () => (mapEl?.parentElement ?? mapEl)?.getBoundingClientRect();
     handle.map.once("load", () => {
-      const r = mapEl?.getBoundingClientRect();
+      const r = stageBox();
       if (r && r.width > 0) {
         stageW = Math.round(r.width);
         stageH = Math.round(r.height);
@@ -1294,13 +1298,13 @@
       padEase = true;
     });
     const stageObserver = new ResizeObserver(() => {
-      const r = mapEl?.getBoundingClientRect();
+      const r = stageBox();
       if (!r) return;
       stageW = Math.round(r.width);
       stageH = Math.round(r.height);
       stageTop = Math.round(r.top);
     });
-    stageObserver.observe(mapEl);
+    stageObserver.observe(mapEl.parentElement ?? mapEl);
     const holdPointer = () => (pointerHeld = true);
     const releasePointer = () => (pointerHeld = false);
     window.addEventListener("pointerdown", holdPointer, true);
@@ -1391,7 +1395,7 @@
     const w = stageW;
     const h = stageH;
     if (!(w > 0 && h > 0)) return;
-    handle.setPadding(currentLivePadding(w, h), { animate: padEase });
+    handle.setPadding(dataLayerSplit?.main ?? currentLivePadding(w, h), { animate: padEase });
   });
 
   // P2 round 2 (orchestrator, real-build eyes-on, 2026-09-24): "the fit must use the free area
@@ -1448,6 +1452,48 @@
     );
     mapHandle.flyTo({ ...area, lon: fit.center[0], lat: fit.center[1], zoom: fit.zoom });
   });
+
+  // 0.20.0, the data layer (src/datalayer/, its rules in src/lib/datalayer/; an instance with `dataLayer`,
+  // `__DATA_LAYER__`): a layer from another server, under or over the Atlas's own. its module is loaded when the link
+  // names one or the Layers tool opens; nothing of it is on the first load
+  type DataLayerModule = Awaited<ReturnType<NonNullable<typeof loadDataLayer>>>;
+  let dataLayerMod = $state.raw<DataLayerModule | null>(null);
+  let dataLayer = $state.raw<ReturnType<DataLayerModule["createDataLayer"]> | null>(null);
+  $effect(() => {
+    if (
+      !__DATA_LAYER__ ||
+      !loadDataLayer ||
+      dataLayerMod ||
+      !(sel.layer || activeTool === "layers")
+    )
+      return;
+    void loadDataLayer()
+      .then((m) => (dataLayerMod = m))
+      .catch(() => {});
+  });
+  $effect(() => {
+    const m = dataLayerMod;
+    if (!m || untrack(() => dataLayer)) return;
+    dataLayer = m.createDataLayer({
+      sel: () => sel,
+      set: (patch) => selStore.set(patch),
+      map: () => mapHandle?.map ?? null,
+      boundaries: () => placesMap.overlays.specs,
+    });
+  });
+  // the window's width (set below, with its height, for the feedback form and the compare)
+  let viewportW = $state(0);
+  // side by side draws the data layer on a second map, in a window wide enough for two
+  // (`@oceanmetrics/map/compare` SIDE_BY_SIDE_MIN_WIDTH, 900 px; narrower, the swipe)
+  const dataLayerSide = $derived(
+    __DATA_LAYER__ && sel.lcmp === "side" && !!sel.layer && viewportW >= 900,
+  );
+  // side by side: the open part of the stage halved, each map padded for the chrome on its own side (split.ts)
+  const dataLayerSplit = $derived(
+    __DATA_LAYER__ && dataLayerSide && stageW > 0
+      ? splitStage(currentLivePadding(stageW, stageH), stageW)
+      : null,
+  );
 
   // one composed style, re-applied with setStyle(diff:true) whenever theme, projection, the
   // release's zone units, OR (species lens only) the layer on screen changes -- never addLayer()
@@ -1628,14 +1674,18 @@
         : null,
     layerStack,
     seaFloor,
+    // 0.20.0: the data layer (`layer=`), on this map unless side by side draws it on a second one
+    dataLayer: __DATA_LAYER__ && dataLayer && !dataLayerSide ? dataLayer.fragment : null,
   });
   // the credit line names GEBCO and the gazetteer while the sea floor draws
   const mapAttribution = $derived(
     basemapAttribution(drawsSeaFloor(composeStyleInput) ? seaFloor : null),
   );
 
+  // the composed style of the Atlas's map, kept so the data layer's swipe can read its Data group's ids
+  const mainStyle = $derived(composeStyle(composeStyleInput));
   $effect(() => {
-    mapHandle?.applyStyle(composeStyle(composeStyleInput));
+    mapHandle?.applyStyle(mainStyle);
   });
 
   // build week 6 step 5: every raster the style has drawn this visit, by who drew it (the browser's `cog://` or
@@ -1672,7 +1722,6 @@
   // --- "Report a problem" -> a prefilled GitHub issue, zero backend -------------------------------
   // `viewport` is the one field with no existing reactive source (unlike lens/ver/theme, all read
   // off `sel`/`earlyVersion`/`resolvedTheme` below) -- tracked the same way `isPhone` above is.
-  let viewportW = $state(0);
   let viewportH = $state(0);
   onMount(() => {
     function measure() {
@@ -2388,9 +2437,12 @@
 <main
   class="stage"
   id="stage"
+  data-split={__DATA_LAYER__ && dataLayerSide ? "" : undefined}
   data-panel-dock={isPhone ? undefined : panelGeom.dock}
   data-panel-maximized={isPhone ? undefined : panelGeom.maximized}
-  style={isPhone ? undefined : `--panel-size: ${panelGeom.size}px`}
+  style={isPhone
+    ? undefined
+    : `--panel-size: ${panelGeom.size}px${dataLayerSplit ? `; --split: ${dataLayerSplit.split}px` : ""}`}
 >
   <!-- P round 2 fix (CI run 36070452831, Ben's report): this used to render OUTSIDE `.stage`, a
        `position: fixed` overlay pinned to the viewport's top edge -- which put it ON TOP of
@@ -2429,6 +2481,21 @@
        blocks a click meant for the map underneath, and being `position: absolute` it never shifts
        a sibling box when it appears/disappears (the shell.cls CLS budget is about elements that
        MOVE, not ones added/removed on top of an unrelated canvas). -->
+  {#if __DATA_LAYER__ && dataLayerMod && dataLayer && sel.layer}
+    <!-- 0.20.0: the data layer's legend, its swipe, and the side-by-side map -->
+    {@const Stage = dataLayerMod.DataLayerStage}
+    <Stage
+      store={dataLayer}
+      {sel}
+      set={(patch: Partial<Sel>) => selStore.set(patch)}
+      mapHandle={mapHandle ?? null}
+      mainStyle={() => mainStyle}
+      styleInput={() => composeStyleInput}
+      sidePadding={() => dataLayerSplit?.side ?? null}
+      theme={resolvedTheme}
+      projection={sel.proj}
+    />
+  {/if}
   {#if mapLoading}
     <div class="map-loading-overlay" data-testid="map-loading">
       <Honeycomb label="Map loading" announceOnMount={false} />
@@ -2739,6 +2806,11 @@
         {/if}
       {:else}
         <p>{TOOL_BODY[activeTool]}</p>
+      {/if}
+      {#if __DATA_LAYER__ && activeTool === "layers" && dataLayerMod && dataLayer}
+        <!-- 0.20.0: the data layer, on every lens's Layers tool -->
+        {@const Section = dataLayerMod.DataLayerSection}
+        <Section store={dataLayer} {sel} set={(patch: Partial<Sel>) => selStore.set(patch)} />
       {/if}
     {/snippet}
     {#if isPhone}

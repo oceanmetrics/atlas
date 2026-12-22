@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.20.0 (2026-12-22)
+
+- **A data layer in the Atlas, as on the places site.** Layers -> Data layer draws a layer from another server with the
+  Atlas's own:
+  - From the menu: a Copernicus Marine product or an ERDDAP grid, with its month or day and its depth.
+  - From **Add a layer from a URL**: an ERDDAP griddap page or a Copernicus Marine product, with its variable and depth
+    pickers. A tabledap address is refused, and the form says why.
+  - The legend is `<om-ramp>` with its palette menu. It gives the period, the depth, the range and where the cells come from.
+  - The section gives the source's credit and licence, and says that Ocean Metrics does not host the data.
+  - Copernicus Marine draws as its own WMTS tiles (`cmemsSlot`); its server redraws them in the palette chosen.
+  - An ERDDAP grid is sliced in the browser by the engine (DuckDB-WASM), never through ERDDAP's WMS:
+    - with places drawn (the place list's, then the boundaries' in view, at most 12), one slice per place, each cut to
+      its own boundary;
+    - with none, the view's box at a stride that keeps it under 40,000 cells, sliced again when the view settles outside it;
+    - the legend says which.
+- **Opacity, order and compare.**
+  - Opacity: a 0 to 100 % slider, the same control as the Atlas's layers.
+  - Order: under the Atlas's layers (the default) or over them. Place boundaries and labels stay on top either way.
+  - Compare, Off by default:
+    - **Swipe**: a divider dragged by the pointer, or moved by the arrow keys (Shift for small steps), Page Up/Down,
+      Home and End. It rests in the part of the map the panel leaves open.
+    - **Side by side**: a second map, synced, with the Atlas's layers on the left and the data layer on the right, each
+      with its own legend. The two maps split the open part of the stage. It is offered from 900 px wide; narrower,
+      the section offers the swipe alone and says why. The second map exists only while side by side is on. Measured:
+      its first paint in 0.6 to 1.1 s, two WebGL contexts while it is on.
+- **The link keeps all of it**: `layer=`, `src=`, `lvl=`, `lt=`, `lpal=`, `lop=`, `lpos=over`, `lcmp=swipe|side` and
+  `swipe=`. Places' own names are used where the Atlas's grammar had them free. The period is `lt` because `t` is the
+  report title, and the palette is `lpal` because `pal` is the Atlas's own. Reopening a link gives the same layer,
+  period, depth, palette, opacity, order and compare.
+- **Only the oceanmetrics instance has it.** It is the capability `dataLayer` of the module table, behind the build flag
+  `__DATA_LAYER__`. MarineSensitivity's static path has no room for it.
+- **A page of an older build reloads once when a lazy chunk is gone after a deploy.** This uses `@oceanmetrics/nav` 0.6.0's
+  `reloadOnStaleChunks()`, a static import first in every HTML entry (`main.ts`, `catalog-main.ts`, `report-main.ts`),
+  in both instances.
+- Regression test: an ERDDAP request at a stride. The rule once looked for an encoded colon; the engine writes `:1:`, so
+  a zoomed-out MUR view asked for 46 million cells and hung the page.
+- The shell measures the stage, not the map, for its padding. The two are one box except side by side.
+- **Sizes: the budget lines rise.** Ocean Metrics goes from 450 to 452 KB and MarineSensitivity from 476 to 477 KB.
+  - Ocean Metrics: 446.3 to 449.5 KB on a laptop, about 451.4 in CI (CI's gzip reads about 0.4 % higher). Of the 3.2 KB:
+    - the shell's wiring, the style's placement, the stage's split and the stale-chunk reload: about 1.5 KB;
+    - the link keys' codec: 1.06 KB, as two shared chunks;
+    - the map package's `defaultRampFor` and `parseLayerKey`: about 0.5 KB. They are used only by the lazy chunks, but they
+      land in that package's modules already on the static path.
+  - MarineSensitivity: 474.1 to 474.7 KB (about 476.1 in CI). The reload is 0.3 KB of it.
+  - The lazy chunks (gzip): the data layer's shell 16.1 KB, the ERDDAP slice 12.3 KB, the URL reader 5.4 KB, Copernicus
+    Marine 10.4 KB.
+- `@oceanmetrics/map` ^0.7.0, `@oceanmetrics/engine` ^0.4.0 and `@oceanmetrics/nav` ^0.6.0.
+
 ## 0.19.1 (2026-12-22)
 
 - `@oceanmetrics/map` 0.5.2: the legend's colour scale keeps its colours in Windows high contrast (forced colors), where
