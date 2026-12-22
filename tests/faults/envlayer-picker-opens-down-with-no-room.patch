@@ -1,8 +1,8 @@
 diff --git a/src/lib/ui/popoverPlace.ts b/src/lib/ui/popoverPlace.ts
-index 4c2e4fe6..30538716 100644
+index e2907884..fc6b30e3 100644
 --- a/src/lib/ui/popoverPlace.ts
 +++ b/src/lib/ui/popoverPlace.ts
-@@ -26,6 +26,6 @@ export function popoverPlace(
+@@ -27,6 +27,6 @@ export function popoverPlace(
  ): PopoverPlace {
    const below = room.bottom - trigger.bottom - 2 * POPOVER_EDGE_MARGIN;
    const above = trigger.top - room.top - 2 * POPOVER_EDGE_MARGIN;
