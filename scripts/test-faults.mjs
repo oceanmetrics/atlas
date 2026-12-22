@@ -1442,6 +1442,41 @@ export const FAULTS = [
       "at zoom 2 makes the reader wait 25 s for ERDDAP's strided read",
     gate: ["npx", "vitest", "run", "tests/datalayer/rules.test.ts", "-t", "viewHeld"],
   },
+  {
+    id: "envlayer-popup-own-without-value",
+    patch: "tests/faults/envlayer-popup-own-without-value.patch",
+    describe:
+      "valuePlace() opens the value's own popup without a value -- a click outside the slice, on land or while the view is held opens an empty popup over a map that shows nothing there",
+    gate: ["npx", "vitest", "run", "tests/datalayer/together.test.ts", "-t", "valuePlace"],
+  },
+  {
+    id: "envlayer-joins-hover-popup",
+    patch: "tests/faults/envlayer-joins-hover-popup.patch",
+    describe:
+      "isClickPopup() takes any Atlas popup -- the value joins a hover popup, which closes when the pointer moves, and the click's own popup never gets it",
+    gate: ["npx", "vitest", "run", "tests/datalayer/together.test.ts", "-t", "isClickPopup"],
+  },
+  {
+    id: "envlayer-legend-order-ignores-over",
+    patch: "tests/faults/envlayer-legend-order-ignores-over.patch",
+    describe:
+      "partsInOrder() ignores the order -- drawn over the Atlas's layers, the environmental layer is still listed second, so the legend no longer reads top first",
+    gate: ["npx", "vitest", "run", "tests/datalayer/together.test.ts", "-t", "partsInOrder"],
+  },
+  {
+    id: "envlayer-share-in-view-slice",
+    patch: "tests/faults/envlayer-share-in-view-slice.patch",
+    describe:
+      "gridValueLines() says a cell's share inside the place for a view slice -- the share is of the view's box, not a place, and the popup says '100 % of this cell is inside the place' with no place drawn",
+    gate: ["npx", "vitest", "run", "tests/datalayer/together.test.ts", "-t", "gridValueLines"],
+  },
+  {
+    id: "atlas-row-named-data",
+    patch: "tests/faults/atlas-row-named-data.patch",
+    describe:
+      "the Atlas's own row is named 'Data' again -- the Layers panel shows two rows read as 'Data' (the row and the environmental layer's old name), the confusion Ben reported on 0.20.0",
+    gate: ["npx", "vitest", "run", "tests/datalayer/together.test.ts", "-t", "the two names"],
+  },
 ];
 
 /** usability B1: a fault whose gate boots a real DuckDB-WASM needs the gitignored extension mirror
