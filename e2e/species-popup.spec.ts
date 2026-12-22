@@ -167,12 +167,13 @@ test("the species legend shows the layer histogram; a click adds a marker at the
   });
   const legend = page.getByTestId("species-legend");
   await expect(legend.getByTestId("legend-histogram")).toBeVisible({ timeout: 15_000 });
-  await expect(legend.getByTestId("legend-marker")).toHaveCount(0);
+  // the marker is <om-ramp>'s (map 0.5.2, in its shadow root, which Playwright's CSS reaches): hidden until a click
+  await expect(legend.locator("om-ramp .marker:not([hidden])")).toHaveCount(0);
   expect(urls.length).toBeGreaterThan(0);
   expect(urls[0]).toContain("histogram_range=");
 
   await fireMapClick(page, { lng: -70, lat: 40 });
   await expect(page.locator(".atlas-popup")).toContainText("Value: 50", { timeout: 15_000 });
-  await expect(legend.getByTestId("legend-marker")).toContainText("50");
+  await expect(legend.locator("om-ramp .marker:not([hidden])")).toContainText("50");
   await expect(page.locator(".atlas-popup svg")).toHaveCount(0);
 });

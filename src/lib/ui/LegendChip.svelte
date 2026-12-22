@@ -121,6 +121,9 @@
      and a description paragraph (below) fills real space when one is published. */
   .legend-modal-body {
     position: relative;
+    /* the legend (Legend.svelte) as wide as the dialog's body: a definite width (the dialog shrinks to fit its
+       content, so a percentage would collapse); its scale is as long as the phone allows */
+    --legend-width: calc(min(560px, 100vw - var(--space-6)) - 2 * var(--space-4) - 2px);
   }
 
   .legend-description {
@@ -131,8 +134,13 @@
 
   /* P1 fix: see the template comment above `<Modal>` -- reaches into the reused child components'
      own scoped root class to drop their desktop `position: absolute` placement inside this modal. */
+  /* every lens's legend, the Collections lens's too (it was missing, so the phone's dialog in the default lens was
+     empty: regression `legend-chip-every-lens`, tests/lib/ui/legendChip.test.ts) */
   .legend-modal-body :global(.scores-legend),
-  .legend-modal-body :global(.species-legend) {
+  .legend-modal-body :global(.species-legend),
+  .legend-modal-body :global(.collection-legend) {
     position: static;
+    padding: 0;
+    box-shadow: none;
   }
 </style>

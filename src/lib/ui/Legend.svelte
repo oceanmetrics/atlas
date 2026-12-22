@@ -4,8 +4,14 @@
   // this component only renders whatever LegendStop[] it is handed. A continuous ramp cannot meet
   // 3:1 stop-to-stop (spec.md §8), which is why it is labelled with tick VALUES rather than relying
   // on color alone.
-  import { legendTicks, colorForValue, type LegendStop } from "../raster/ramps";
+  //
+  // since 0.19.0 the bar, its ticks and the marker are @oceanmetrics/map's <om-ramp> (map 0.5.2), the scale of the places
+  // pages and the Dashboards Map too: one look for a colour scale across the platform. the histogram rides in its `above`
+  // slot. the element is defined by a chunk of its own (`@oceanmetrics/map/ramp/define`), loaded with the first legend.
+  // the palette is chosen in the Layers panel (the release's palettes, boot.json), so the scale offers no menu here.
+  import { colorForValue, type LegendStop } from "../raster/ramps";
   import { formatMarkerValue, histogramBars, markerX, type Histogram } from "../map/density";
+  import { tickCount, tickUnit } from "./legendScale";
   import { uid } from "./uid";
 
   interface Props {
@@ -45,8 +51,14 @@
     histogram = null,
     marker = null,
   }: Props = $props();
-  const gradient = $derived(`linear-gradient(to right, ${stops.map((s) => s.color).join(", ")})`);
-  const tickStops = $derived(legendTicks(stops, ticks));
+  // the element: defined once, lazily; its number format is a property (a function), set on the element itself
+  let scale = $state<HTMLElement | undefined>();
+  $effect(() => {
+    import("@oceanmetrics/map/ramp/define").catch(() => {});
+  });
+  $effect(() => {
+    if (scale) (scale as HTMLElement & { format: (v: number) => string }).format = formatValue;
+  });
   // the ramp's only accessible name: states the quantity (title) and both endpoints, with units --
   // a continuous ramp cannot meet 3:1 stop-to-stop (spec.md §8), so this IS the text equivalent
   // (SC 1.1.1), not merely a decorative caption.
@@ -94,54 +106,57 @@
   {#if subtitle}
     <p class="legend-subtitle">{subtitle}</p>
   {/if}
-  <div class="chart" class:has-marker={markerFrac !== null} data-testid="legend-chart">
-    {#if bars.length}
-      <svg
-        class="hist"
-        data-testid="legend-histogram"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={histogramName}
-      >
-        {#each bars as b, i (i)}
-          <rect
-            x={b.x * 100}
-            y={100 - b.h * 100}
-            width={b.w * 100}
-            height={b.h * 100}
-            fill={b.color}
-          />
-        {/each}
-      </svg>
-    {/if}
-    <div class="ramp" role="img" aria-label={rampName} style="background: {gradient}"></div>
-    {#if markerFrac !== null}
-      <div
-        class="marker"
-        data-testid="legend-marker"
-        style="left: {markerFrac * 100}%"
-        class:marker-start={markerFrac < 0.12}
-        class:marker-end={markerFrac > 0.88}
-        aria-hidden="true"
-      >
-        <span class="marker-label">{markerLabel}</span>
-      </div>
-    {/if}
-  </div>
+  {#if stops.length === 0}
+    <div class="ramp-none" role="img" aria-label={rampName}></div>
+  {:else}
+    <om-ramp
+      bind:this={scale}
+      class="scale"
+      data-testid="legend-chart"
+      label={title}
+      colors={stops.map((s) => s.color).join(",")}
+      min={stops[0].value}
+      max={stops[stops.length - 1].value}
+      units={tickUnit(unit)}
+      ticks={tickCount(ticks)}
+      marker={markerFrac !== null && marker != null ? marker : undefined}
+      marker-label={markerFrac !== null ? markerLabel : undefined}
+    >
+      {#if bars.length}
+        <div slot="above">
+          <svg
+            class="hist"
+            data-testid="legend-histogram"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            role="img"
+            aria-label={histogramName}
+          >
+            {#each bars as b, i (i)}
+              <rect
+                x={b.x * 100}
+                y={100 - b.h * 100}
+                width={b.w * 100}
+                height={b.h * 100}
+                fill={b.color}
+              />
+            {/each}
+          </svg>
+        </div>
+      {/if}
+    </om-ramp>
+  {/if}
   {#if markerFrac !== null}
     <span class="sr-only">Clicked value: {markerLabel} {unit}</span>
   {/if}
-  <div class="ramp-ticks" aria-hidden="true">
-    {#each tickStops as s, i (i)}
-      <span>{formatValue(s.value)}</span>
-    {/each}
-  </div>
 </div>
 
 <style>
+  /* 320px on the map (was 280px: a longer bar, Ben 2026-12-22), never wider than its container; the phone's legend
+     dialog sets --legend-width to its own width (LegendChip.svelte) */
   .legend {
-    width: 280px;
+    width: var(--legend-width, 320px);
+    max-width: 100%;
     font-size: var(--text-xs);
   }
 
@@ -156,19 +171,9 @@
     font-size: var(--text-xs);
   }
 
-  .ramp {
-    height: 10px;
-    border-radius: var(--radius-pill);
-  }
-
-  /* R4-A: histogram above the ramp on the same x-axis; the marker is one absolutely positioned
-     line through both, its label riding above the chart. */
-  .chart {
-    position: relative;
-  }
-
-  .chart.has-marker {
-    padding-top: 16px;
+  /* the element's bar, ticks and marker; the Atlas's text size and border token (map 0.5.2 reads --border-control) */
+  .scale {
+    --om-ramp-font-size: var(--text-xs);
   }
 
   .hist {
@@ -178,37 +183,8 @@
     margin-bottom: 2px;
   }
 
-  .marker {
-    position: absolute;
-    top: 16px;
-    bottom: 0;
-    width: 0;
-    border-left: 2px solid var(--text-primary);
-    /* a thin halo so the line reads over dark and light bars alike */
-    filter: drop-shadow(0 0 1px var(--surface-raised));
-    pointer-events: none;
-  }
-
-  .marker-label {
-    position: absolute;
-    top: -16px;
-    left: 0;
-    transform: translateX(-50%);
-    padding: 0 var(--space-1);
-    border-radius: var(--radius-control);
-    background: var(--surface-raised);
-    color: var(--text-primary);
-    font-variant-numeric: tabular-nums;
-    line-height: 14px;
-    white-space: nowrap;
-  }
-
-  .marker-start .marker-label {
-    transform: none;
-  }
-
-  .marker-end .marker-label {
-    transform: translateX(-100%);
+  .ramp-none {
+    height: 10px;
   }
 
   .sr-only {
@@ -223,24 +199,12 @@
   /* SC 1.4.1/1.4.11: forced-colors mode replaces `background-image` with `none` outright, which
      would leave the ramp completely blank -- unlike a chrome control's state, the ramp's colors
      ARE the data (a continuous score gradient), so forced-color-adjust: none keeps the author's
-     gradient instead of trying to express it in the four system colors. A border keeps its
-     boundary visible against a Canvas-colored page either way. */
+     gradient instead of trying to express it in the four system colors. The bar is <om-ramp>'s,
+     which does this itself since map 0.5.2 (its edge in CanvasText); the histogram's bars are
+     data too. */
   @media (forced-colors: active) {
-    .ramp,
     .hist {
       forced-color-adjust: none;
     }
-
-    .ramp {
-      border: 1px solid CanvasText;
-    }
-  }
-
-  .ramp-ticks {
-    display: flex;
-    justify-content: space-between;
-    margin-top: var(--space-1);
-    color: var(--text-secondary);
-    font-variant-numeric: tabular-nums;
   }
 </style>
