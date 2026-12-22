@@ -1,5 +1,5 @@
 diff --git a/src/lib/datalayer/together.ts b/src/lib/datalayer/together.ts
-index 25268630..4490946f 100644
+index 45813603..f3492fd4 100644
 --- a/src/lib/datalayer/together.ts
 +++ b/src/lib/datalayer/together.ts
 @@ -65,7 +65,7 @@ export function valuePlace(o: {
@@ -10,4 +10,4 @@ index 25268630..4490946f 100644
 +  return o.known && !o.own ? "own" : "wait";
  }
  
- // ---- the value at a click ----
+ /** a popup that found no room clear of what floats over the map: drawn above the legend panel (wide screens only:
