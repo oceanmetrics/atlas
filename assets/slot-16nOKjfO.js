@@ -1,1 +1,0 @@
-function e(e){return`${e.kind}:${e.id}${e.variable?`:${e.variable}`:``}`}var t=`slot:`;export{e as n,t};
