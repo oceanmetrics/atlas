@@ -31,13 +31,23 @@ Brand: "OceanMetrics Atlas", supported by MMA and MBON (Neil's BioTrack collecti
   `@oceanmetrics/engine` (^0.4.0: the data layer's ERDDAP slice, a lazy chunk) and `@oceanmetrics/nav` (^0.6.0: the bar, and
   `/fresh` `reloadOnStaleChunks()`, a static import first in every HTML entry: `main.ts`, `catalog-main.ts`, `report-main.ts`).
 - **The data layer** (0.20.0; the oceanmetrics instance, the `dataLayer` capability, `__DATA_LAYER__`): Layers ->
-  Environmental layer, a layer from another server under or over the Atlas's own (README "The data layer"). The visible
+  Environmental layer, a layer from another server drawn with the Atlas's own (README "The data layer"). The visible
   names since 0.21.0 are "Atlas layer" (the lens's own `data-raster` row, "Data" before) and "Environmental layer" (this
   one, "Data layer" before): `ATLAS_LAYER` and `ENV_LAYER` in `src/lib/datalayer/together.ts` (lazy: it imports
   `@oceanmetrics/map/layers`). The static labels that say them (`layerStack.ts`'s row, the download item) type them,
   and `tests/datalayer/together.test.ts` pins them equal. Code names (`dataLayer`, `src/datalayer/`) and link keys stay.
-  - The Svelte parts are `src/datalayer/`: the store `store.svelte.ts`, the section, the stage (swipe, side by side), the
-    URL form, and since 0.21.0 the one legend (`LegendPanel.svelte`: a section per layer, by drawing order, folding; on a
+  - Since 0.22.0 it is a row of the stack, `data-env` (`layerStack.ts` `ENV_GROUP`, gated by `__DATA_LAYER__` as
+    `data-zones` is by the release): default just under `data-raster` at 0.8 (`ENV_OPACITY`, `defaultOpacity`), not in
+    `DATA_RELATIVE_ORDER` (it moves anywhere under the pinned Selection), inserted just under `data-raster` into a
+    `layers=` that lacks it. `LayersPanel.svelte` draws its row from the shell's Svelte context (`ENV_ROW`,
+    `src/lib/ui/envRow.ts`; `EnvRowContext`: the chosen layer's short name, `open`, and the settings snippet `envBody`),
+    so no lens passes it on; the row's checkbox, opacity and ↑ ↓ are the stack's like any row. The codec reads a 0.20 or
+    0.21 link's `lpos`/`lop` into the row (`legacyEnvStack`) and never writes them. The legend's and the popup's order
+    come from the stack (`envOver`, the store's `over`).
+  - The Svelte parts are `src/datalayer/`: the store `store.svelte.ts`, the settings (`DataLayerSection.svelte`, unfolded
+    under the row), the layer picker (`LayerPicker.svelte`, 0.22.0: a Popover with `fill` holding a combobox filter over a
+    grouped listbox; its rules `src/lib/datalayer/picker.ts` are `@oceanmetrics/places-ui`'s `filterChooser`,
+    `chooserOrder` and `stepIn`, the depth uses it too), the stage (swipe, side by side), the URL form, and since 0.21.0 the one legend (`LegendPanel.svelte`: a section per layer, by drawing order, folding; on a
     phone small tabs; `DataLegend.svelte` the environmental section), the value in the click popup (`valuePopup.ts`) and
     their shared state (`ui.svelte.ts`: the tab chosen last, the folds). They are loaded by `loadDataLayer` of
     `virtual:instance-modules`, never imported by the shell. The shell passes the lens's legend to `LegendPanel` as a
@@ -52,19 +62,22 @@ Brand: "OceanMetrics Atlas", supported by MMA and MBON (Neil's BioTrack collecti
     the Legend chip, up or down only). With no room it goes above the legend panel on a wide screen (`dl-over`, z-index
     6, still under the panel region, sheets and dialogs) and scrolls inside on a phone.
   - The plain parts are `src/lib/datalayer/`, which imports no svelte:
-    - `link.ts`: the link keys `layer src lvl lt lpal lop lpos lcmp swipe`. They are static, read by the codec.
+    - `link.ts`: the link keys `layer src lvl lt lpal lcmp swipe` (0.20's `lop lpos` are the stack's now). They are
+      static, read by the codec.
     - `rules.ts`: the places a grid is sliced for, the view's box and stride, the sliced line, the host note, the compare
       by width, the swipe's range.
     - `split.ts`: the side-by-side split and paddings, static.
     - `recorder.ts`: what a slot mounts on.
     - `gridSource.ts`: the engine's slice, a lazy chunk with DuckDB.
     - `urlLayer.ts`: the URL reader, a lazy chunk.
-    - `together.ts`: the two names, the legend's order and headings, the tab labels, where a value goes, and the popup's
-      lines for a grid cell and a tile.
+    - `together.ts`: the two names, the legend's order and headings (`envOver`), the tab labels, where a value goes, and
+      the popup's lines for a grid cell and a tile.
+    - `picker.ts`: the layer picker's groups, filter and keys (lazy).
   - The slot (`cmemsSlot`, or `gridSlot` over the slice) is mounted on the recorder, never on the map. Its sources and
-    layers go into the one composed style through `composeStyle`'s `dataLayer` fragment (`src/lib/map/dataLayerPlace.ts`):
-    under the Atlas's layers (above the land), or after its last Data-group layer. Basemap boundaries and labels below
-    it are lifted above it. Its opacity is the layer's own paint.
+    layers go into the one composed style through `composeStyle`'s `dataLayer` fragment as the role `env` of the
+    `data-env` group, so the stack orders, hides and fades them like any group (0.22.0; 0.20's `dataLayerPlace.ts` and
+    its lifting of the basemap's boundaries and labels are gone). The slot's own opacity paint is set to 1 first
+    (`opaque`), so the row's opacity is the one drawn, not 0.8 times it.
   - A slice's GeoJSON reaches MapLibre's worker as an `omslice://<n>` url (the recorder's protocol; the last 4 kept), so
     the style queue never copies the cells.
   - The swipe's two scissor layers (`@oceanmetrics/map/compare` `swipeScissor`) are the one `addLayer` after load besides

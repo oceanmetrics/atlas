@@ -57,7 +57,7 @@ export interface MapView {
   pitch?: number;
 }
 
-/** 0.20.0: the data layer's keys (`layer`, `src`, `lvl`, `lt`, `lpal`, `lop`, `lpos`, `lcmp`, `swipe`; src/lib/datalayer/link.ts) */
+/** 0.20.0: the environmental layer's keys (`layer`, `src`, `lvl`, `lt`, `lpal`, `lcmp`, `swipe`; src/lib/datalayer/link.ts) */
 export interface Sel extends DataLayerKeys {
   /** release version (`ver=`), read only by an instance with a release registry (`instance.release`);
    * public-host-only (see the module header). `undefined` = "unset here". */
@@ -205,8 +205,6 @@ export const QUERY_KEYS = [
   "lvl",
   "lt",
   "lpal",
-  "lop",
-  "lpos",
   "lcmp",
   "swipe",
 ] as const;

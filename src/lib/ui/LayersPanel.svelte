@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import type { Snippet } from "svelte";
   import type { SegmentedOption } from "./Segmented.svelte";
   import type { SelectOptionGroup } from "./Select.svelte";
   import type { Outline } from "../state/types";
@@ -98,6 +99,18 @@
     hint?: string;
   }
 
+  /** 0.22.0: the environmental layer's row (`data-env`), from the shell's context (`ENV_ROW`, ./envRow.ts) in an
+   * instance with the data layer: the chosen layer's short name, whether its settings are unfolded, and the settings
+   * themselves (the data layer's lazy chunk, src/datalayer/DataLayerSection.svelte) */
+  export interface EnvRowContext {
+    /** the chosen layer's short name; null with none chosen ("Environmental layer · none") */
+    readonly name: string | null;
+    /** its settings are unfolded (chrome: kept while the page is open, never in the link; folded at first) */
+    open: boolean;
+    /** its settings: the layer picker, the URL form, period and depth, compare; null before they load */
+    readonly body: Snippet | null;
+  }
+
   /** the Data row's camera controls (WP14). */
   export interface ZoomToLayerControl {
     /** the layer has no extent to fit (nothing drawn): the button is disabled. */
@@ -129,7 +142,8 @@
   // a per-row popover; three basemap rows (Land & water, Boundaries, Roads & buildings) are hidden
   // from the list (still full model citizens -- `layerStack.ts#LAYER_GROUP_IN_PANEL`'s own header);
   // "Outlines" gained an expander for the `Sel.out` choice; "Sphere" moved to the very bottom.
-  import { tick, type Snippet } from "svelte";
+  import { getContext, tick } from "svelte";
+  import { ENV_ROW } from "./envRow";
   import Icon from "./Icon.svelte";
   import Segmented from "./Segmented.svelte";
   import Select from "./Select.svelte";
@@ -148,6 +162,7 @@
     LAYER_GROUP_ENABLED,
     LAYER_GROUP_IN_PANEL,
     LAYER_GROUP_LABEL,
+    ENV_GROUP,
     canMoveLayerStackEntryVisible,
     defaultLayerStackEntries,
     isDefaultLayerStack,
@@ -262,6 +277,9 @@
    * expander the `ui=` token carries. Chrome, never the URL. */
   const PLACE_ROW_ID: LayerGroupId = "data-overlays";
   let placesOpen = $state(true);
+  /** the environmental layer's row (0.22.0): a row like the others whose settings fold under it, folded at first */
+  const env = getContext<EnvRowContext | undefined>(ENV_ROW);
+  const ENV_ROW_BODY_ID = "layers-env-row-body";
 
   // "the stack in draw order (top of the list = top of the map)" (Deliverable 3) -- the MODEL's own
   // array is bottom-to-top (style.ts#LAYER_ORDER's convention: index 0 paints first, i.e. lowest),
@@ -413,6 +431,7 @@
       {@const enabled = LAYER_GROUP_ENABLED[entry.id]}
       {@const label = LAYER_GROUP_LABEL[entry.id]}
       {@const isPlaceRow = entry.id === PLACE_ROW_ID && !!placeLayers}
+      {@const isEnvRow = entry.id === ENV_GROUP && !!env}
       {@const isExpandable = EXPANDABLE_ROW_IDS.includes(entry.id)}
       {@const bodyId = entry.id === DATA_ROW_ID ? DATA_ROW_BODY_ID : ZONES_ROW_BODY_ID}
       {@const rState = rowState?.[entry.id]}
@@ -456,6 +475,24 @@
                 >— {placeLayersCount ? `${placeLayersCount} drawn` : "none drawn"}</span
               >
             {/if}
+          {:else if isEnvRow && env}
+            <button
+              type="button"
+              class="row-name row-name--button row-name--env"
+              aria-expanded={env.open}
+              aria-controls={ENV_ROW_BODY_ID}
+              data-testid="env-row-toggle"
+              onclick={() => env && (env.open = !env.open)}
+            >
+              <Icon
+                name="chevronRight"
+                size={16}
+                class={`row-caret ${env.open ? "row-caret--open" : ""}`}
+              />
+              <span class="row-name-text"
+                ><span>{label}</span><span class="row-sub">{` · ${env.name ?? "none"}`}</span></span
+              >
+            </button>
           {:else if isExpandable}
             <button
               type="button"
@@ -562,6 +599,12 @@
               onchange={zoom.onAutoChange}
             />
             <span>Auto-zoom to layer</span>
+          </div>
+        {/if}
+
+        {#if isEnvRow && env?.open}
+          <div class="row-body" id={ENV_ROW_BODY_ID} data-testid="env-row-body">
+            {#if env.body}{@render env.body()}{:else}<p class="hint">Loading…</p>{/if}
           </div>
         {/if}
 
@@ -810,6 +853,31 @@
     color: inherit;
     font: inherit;
     font-weight: 600;
+  }
+
+  /* 0.22.0: the environmental layer's name, then the chosen layer's, on a second line when both do not fit (cut short
+     there with an ellipsis); its basis is 0, so a long name never squeezes the opacity and move buttons */
+  .row-name--env {
+    flex-basis: 0;
+    white-space: normal;
+    text-align: left;
+  }
+
+  .row-name-text {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.3em;
+    min-width: 0;
+  }
+
+  .row-sub {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 400;
+    color: var(--text-secondary);
   }
 
   .row-name--button:focus-visible {

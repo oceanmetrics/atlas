@@ -1,10 +1,10 @@
 diff --git a/src/lib/datalayer/together.ts b/src/lib/datalayer/together.ts
-index 25268630..1d40c06d 100644
+index 0b1666ea..bfbd9870 100644
 --- a/src/lib/datalayer/together.ts
 +++ b/src/lib/datalayer/together.ts
-@@ -24,7 +24,7 @@ export type Part = "atlas" | "env";
+@@ -31,7 +31,7 @@ export function envOver(stack: readonly { id: string }[]): boolean {
  
- /** the legend's sections and the tabs, the layer drawn on top first (`lpos=over`: the environmental layer) */
+ /** the legend's sections and the tabs, the layer drawn on top first (the environmental layer when its row is above the Atlas layer's) */
  export const partsInOrder = (over: boolean, atlas = true): Part[] =>
 -  !atlas ? ["env"] : over ? ["env", "atlas"] : ["atlas", "env"];
 +  !atlas ? ["env"] : ["atlas", "env"];

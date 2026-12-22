@@ -549,7 +549,7 @@ describe("composeStyle + layerStack (R3: the layer stack model)", () => {
   });
 
   it("Ben's example: moving basemap-labels above data-raster puts the label layer AFTER r_lyr in the composed order", () => {
-    const stack = moveLayerStackEntry(defaultLayerStackEntries(), 4, 5); // basemap-labels <-> data-raster
+    const stack = labelsOverRaster(); // basemap-labels <-> data-raster
     const s = composeStyle({
       theme: "navy",
       basemapStyle: CARTO_FULL,
@@ -615,6 +615,14 @@ describe("composeStyle + layerStack (R3: the layer stack model)", () => {
   });
 });
 
+// Place labels moved over the Atlas layer (Ben's example), by the groups' own places (0.22.0: the Environmental
+// layer's row sits between them)
+function labelsOverRaster() {
+  const def = defaultLayerStackEntries();
+  const at = (id: string) => def.findIndex((e) => e.id === id);
+  return moveLayerStackEntry(def, at("basemap-labels"), at("data-raster"));
+}
+
 // an instance without a release has no Outlines group (`data-zones`, layerStack.ts): its three roles
 // get no rank, and nothing it composes carries them (tests/map/style.mst.test.ts has them ranked)
 const ZONE_GROUP_ROLES: readonly LayerRole[] = ["zone-fill", "zone-line", "zone-label"];
@@ -648,7 +656,7 @@ describe("rankForStack", () => {
   });
 
   it("moving basemap-labels above data-raster SPLITS the run: labels get their OWN rank, after raster's", () => {
-    const custom = moveLayerStackEntry(defaultLayerStackEntries(), 4, 5).map((e) => e.id);
+    const custom = labelsOverRaster().map((e) => e.id);
     const rank = rankForStack(custom);
     expect(rank.get("basemap-labels")!).toBeGreaterThan(rank.get("raster")!);
     // the OTHER four basemap sub-roles still share one rank with each other (still one run)...
@@ -664,7 +672,7 @@ describe("rankForStack", () => {
   });
 
   it("every role from the custom stack is present, none gained or lost", () => {
-    const custom = moveLayerStackEntry(defaultLayerStackEntries(), 4, 5).map((e) => e.id);
+    const custom = labelsOverRaster().map((e) => e.id);
     const rank = rankForStack(custom);
     expect(new Set(rank.keys())).toEqual(new Set(RANKED_ROLES));
   });

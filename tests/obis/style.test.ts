@@ -183,10 +183,10 @@ describe("the Labels row above the data is the h3 layer's default, not the stack
     const stock = defaultLayerStackEntries();
     // the model's own contract is unchanged: the stock stack is no token
     expect(formatLayerStack(stock)).toBeNull();
-    expect(parseLayerStack(DEFAULT_LAYER_STACK.join(","))).toBeNull();
-    // the URL codec keeps it
+    // the URL codec keeps it (each group named, the Environmental layer with its default 80 %: 0.22.0)
     const token = formatLayerStack(stock, { keepDefault: true })!;
-    expect(token).toBe(DEFAULT_LAYER_STACK.join(","));
+    expect(token.split(",").map((t) => t.split(":")[0])).toEqual([...DEFAULT_LAYER_STACK]);
+    expect(parseLayerStack(token)).toBeNull();
     const url = formatSel({ ...parseSel({ search: "", hash: "" }), c: "obis_h3", layers: stock });
     expect(url.search).toContain("layers=");
     const back = parseSel(url);

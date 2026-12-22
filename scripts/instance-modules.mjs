@@ -127,10 +127,12 @@ export const MODULE_TABLE = {
       tests: ["tests/lib/tryThese.test.ts"],
     },
     seal: { markers: ["Prepared for the"], tests: ["tests/ui/sealVisibility.test.ts"] },
-    // 0.20.0: the data layer (Layers -> Environmental layer, "Data layer" before 0.21.0: a layer from another server under or over the Atlas's own, its
-    // opacity, its order and the compare). the shell loads it when a link names a layer or Layers opens; the link keys
-    // (src/lib/datalayer/link.ts), the style's placement (src/lib/map/dataLayerPlace.ts) and the stage's split
-    // (src/lib/datalayer/split.ts) are static, each behind `__DATA_LAYER__`, so an instance without it carries none
+    // 0.20.0: the data layer (Layers -> Environmental layer, "Data layer" before 0.21.0: a layer from another server drawn
+    // with the Atlas's own, and the compare; since 0.22.0 a row of the stack, `data-env`, with its settings folded under
+    // it). the shell loads it when a link names a layer or Layers opens; the link keys (src/lib/datalayer/link.ts) and the
+    // stage's split (src/lib/datalayer/split.ts) are static, each behind `__DATA_LAYER__`, so an instance without it
+    // carries none. the stack's row (src/lib/map/layerStack.ts `ENV_GROUP`) is no group of such an instance, but the
+    // entries of the stack's tables that name it are in every build (about 0.3 KB gzip)
     dataLayer: {
       lazy: { loadDataLayer: "src/datalayer/shell.ts" },
       owns: [
@@ -140,9 +142,10 @@ export const MODULE_TABLE = {
         "src/lib/datalayer/gridSource.ts",
         "src/lib/datalayer/urlLayer.ts",
         "src/lib/datalayer/together.ts",
+        "src/lib/datalayer/picker.ts",
       ],
       markers: [`data-testid="data-layer"`],
-      tests: ["tests/datalayer/**", "tests/map/dataLayerPlace.test.ts"],
+      tests: ["tests/datalayer/**", "tests/map/envLayer.test.ts"],
     },
     // the Ocean Metrics bar (@oceanmetrics/nav): the element in the shell and the skeleton, and the
     // package's lazy define chunk. The markers are not the bare tag: shell.css's `om-nav:not(:defined)`

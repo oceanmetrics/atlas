@@ -22,7 +22,14 @@ export const ENV_LAYER = "Environmental layer";
 
 export type Part = "atlas" | "env";
 
-/** the legend's sections and the tabs, the layer drawn on top first (`lpos=over`: the environmental layer) */
+/** the environmental layer is drawn over the Atlas layer: its row (`data-env`) is above the Atlas layer's in the stack
+ * (0.22.0; 0.20's `lpos=over`) */
+export function envOver(stack: readonly { id: string }[]): boolean {
+  const ids = stack.map((e) => e.id);
+  return ids.indexOf("data-env") > ids.indexOf("data-raster");
+}
+
+/** the legend's sections and the tabs, the layer drawn on top first (the environmental layer when its row is above the Atlas layer's) */
 export const partsInOrder = (over: boolean, atlas = true): Part[] =>
   !atlas ? ["env"] : over ? ["env", "atlas"] : ["atlas", "env"];
 

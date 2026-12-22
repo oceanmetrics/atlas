@@ -1,13 +1,13 @@
 <script lang="ts">
-  // the Layers tool's "Environmental layer" section ("Data layer" in 0.20.0): a layer from another server drawn with the
-  // Atlas layer, as the
-  // places site draws one under its map. the menu (None, the gazetteer's ERDDAP grids, Copernicus Marine's products, a
-  // dataset added from a URL heading it), the period (a month on a monthly layer, else a day), the depth of a 3-D
-  // layer, the opacity (the Layers rows' own control and words), the order (under the Atlas layer or over it),
-  // compare (off, a swipe, or side by side where the window is wide enough), and where the data comes from: its links,
-  // its credit, its licence and that Ocean Metrics does not host it. every choice is written to the link (link.ts);
-  // the store (store.svelte.ts) reads it back. the menu's and the period's rules are `@oceanmetrics/map/layers`' and
-  // `/cmems`', as on the places site; no rules here.
+  // the environmental layer's settings ("Data layer" in 0.20.0), unfolded under its row of the Layers panel (0.22.0;
+  // until then a section of its own under the panel): a layer from another server drawn with the Atlas layer, as the
+  // places site draws one under its map. the layer picker (None, the gazetteer's ERDDAP grids, Copernicus Marine's
+  // products, a dataset added from a URL heading it; "Add a layer from a URL" after the list), the period (a month on a
+  // monthly layer, else a day), the depth of a 3-D layer (the same picker), compare (off, a swipe, or side by side where
+  // the window is wide enough), and where the data comes from: its links, its credit, its licence and that Ocean
+  // Metrics does not host it. whether it shows, its opacity and its place are the row's (the stack's `data-env`). every
+  // choice is written to the link (link.ts); the store (store.svelte.ts) reads it back. the menu's and the period's
+  // rules are `@oceanmetrics/map/layers`' and `/cmems`', as on the places site; the pickers' are picker.ts's.
   import { untrack } from "svelte";
   import {
     controlValue,
@@ -19,11 +19,11 @@
     stepKind,
   } from "@oceanmetrics/map/layers";
   import type { CmemsProductRead } from "@oceanmetrics/map/cmems";
-  import Icon from "../lib/ui/Icon.svelte";
-  import Popover from "../lib/ui/Popover.svelte";
   import Segmented from "../lib/ui/Segmented.svelte";
+  import LayerPicker from "./LayerPicker.svelte";
+  import { pickGroups } from "../lib/datalayer/picker";
   import type { Sel } from "../lib/state/types";
-  import { NO_DATA_LAYER, opacityOf } from "../lib/datalayer/link";
+  import { NO_DATA_LAYER } from "../lib/datalayer/link";
   import { compareChoices, hostNote, sideBySideNote, TILES_NOTE } from "../lib/datalayer/rules";
   import { ENV_LAYER } from "../lib/datalayer/together";
   import type { DataLayer } from "./store.svelte";
@@ -92,7 +92,9 @@
         ]
       : listed,
   );
-  const groups = $derived([...new Set(choices.slice(1).map((c) => c.group ?? ""))]);
+  const shownLayer = $derived(
+    choices.find((c) => c.value === (sel.layer ?? ""))?.label ?? sel.layer ?? "None",
+  );
 
   const tiles = $derived(!!sel.layer?.startsWith("cmems:"));
   const info = $derived(tiles ? store.tilesInfo : null);
@@ -107,7 +109,24 @@
   );
   const bound = (d: string | null | undefined) =>
     d ? d.slice(0, kind === "month" ? 7 : 10) : undefined;
-  const urlLevels = $derived(added && url && server ? url.levelChoices(added.z) : []);
+  // the depths of a 3-D layer: a Copernicus Marine layer's, or the levels of a grid read from a URL (the surface first)
+  const depths = $derived.by(() => {
+    if (tiles && cm && info?.depths.length) {
+      const c = cm;
+      return info.depths.map((d, i) => ({
+        value: i ? c.depthKey(d) : "",
+        label: c.depthLabel(d, !i),
+      }));
+    }
+    return added && url && server ? url.levelChoices(added.z) : [];
+  });
+  const depthNow = $derived(
+    tiles && cm && info?.depths.length
+      ? cm.depthValue(sel.lvl ?? null, info.depths)
+      : added && url && server
+        ? url.levelValue(added.z, sel.lvl ?? null)
+        : "",
+  );
 
   /** a new layer drops the depth asked of the one before and keeps a source only when it is the layer's own */
   function pick(v: string) {
@@ -116,9 +135,6 @@
     set({ layer: v, src: c?.src ?? undefined, lvl: undefined, lpal: undefined });
   }
   const setDepth = (d: string) => set({ lvl: d === "" ? undefined : Number(d) });
-  const pct = $derived(Math.round(opacityOf(sel) * 100));
-  const setOpacity = (n: number) =>
-    set({ lop: n === 80 ? undefined : Math.max(0, Math.min(100, Math.round(n))) });
   const compare = $derived(compareChoices(width));
   const narrowNote = $derived(sideBySideNote(width));
   const compareValue = $derived(
@@ -157,30 +173,23 @@
 
 <svelte:window bind:innerWidth={width} />
 
-<section class="dl" aria-labelledby="dl-head" data-testid="data-layer">
-  <h3 id="dl-head">{ENV_LAYER}</h3>
-  <p class="note">
-    An environmental layer from another server, drawn with the Atlas layer: an ocean product of
-    Copernicus Marine or an ERDDAP grid.
-  </p>
-  <label class="field">
-    <span class="field-label">Layer</span>
-    <select
-      class="control"
-      value={sel.layer ?? ""}
-      data-testid="data-layer-select"
-      onchange={(e) => pick(e.currentTarget.value)}
-    >
-      <option value="">None</option>
-      {#each groups as g (g)}
-        <optgroup label={g}>
-          {#each choices.filter((c) => (c.group ?? "") === g) as c (c.value)}
-            <option value={c.value} title={c.code}>{c.label}</option>
-          {/each}
-        </optgroup>
-      {/each}
-    </select>
-  </label>
+<section class="dl" aria-label={`${ENV_LAYER} settings`} data-testid="data-layer">
+  {#if !sel.layer}
+    <p class="note">
+      A layer from another server, drawn with the Atlas layer: an ocean product of Copernicus Marine
+      or an ERDDAP grid.
+    </p>
+  {/if}
+  <LayerPicker
+    label="Layer"
+    value={sel.layer ?? ""}
+    shown={shownLayer}
+    groups={pickGroups(choices)}
+    onpick={pick}
+    action={{ label: "Add a layer from a URL…", run: () => (adding = true) }}
+    testid="data-layer-select"
+  />
+  {#if adding && url}<UrlLayerForm {url} onpick={drawUrl} onclose={() => (adding = false)} />{/if}
 
   {#if sel.layer}
     <div class="row">
@@ -201,79 +210,19 @@
       {#if sel.lt}
         <button type="button" class="btn" onclick={() => set({ lt: undefined })}>Latest</button>
       {/if}
-      {#if tiles && cm && info?.depths.length}
-        {@const c = cm}
-        <label class="field">
-          <span class="field-label">Depth</span>
-          <select
-            class="control"
-            value={c.depthValue(sel.lvl ?? null, info.depths)}
-            data-testid="data-layer-depth"
-            onchange={(e) => setDepth(e.currentTarget.value)}
-          >
-            {#each info.depths as d, i (d)}
-              <option value={i ? c.depthKey(d) : ""}>{c.depthLabel(d, !i)}</option>
-            {/each}
-          </select>
-        </label>
-      {/if}
-      {#if urlLevels.length && url && added}
-        <label class="field">
-          <span class="field-label">Depth</span>
-          <select
-            class="control"
-            value={url.levelValue(added.z, sel.lvl ?? null)}
-            onchange={(e) => setDepth(e.currentTarget.value)}
-          >
-            {#each urlLevels as l (l.value)}<option value={l.value}>{l.label}</option>{/each}
-          </select>
-        </label>
-      {/if}
-      <!-- the opacity: the Layers rows' own control and words (LayersPanel.svelte) -->
-      <Popover label="Environmental layer opacity" triggerClass="opacity-btn" align="right">
-        {#snippet trigger()}
-          <Icon name="opacity" size={13} />
-          <span class="opacity-pct" data-testid="data-layer-opacity-pct">{pct}%</span>
-        {/snippet}
-        <div class="opacity-popover-body">
-          <label class="opacity-range-label">
-            <span>Environmental layer opacity</span>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="5"
-              value={pct}
-              aria-valuetext={`${pct}%`}
-              data-testid="data-layer-opacity"
-              oninput={(e) => setOpacity(Number(e.currentTarget.value))}
-            />
-          </label>
-          <p class="opacity-value">{pct}%</p>
-        </div>
-      </Popover>
     </div>
-
-    <div class="field">
-      <span class="field-label">Draw it under or over the Atlas layer</span>
-      <Segmented
-        ariaLabel="Draw the environmental layer under or over the Atlas layer"
-        value={sel.lpos === "over" ? "over" : "under"}
-        options={[
-          {
-            value: "under",
-            label: "Under",
-            title: "A background: the Atlas layer draws over it",
-          },
-          {
-            value: "over",
-            label: "Over",
-            title: "Over the Atlas layer; place boundaries and labels stay on top",
-          },
-        ]}
-        onchange={(v) => set({ lpos: v === "over" ? "over" : undefined })}
+    {#if depths.length}
+      <LayerPicker
+        label="Depth"
+        noun="depth"
+        value={depthNow}
+        shown={depths.find((d) => d.value === depthNow)?.label ?? depths[0].label}
+        groups={[{ label: "", choices: depths }]}
+        onpick={setDepth}
+        testid="data-layer-depth"
       />
-    </div>
+    {/if}
+
     <div class="field">
       <span class="field-label">Compare with the Atlas layer</span>
       <Segmented
@@ -285,20 +234,7 @@
       />
       {#if narrowNote}<p class="note" data-testid="data-layer-side-note">{narrowNote}</p>{/if}
     </div>
-  {/if}
 
-  {#if adding}
-    {#if url}<UrlLayerForm {url} onpick={drawUrl} onclose={() => (adding = false)} />{/if}
-  {:else}
-    <button
-      type="button"
-      class="btn"
-      data-testid="data-layer-add-url"
-      onclick={() => (adding = true)}>Add a layer from a URL</button
-    >
-  {/if}
-
-  {#if sel.layer}
     {#if links.length}
       <p class="note">
         <span>Data:</span>
@@ -319,13 +255,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    margin-top: var(--space-3);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--divider);
-  }
-  h3 {
-    font-size: var(--text-sm);
-    margin: 0;
   }
   .note {
     margin: 0;
@@ -374,35 +303,6 @@
     border: 1px solid var(--border-control);
     border-radius: var(--radius-control);
     cursor: pointer;
-  }
-  /* the opacity control: the Layers rows' own (LayersPanel.svelte; its trigger's `.opacity-btn` rule is global) */
-  .opacity-pct {
-    flex: none;
-    min-width: 2.4em;
-    text-align: right;
-  }
-  .opacity-popover-body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    width: 160px;
-  }
-  .opacity-range-label {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    font-size: var(--text-xs);
-  }
-  .opacity-range-label input[type="range"] {
-    width: 100%;
-    accent-color: var(--fill-accent);
-  }
-  .opacity-value {
-    margin: 0;
-    text-align: right;
-    font-size: var(--text-xs);
-    color: var(--text-secondary);
-    font-variant-numeric: tabular-nums;
   }
   .control:focus-visible,
   .btn:focus-visible,

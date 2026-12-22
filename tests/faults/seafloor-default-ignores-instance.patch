@@ -1,8 +1,9 @@
 seeded fault: the Bathymetry row's default ignores the instance's defaults.bathymetry (oceanmetrics opens without the sea floor)
 diff --git a/src/lib/map/layerStack.ts b/src/lib/map/layerStack.ts
+index cb7ecdf1..f2232cd2 100644
 --- a/src/lib/map/layerStack.ts
 +++ b/src/lib/map/layerStack.ts
-@@ -184,7 +184,7 @@
+@@ -209,7 +209,7 @@ export function defaultVisible(
    id: LayerGroupId,
    bathymetryOn: boolean = BATHYMETRY_DEFAULT_ON,
  ): boolean {
@@ -10,4 +11,4 @@ diff --git a/src/lib/map/layerStack.ts b/src/lib/map/layerStack.ts
 +  return id !== "basemap-bathymetry";
  }
  
- /** the stack a fresh page of a layer shows: `labelsAboveData` is the h3 layer's ({@link LABELS_ABOVE_DATA_STACK}). */
+ /** a group's opacity on a fresh page: 1, the environmental layer's {@link ENV_OPACITY} */

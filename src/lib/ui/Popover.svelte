@@ -6,6 +6,7 @@
   import { onMount, type Snippet } from "svelte";
   import Icon from "./Icon.svelte";
   import { uid } from "./uid";
+  import { popoverPlace } from "./popoverPlace";
 
   interface Props {
     /** the trigger's accessible name, e.g. "About the ER-score rule" */
@@ -37,6 +38,9 @@
      * width when the caller's trigger itself is `width: 100%` of ITS OWN container (true for
      * `.ramp-trigger`) -- so this is just "opt into that," never a caller-supplied pixel value. */
     matchTriggerWidth?: boolean;
+    /** 0.22.0 (the environmental layer's picker): the popover is a column that takes the room it is given, so its
+     * own list scrolls under a field that stays put; it opens on the side with more room. */
+    fill?: boolean;
   }
 
   let {
@@ -47,6 +51,7 @@
     align = "left",
     open = $bindable(false),
     matchTriggerWidth = false,
+    fill = false,
   }: Props = $props();
   let wrapEl: HTMLSpanElement | undefined;
   let triggerEl: HTMLButtonElement | undefined;
@@ -86,26 +91,24 @@
   // falls back to the viewport and never renders content unreachably off-screen).
   let openUpward = $state(false);
   let maxHeightPx = $state<number | undefined>(undefined);
-  const POPOVER_EDGE_MARGIN = 8;
 
   $effect(() => {
     if (!open || !triggerEl || !popoverEl) return;
-    const triggerRect = triggerEl.getBoundingClientRect();
-    const boundary = triggerEl.closest(".sheet, .panel-body");
-    const boundaryRect = boundary?.getBoundingClientRect();
-    const top = boundaryRect?.top ?? 0;
-    const bottom = boundaryRect?.bottom ?? window.innerHeight;
-    // the popover sits `--space-2` (8px) off the trigger, so that gap is room it cannot use either (0.11.0: without
-    // it a popover capped to the room below ended exactly on the panel's edge, its bottom border cut off)
-    const spaceBelow = bottom - triggerRect.bottom - 2 * POPOVER_EDGE_MARGIN;
-    const spaceAbove = triggerRect.top - top - 2 * POPOVER_EDGE_MARGIN;
-    // the natural (uncapped) content height -- read BEFORE this effect's own max-height takes
-    // effect on this render, so a re-open after a viewport resize re-measures the real content,
-    // never a stale cap from the previous open.
-    const naturalHeight = popoverEl.scrollHeight;
-    const up = naturalHeight > spaceBelow && spaceAbove > spaceBelow;
-    openUpward = up;
-    maxHeightPx = Math.max(80, up ? spaceAbove : spaceBelow);
+    // the scrolling box that clips the popover: the phone sheet's body (0.22.0: not the whole sheet, whose title and
+    // legend button sit above it, where a popover opening upward was cut off and its field scrolled the body), else
+    // the desktop panel's body
+    const boundary = triggerEl.closest(".sheet-body, .sheet, .panel-body")?.getBoundingClientRect();
+    // the gap to the trigger is room the popover cannot use either (0.11.0: without it a popover capped to the room
+    // below ended exactly on the panel's edge, its bottom border cut off); the rule is popoverPlace.ts's. the natural
+    // (uncapped) content height is read BEFORE this effect's own max-height takes effect on this render, so a re-open
+    // after a viewport resize re-measures the real content, never a stale cap from the previous open.
+    const place = popoverPlace(
+      triggerEl.getBoundingClientRect(),
+      boundary ?? { top: 0, bottom: window.innerHeight },
+      fill ? Infinity : popoverEl.scrollHeight,
+    );
+    openUpward = place.up;
+    maxHeightPx = place.maxHeight;
   });
 
   function handleDocumentPointerdown(event: PointerEvent) {
@@ -168,6 +171,7 @@
     class:popover--right={align === "right"}
     class:popover--match-trigger={matchTriggerWidth}
     class:popover--up={openUpward}
+    class:popover--fill={fill}
     id={popoverId}
     bind:this={popoverEl}
     hidden={!open}
@@ -261,5 +265,14 @@
      into matching that, instead of the default fixed 240px sized for a short prose aside. */
   .popover--match-trigger {
     width: 100%;
+  }
+
+  /* 0.22.0: a column whose own list scrolls (the environmental layer's picker); `:not([hidden])`, or this display
+     would show a closed popover */
+  .popover--fill:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: var(--space-2);
   }
 </style>

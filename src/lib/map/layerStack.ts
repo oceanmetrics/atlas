@@ -49,15 +49,31 @@ export type BasemapGroupId = (typeof BASEMAP_GROUPS)[number];
  * (one GeoJSON source, `SELECTION_SOURCE_ID`) — there is no second source/layer pair to split them
  * across two independently-orderable rows without a deeper refactor of `places/` and the click/pick
  * wiring, which is out of R3's scope. Flagged for the Opus review, per this task's own instructions. */
-export const DATA_GROUPS = ["data-raster", "data-zones", "data-overlays", "data-places"] as const;
+export const DATA_GROUPS = [
+  "data-env",
+  "data-raster",
+  "data-zones",
+  "data-overlays",
+  "data-places",
+] as const;
 export type DataGroupId = (typeof DATA_GROUPS)[number];
+
+/** 0.22.0: the environmental layer (a layer from another server, src/datalayer/) is a row of the stack like the
+ * others, in an instance with the data layer (`__DATA_LAYER__`); elsewhere it is not a group at all, as Outlines. Its
+ * place is the user's (0.20's under/over and its "boundaries and labels stay on top" are gone); by default just under
+ * the Atlas layer, at 80 % ({@link ENV_OPACITY}). */
+export const ENV_GROUP = "data-env";
+/** the environmental layer's opacity on a fresh page (0.20's `lop` default) */
+export const ENV_OPACITY = 0.8;
+const has = (id: string) =>
+  (id !== "data-zones" || ZONES_GROUP) && (id !== ENV_GROUP || __DATA_LAYER__);
 
 export type LayerGroupId = BasemapGroupId | DataGroupId;
 
 /** every group id, in the STACK's own canonical listing order (not draw order — `DEFAULT_LAYER_STACK`
  * is the draw order). Used to validate a parsed `layers=` token names only real groups. */
 export const ALL_LAYER_GROUPS: readonly LayerGroupId[] = [...BASEMAP_GROUPS, ...DATA_GROUPS].filter(
-  (id) => id !== "data-zones" || ZONES_GROUP,
+  has,
 );
 
 export function isLayerGroupId(v: string): v is LayerGroupId {
@@ -78,6 +94,8 @@ export const LAYER_GROUP_LABEL: Record<LayerGroupId, string> = {
   // "Atlas layer" since 0.21.0 ("Data" before): the instance's own layer, named apart from the environmental layer
   // of another server (the data layer, src/datalayer/) that an instance with `dataLayer` draws with it
   "data-raster": "Atlas layer",
+  // 0.22.0: the layer of another server ("Data layer" in 0.20.0, a section of its own until 0.22.0)
+  "data-env": "Environmental layer",
   // "Outlines," not "Program Areas" (M5 fix, Opus 5.5 review): a REAL choropleth (computed
   // values) now classifies as role "choropleth" -> group `data-raster` (`style.ts`'s own M5
   // comment) — this group only ever holds the OUTLINE (`zone-line`) + the invisible B3 query-fill
@@ -111,6 +129,7 @@ export const LAYER_GROUP_ENABLED: Record<LayerGroupId, boolean> = {
   "basemap-roads": true,
   "basemap-labels": true,
   "data-raster": true,
+  "data-env": true,
   "data-zones": true,
   "data-overlays": true,
   "data-places": true,
@@ -137,6 +156,7 @@ export const LAYER_GROUP_IN_PANEL: Record<LayerGroupId, boolean> = {
   "basemap-roads": false,
   "basemap-labels": true,
   "data-raster": true,
+  "data-env": __DATA_LAYER__,
   "data-zones": ZONES_GROUP,
   "data-overlays": true,
   "data-places": true,
@@ -154,11 +174,12 @@ export const DEFAULT_LAYER_STACK: readonly LayerGroupId[] = [
   "basemap-boundaries",
   "basemap-roads",
   "basemap-labels",
+  ENV_GROUP,
   "data-raster",
   "data-zones",
   "data-overlays",
   "data-places",
-].filter((id) => id !== "data-zones" || ZONES_GROUP) as LayerGroupId[];
+].filter(has) as LayerGroupId[];
 
 export interface LayerStackEntry {
   id: LayerGroupId;
@@ -191,6 +212,9 @@ export function defaultVisible(
   return id !== "basemap-bathymetry" || bathymetryOn;
 }
 
+/** a group's opacity on a fresh page: 1, the environmental layer's {@link ENV_OPACITY} */
+export const defaultOpacity = (id: LayerGroupId): number => (id === ENV_GROUP ? ENV_OPACITY : 1);
+
 /** the stack a fresh page of a layer shows: `labelsAboveData` is the h3 layer's ({@link LABELS_ABOVE_DATA_STACK}). */
 export function defaultLayerStackEntries(
   labelsAboveData = false,
@@ -199,7 +223,7 @@ export function defaultLayerStackEntries(
   return (labelsAboveData ? LABELS_ABOVE_DATA_STACK : DEFAULT_LAYER_STACK).map((id) => ({
     id,
     visible: defaultVisible(id, bathymetryOn),
-    opacity: 1,
+    opacity: defaultOpacity(id),
   }));
 }
 
@@ -222,7 +246,11 @@ function insertMissingAtDefaultPosition(out: LayerStackEntry[]): LayerStackEntry
         break;
       }
     }
-    out.splice(insertAt, 0, { id, visible: defaultVisible(id), opacity: 1 });
+    // the environmental layer goes just under the Atlas layer wherever a link put that (a 0.21 `layers=` token has
+    // no such group; its place labels may sit above the Atlas layer)
+    const raster = out.findIndex((e) => e.id === "data-raster");
+    if (id === ENV_GROUP && raster !== -1) insertAt = raster;
+    out.splice(insertAt, 0, { id, visible: defaultVisible(id), opacity: defaultOpacity(id) });
     seen.add(id);
   }
   return out;
@@ -605,6 +633,28 @@ export function formatLayerStack(
   if (!entries || entries.length === 0) return null;
   if (isDefaultLayerStack(entries) && !opts.keepDefault) return null;
   return entries.map(formatOneToken).join(",");
+}
+
+/**
+ * 0.22.0: a 0.20 or 0.21 link's `lpos` and `lop` (the environmental layer's order and opacity before it was a row):
+ * `lpos=over` puts its row just over the Atlas layer, `under` or absent just under it, and `lop` (0-100) is its
+ * opacity. Returns the stack given (the link's `layers=`, else the default) with them applied, or `stack` itself when
+ * the link has neither; the codec writes `layers=` from then on and never these two again.
+ */
+export function legacyEnvStack(
+  stack: readonly LayerStackEntry[] | null,
+  lpos: string | null,
+  lop: string | null,
+): readonly LayerStackEntry[] | null {
+  const pct = /^\d{1,3}$/.test(lop ?? "") ? Number(lop) : NaN;
+  if (lpos !== "over" && lpos !== "under" && !(pct <= 100)) return stack;
+  const all = stack ?? defaultLayerStackEntries();
+  const env = all.find((e) => e.id === ENV_GROUP);
+  if (!env) return stack;
+  const out = all.filter((e) => e !== env);
+  const at = out.findIndex((e) => e.id === "data-raster") + (lpos === "over" ? 1 : 0);
+  out.splice(at, 0, { ...env, opacity: pct <= 100 ? Math.max(0.01, pct / 100) : env.opacity });
+  return stack || !isDefaultLayerStack(out) ? out : null;
 }
 
 // --- reordering (the panel's ▲▼ / drag) -----------------------------------------------------------
