@@ -48,7 +48,7 @@ const MAP_SVG: DownloadItemSpec = {
 
 /**
  * The Download menu's items for the current view. Order matches the brief's own listing (Map PNG,
- * Map SVG, Data layer GeoTIFF, Vector data GeoJSON).
+ * Map SVG, Atlas layer GeoTIFF ("Data layer" before 0.21.0), Vector data GeoJSON).
  */
 export function buildDownloadItems(ctx: DownloadItemsContext): DownloadItemSpec[] {
   const items: DownloadItemSpec[] = [MAP_PNG, MAP_SVG];
@@ -57,14 +57,14 @@ export function buildDownloadItems(ctx: DownloadItemsContext): DownloadItemSpec[
     ctx.cogUrl
       ? {
           id: "cog-tif",
-          label: "Data layer · GeoTIFF",
+          label: "Atlas layer · GeoTIFF",
           hint: "the COG this view draws",
           icon: "geoRaster",
           disabled: false,
         }
       : {
           id: "cog-tif",
-          label: "Data layer · GeoTIFF",
+          label: "Atlas layer · GeoTIFF",
           hint: ctx.cogDisabledReason ?? "no COG published for this view",
           icon: "geoRaster",
           disabled: true,

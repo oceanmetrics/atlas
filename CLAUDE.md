@@ -30,10 +30,25 @@ Brand: "OceanMetrics Atlas", supported by MMA and MBON (Neil's BioTrack collecti
   `storage` subpath, the one rule for the storage host, `src/lib/catalog/storage.ts`; the `schemas/*.schema.json` the pipeline's profiles read). No vendored client.
   `@oceanmetrics/engine` (^0.4.0: the data layer's ERDDAP slice, a lazy chunk) and `@oceanmetrics/nav` (^0.6.0: the bar, and
   `/fresh` `reloadOnStaleChunks()`, a static import first in every HTML entry: `main.ts`, `catalog-main.ts`, `report-main.ts`).
-- **The data layer** (0.20.0; the oceanmetrics instance, the `dataLayer` capability, `__DATA_LAYER__`): Layers -> Data
-  layer, a layer from another server under or over the Atlas's own (README "The data layer").
-  - The Svelte parts are `src/datalayer/`: the store `store.svelte.ts`, the section, the stage (legend, swipe, side by
-    side) and the URL form. They are loaded by `loadDataLayer` of `virtual:instance-modules`, never imported by the shell.
+- **The data layer** (0.20.0; the oceanmetrics instance, the `dataLayer` capability, `__DATA_LAYER__`): Layers ->
+  Environmental layer, a layer from another server under or over the Atlas's own (README "The data layer"). The visible
+  names since 0.21.0 are "Atlas layer" (the lens's own `data-raster` row, "Data" before) and "Environmental layer" (this
+  one, "Data layer" before): `ATLAS_LAYER` and `ENV_LAYER` in `src/lib/datalayer/together.ts` (lazy: it imports
+  `@oceanmetrics/map/layers`). The static labels that say them (`layerStack.ts`'s row, the download item) type them,
+  and `tests/datalayer/together.test.ts` pins them equal. Code names (`dataLayer`, `src/datalayer/`) and link keys stay.
+  - The Svelte parts are `src/datalayer/`: the store `store.svelte.ts`, the section, the stage (swipe, side by side), the
+    URL form, and since 0.21.0 the one legend (`LegendPanel.svelte`: a section per layer, by drawing order, folding; on a
+    phone small tabs; `DataLegend.svelte` the environmental section), the value in the click popup (`valuePopup.ts`) and
+    their shared state (`ui.svelte.ts`: the tab chosen last, the folds). They are loaded by `loadDataLayer` of
+    `virtual:instance-modules`, never imported by the shell. The shell passes the lens's legend to `LegendPanel` as a
+    snippet (`lensLegend`, in `legendBody`).
+  - The value in the popup joins the click popup the lens opens (any `createPopup` popup with a close button) as one
+    section, or opens its own (`dl-own`) where the lens opens none and the layer has a value (`valuePlace`). Copernicus
+    Marine reads `CmemsSlot.valueAt`, ERDDAP `GridSlot.cellAt`; the words are `tileCellLines` / `cellWords`
+    (`gridValueLines`, `tileValueLines`). Side by side forwards the second map's clicks to the Atlas's map, so the popup
+    with both values opens there. Popups sit at z-index 4 in the stage: above the swipe (3), under the legend (5) and the
+    sheet. On a phone the popup is placed again after it grows (`openPopups` of `src/lib/map/popup.ts`) and the map
+    pans it above the sheet and the Legend chip.
   - The plain parts are `src/lib/datalayer/`, which imports no svelte:
     - `link.ts`: the link keys `layer src lvl lt lpal lop lpos lcmp swipe`. They are static, read by the codec.
     - `rules.ts`: the places a grid is sliced for, the view's box and stride, the sliced line, the host note, the compare
@@ -42,6 +57,8 @@ Brand: "OceanMetrics Atlas", supported by MMA and MBON (Neil's BioTrack collecti
     - `recorder.ts`: what a slot mounts on.
     - `gridSource.ts`: the engine's slice, a lazy chunk with DuckDB.
     - `urlLayer.ts`: the URL reader, a lazy chunk.
+    - `together.ts`: the two names, the legend's order and headings, the tab labels, where a value goes, and the popup's
+      lines for a grid cell and a tile.
   - The slot (`cmemsSlot`, or `gridSlot` over the slice) is mounted on the recorder, never on the map. Its sources and
     layers go into the one composed style through `composeStyle`'s `dataLayer` fragment (`src/lib/map/dataLayerPlace.ts`):
     under the Atlas's layers (above the land), or after its last Data-group layer. Basemap boundaries and labels below

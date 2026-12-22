@@ -858,7 +858,7 @@ describe("composeStyle + layerStack (R3: the layer stack model)", () => {
   // the OTHER half of the same decision: a REAL choropleth (unlike the query fill) is simply
   // hidden when the viewer hides "Data" (data-raster) -- no exception, since nothing else depends
   // on reading through it the way pick-mode depends on the query fill.
-  it('M5 decision: hiding data-raster ("Data") DOES hide a real choropleth fill -- no exception, it is the visible data', () => {
+  it('M5 decision: hiding data-raster ("Atlas layer", "Data" before 0.21.0) DOES hide a real choropleth fill -- no exception, it is the visible data', () => {
     const stack = defaultLayerStackEntries().map((e) =>
       e.id === "data-raster" ? { ...e, visible: false } : e,
     );

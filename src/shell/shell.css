@@ -1063,11 +1063,8 @@ button.chip {
 }
 
 /* 0.20.0: side by side (src/datalayer/DataLayerStage.svelte): the open part of the stage is halved at `--split`
-   (src/lib/datalayer/split.ts), the Atlas's map on the left, the data layer's map on the right */
+   (src/lib/datalayer/split.ts), the Atlas layer's map on the left, the environmental layer's on the right. one legend
+   for both since 0.21.0 (src/datalayer/LegendPanel.svelte), naming the map of each */
 .stage[data-split] > .map {
   right: calc(100% - var(--split, 50%));
-}
-/* the Atlas's legend goes with its own map, left of the split (a right-docked panel already sends it left) */
-.stage[data-split]:not([data-panel-dock="right"]) .lens-legend-region > * {
-  right: calc(100% - var(--split, 50%) + var(--space-3));
 }

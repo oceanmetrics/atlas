@@ -1,14 +1,15 @@
 <script lang="ts">
-  // what the data layer puts on the map stage (0.20.0): its legend (a card: the title, `<om-ramp>` with its palette
-  // chooser, the line of the period and level, what was sliced, a Retry), and its compare.
-  // - swipe (`lcmp=swipe`): one map; the Atlas's own Data group left of a divider, the data layer right of it, each cut
+  // what the environmental layer (the data layer, 0.20.0) puts on the map stage: its compare, and since 0.21.0 its value
+  // in the click popup (valuePopup.ts). its legend is a part of the one legend since 0.21.0 (LegendPanel.svelte).
+  // - swipe (`lcmp=swipe`): one map; the Atlas layer (the Data group) left of a divider, the environmental layer right of it, each cut
   //   to its side by a pair of custom layers that set and clear the WebGL scissor (`@oceanmetrics/map/compare`
   //   `swipeScissor`, placed again after every composed style: custom layers are not in it). the divider is dragged, or
   //   moved by the keyboard as a slider (the package's keys and words); where it rests goes into the link (`swipe=`).
   // - side by side (`lcmp=side`): a second map, made only while it is on and removed when it goes off, its camera kept in
-  //   step with the Atlas's (`syncMaps`): the Atlas's layers on the left, the data layer on the right, each with its own
-  //   legend. only in a window at least 900 px wide (rules.ts `compareDrawn`: narrower, the swipe). its cost, the second
-  //   WebGL context and its first paint, is logged (`[atlas] side by side`).
+  //   step with the Atlas's (`syncMaps`): the Atlas layer on the left, the environmental layer on the right, one legend
+  //   naming the map of each. only in a window at least 900 px wide (rules.ts `compareDrawn`: narrower, the swipe). its
+  //   cost, the second WebGL context and its first paint, is logged (`[atlas] side by side`). its clicks are the
+  //   Atlas map's, at the same place, so the popup holds both values whichever side is clicked.
   import { untrack } from "svelte";
   import {
     clampSwipe,
@@ -20,14 +21,15 @@
     swipePercent,
     syncMaps,
   } from "@oceanmetrics/map/compare";
-  import { atLabel, legendLine, stepKind } from "@oceanmetrics/map/layers";
   import { createMap, type MapHandle } from "../lib/map/map";
   import { composeStyle, dataGroupIdsOf, type ComposeStyleInput } from "../lib/map/style";
   import type { Projection, ResolvedTheme, StyleSpecification } from "../lib/map/types";
   import type { Sel } from "../lib/state/types";
-  import { compareDrawn, slicedLine, swipeIn, swipeRange } from "../lib/datalayer/rules";
+  import { compareDrawn, swipeIn, swipeRange } from "../lib/datalayer/rules";
   import type { Pad } from "../lib/datalayer/split";
+  import { ATLAS_LAYER, ENV_LAYER } from "../lib/datalayer/together";
   import type { DataLayer } from "./store.svelte";
+  import { installValuePopup } from "./valuePopup";
 
   let {
     store,
@@ -56,32 +58,14 @@
 
   let width = $state(typeof window === "undefined" ? 1440 : window.innerWidth);
   const mode = $derived(store.fragment || store.slot ? compareDrawn(sel.lcmp, width) : "");
-  const legend = $derived(store.legend);
-  const tiles = $derived(!!sel.layer?.startsWith("cmems:"));
-  const kind = $derived(tiles ? (store.tilesInfo?.grain ?? "month") : stepKind(store.grid?.step));
-  // a view held for its stride (rules.ts `viewHeld`) has no cells: the line says so, not the slot's "no cells"
-  const held = $derived(!tiles && store.sliced?.kind === "held");
-  const line = $derived(
-    !legend
-      ? ""
-      : (legend.line ??
-          legendLine(
-            held ? { ...legend, ramp: null, problem: "not drawn at this zoom" } : legend,
-            atLabel(sel.lt ?? null, store.progress?.step ?? null, kind),
-            !!store.progress?.stage,
-          )),
-  );
-  const scale = $derived(legend?.ramp && !legend.problem ? legend.ramp : null);
+  const atlasName = "the Atlas layer";
+  const dataName = $derived(store.name ?? store.legend?.title ?? "the environmental layer");
+
+  // ---- the value at a click: a section of the click's popup ----
   $effect(() => {
-    if (scale) import("@oceanmetrics/map/ramp/define").catch(() => {});
+    const h = mapHandle;
+    if (h) return installValuePopup(h.map, store);
   });
-  const drawnPal = $derived(
-    legend?.palette && legend.palette !== legend.defaultPalette ? legend.palette : "",
-  );
-  const choosePal = (e: Event) =>
-    set({ lpal: (e as CustomEvent<{ palette: string }>).detail.palette || undefined });
-  const atlasName = "the Atlas's layers";
-  const dataName = $derived(legend?.title ?? "the data layer");
 
   // ---- swipe ----
   // the divider rests in the open part of the map (not under the panel); with no `swipe=`, in its middle
@@ -183,6 +167,15 @@
     );
     store.recorder.attach(h.map as never);
     const stop = syncMaps(main.map as never, h.map as never);
+    // a click on the second map is the Atlas map's at the same place: its lens and the value popup hear it there
+    h.map.on("click", (e) =>
+      main.map.fire("click", {
+        lngLat: e.lngLat,
+        point: main.map.project(e.lngLat),
+        originalEvent: e.originalEvent,
+        preventDefault() {},
+      }),
+    );
     side = h;
     return () => {
       stop();
@@ -207,10 +200,10 @@
     class="side-map"
     bind:this={sideEl}
     role="img"
-    aria-label="Map of the data layer, beside the Atlas's map"
+    aria-label="Map of the environmental layer, beside the Atlas's map"
   ></div>
-  <div class="side-label side-label--left" aria-hidden="true">Atlas layers</div>
-  <div class="side-label side-label--right" aria-hidden="true">Data layer</div>
+  <div class="side-label side-label--left" aria-hidden="true">{ATLAS_LAYER}</div>
+  <div class="side-label side-label--right" aria-hidden="true">{ENV_LAYER}</div>
 {/if}
 
 {#if mode === "swipe" && mapHandle}
@@ -235,50 +228,9 @@
       >
         <span aria-hidden="true">‹ ›</span>
       </button>
-      <span class="knob-label knob-label--left" aria-hidden="true">Atlas layers</span>
-      <span class="knob-label knob-label--right" aria-hidden="true">Data layer</span>
+      <span class="knob-label knob-label--left" aria-hidden="true">{ATLAS_LAYER}</span>
+      <span class="knob-label knob-label--right" aria-hidden="true">{ENV_LAYER}</span>
     </div>
-  </div>
-{/if}
-
-{#if legend}
-  <div
-    class="dl-legend"
-    class:dl-legend--side={mode === "side"}
-    role="group"
-    aria-label="Data layer legend"
-    data-testid="data-layer-legend"
-  >
-    <p class="dl-title">Data layer</p>
-    {#if scale}
-      <om-ramp
-        class="dl-scale"
-        quiet
-        choose={legend.defaultPalette ? "" : undefined}
-        colors={scale.colors.join(",")}
-        min={scale.min}
-        max={scale.max}
-        units={legend.units ?? ""}
-        palette={drawnPal}
-        default-palette={legend.defaultPalette ?? ""}
-        palettes={legend.palettes?.join(",") ?? ""}
-        onpalettechange={choosePal}
-      ></om-ramp>
-    {/if}
-    <p class="dl-line" aria-live="polite">{line}</p>
-    {#if store.sliced && !tiles}<p class="dl-line" data-testid="data-layer-sliced">
-        {slicedLine(store.sliced)}
-      </p>{/if}
-    {#if held}
-      <button
-        type="button"
-        class="dl-retry"
-        data-testid="data-layer-slice-anyway"
-        onclick={() => store.sliceAnyway()}>Slice anyway</button
-      >
-    {:else if legend.problem}
-      <button type="button" class="dl-retry" onclick={() => store.retry()}>Retry</button>
-    {/if}
   </div>
 {/if}
 
@@ -364,79 +316,82 @@
   .side-label--right {
     left: calc(var(--split, 50%) + var(--space-2));
   }
-  /* top right of the map, clear of the panel (docked left by default) and of the Atlas's own legend (bottom right);
-     with the panel docked right, beside the rail on the left */
-  .dl-legend {
-    position: absolute;
-    top: var(--space-3);
-    right: var(--space-3);
+  /* the click's popup over the swipe's knob and labels and the side labels (Ben's phone, 0.20.0: the "Data layer" pill
+     covered the popup's title). the map element makes no stacking context, so its popups stack with these */
+  :global(.stage .maplibregl-popup) {
     z-index: 4;
-    width: min(280px, calc(100% - 2 * var(--space-3)));
-    padding: var(--space-2);
-    color: var(--text-primary);
-    background: var(--surface-raised);
-    border: 1px solid var(--border-control);
-    border-radius: var(--radius-control);
-    box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
   }
-  :global(.stage[data-panel-dock="right"]) .dl-legend {
-    right: auto;
-    left: calc(var(--rail-offset, 0px) + var(--space-2));
-  }
-  .dl-legend--side {
-    top: auto;
-    bottom: calc(var(--credit-clear, 38px) + var(--space-2));
-  }
-  .dl-title {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-sm);
-    font-weight: 600;
-  }
-  .dl-scale {
-    display: block;
-    width: 100%;
-    font-size: var(--text-xs);
-  }
-  .dl-line {
-    margin: var(--space-1) 0 0;
+  /* the environmental layer's section of a popup (valuePopup.ts) */
+  :global(.dl-pop) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     font-size: var(--text-xs);
     color: var(--text-secondary);
-    overflow-wrap: anywhere;
   }
-  .dl-retry {
-    margin-top: var(--space-1);
-    min-height: 28px;
+  :global(.maplibregl-popup-content > * + .dl-pop) {
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--divider);
+  }
+  :global(.dl-pop[hidden]) {
+    display: none;
+  }
+  :global(.dl-pop-head) {
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  :global(.dl-pop strong) {
+    font-size: var(--text-sm);
+    color: var(--text-primary);
+  }
+  :global(.dl-pop-tabs) {
+    display: flex;
+    gap: var(--space-1);
+    margin: 0 0 var(--space-2);
+    border-bottom: 1px solid var(--divider);
+  }
+  :global(.dl-pop-tab) {
+    min-width: 0;
+    max-width: 60%;
+    min-height: var(--size-touch, 44px);
+    margin-bottom: -1px;
     padding: 0 var(--space-2);
+    overflow: hidden;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: none;
+    color: var(--text-secondary);
     font: inherit;
     font-size: var(--text-xs);
-    color: var(--text-primary);
-    background: var(--surface-raised);
-    border: 1px solid var(--border-control);
-    border-radius: var(--radius-control);
+    text-overflow: ellipsis;
+    white-space: nowrap;
     cursor: pointer;
   }
-  .dl-retry:focus-visible {
+  :global(.dl-pop-tab[aria-selected="true"]) {
+    border-bottom-color: var(--border-accent);
+    color: var(--text-primary);
+    font-weight: 700;
+  }
+  :global(.dl-pop-tab:focus-visible) {
     outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
+    outline-offset: -2px;
+  }
+  :global(.dl-pop-tabs + .dl-pop-atlas + .dl-pop) {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  @media (forced-colors: active) {
+    :global(.dl-pop-tab[aria-selected="true"]) {
+      border-bottom-color: Highlight;
+    }
   }
   @media (max-width: 600px) {
     /* a phone's sheet covers the lower half of the map: the knob and its labels sit higher */
     .swipe-knob,
     .knob-label {
       top: 30%;
-    }
-    .dl-line {
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-    .dl-legend {
-      left: var(--space-2);
-      right: auto;
-      top: var(--space-2);
-      width: min(240px, calc(100% - 2 * var(--space-2)));
     }
   }
 </style>

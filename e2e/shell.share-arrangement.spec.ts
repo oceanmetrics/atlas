@@ -50,7 +50,7 @@ async function clickShareAndCapture(page: Page): Promise<string> {
 }
 
 test.describe("R3-W8 item 3: Share reproduces the UI arrangement", () => {
-  test("dock right + Data row collapsed + FWS Range + zoom-to-layer off round-trip through a shared link", async ({
+  test("dock right + Atlas layer row collapsed + FWS Range + zoom-to-layer off round-trip through a shared link", async ({
     page,
     context,
   }) => {
@@ -74,9 +74,9 @@ test.describe("R3-W8 item 3: Share reproduces the UI arrangement", () => {
     await page.locator('[data-testid="zoom-to-layer-toggle"]').uncheck();
     await expect(page).toHaveURL(/[?&]zl=0(&|$)/);
 
-    // arrange 2: collapse the "Data" row (LayersPanel.svelte's one expandable row; it starts open, and
+    // arrange 2: collapse the "Atlas layer" row ("Data" before 0.21.0) (LayersPanel.svelte's one expandable row; it starts open, and
     // its body holds the pills above, so it is collapsed last).
-    const dataRow = page.getByRole("button", { name: "Data", exact: true });
+    const dataRow = page.getByRole("button", { name: "Atlas layer", exact: true });
     await expect(dataRow).toHaveAttribute("aria-expanded", "true");
     await dataRow.click();
     await expect(dataRow).toHaveAttribute("aria-expanded", "false");
@@ -99,13 +99,13 @@ test.describe("R3-W8 item 3: Share reproduces the UI arrangement", () => {
 
       await expect(page2.locator("#panel-region")).toHaveAttribute("data-dock", "right");
       await expect(page2.locator("#rail-region")).toHaveAttribute("data-dock", "right");
-      await expect(page2.getByRole("button", { name: "Data", exact: true })).toHaveAttribute(
+      await expect(page2.getByRole("button", { name: "Atlas layer", exact: true })).toHaveAttribute(
         "aria-expanded",
         "false",
       );
       // the Data row is collapsed in the shared arrangement; its body (pills, zoom toggle) is there once
       // it is opened, and the choices made before the share are in it
-      await page2.getByRole("button", { name: "Data", exact: true }).click();
+      await page2.getByRole("button", { name: "Atlas layer", exact: true }).click();
       await expect(page2.locator('[data-testid="zoom-to-layer-toggle"]')).not.toBeChecked();
       await expect(page2.locator('[data-testid="layer-pill"][data-key="rng_fws"]')).toHaveClass(
         /active/,

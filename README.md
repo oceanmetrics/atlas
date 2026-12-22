@@ -180,8 +180,11 @@ profile) to its module.
 
 ## The data layer
 
-Layers -> **Data layer** (0.20.0, the oceanmetrics instance: `dataLayer` in `instance.json`, the capability `dataLayer`
-of the module table) draws a layer from another server with the Atlas's own, as the places site does under its map:
+Layers -> **Environmental layer** (0.20.0, the oceanmetrics instance: `dataLayer` in `instance.json`, the capability
+`dataLayer` of the module table) draws a layer from another server with the Atlas's own, as the places site does under its
+map. Since 0.21.0 the two are named alike everywhere: the **Atlas layer** (the lens's own row, "Data" before) and the
+**Environmental layer** (this one, "Data layer" before), in the Layers panel, the swipe, side by side, the legend, the popup
+and the download ("Atlas layer · GeoTIFF").
 
 - **What**: a Copernicus Marine product or an ERDDAP grid from the menu (`@oceanmetrics/map/layers` and `/cmems`), with its
   month or day and its depth, or **Add a layer from a URL** (an ERDDAP griddap page or a Copernicus Marine product; a
@@ -195,12 +198,23 @@ of the module table) draws a layer from another server with the Atlas's own, as 
   The legend's last line says what was sliced. The slot is mounted on a recorder, never on the map: its sources and layers
   reach the map in the one composed style (`src/lib/map/dataLayerPlace.ts`), and a slice's cells reach MapLibre's worker
   through the `omslice://` protocol.
-- **The legend**: `<om-ramp>` with its palette menu, the period, depth, range and where the cells come from, and a
-  credit line and licence under the section ("Ocean Metrics does not host this data").
+- **One legend** (0.21.0): a section for each layer, the one drawn on top first, each heading folding it (folded, the
+  panel is two short lines); in side by side each heading says its map (left or right). The environmental section is
+  `<om-ramp>` with its palette menu, the period, depth, range and where the cells come from; its credit line and licence
+  are under the Layers section ("Ocean Metrics does not host this data"). On a phone (under 900 px) the Legend button
+  opens it with small tabs, the Atlas layer's name and the environmental layer's (arrow keys, Home and End move between
+  them; the tab chosen last is kept while the page is open).
+- **The value in the popup** (0.21.0): a click shows the environmental layer's value there as one section of the Atlas's
+  popup, in the words of `@oceanmetrics/map/layers` (the value with its unit, the period, the depth, the cell's place):
+  Copernicus Marine through `CmemsSlot.valueAt`, an ERDDAP grid through the slice's `cellAt` ("Outside the cells sliced",
+  "The slice is still loading", or "Not drawn at this zoom" while the view is held). Where the Atlas has no popup and
+  the layer has a value, the popup holds that value alone. In swipe and side by side the popup holds both, whichever side
+  was clicked (side by side opens it on the Atlas's map). On a phone it has the legend's tabs. Popups sit above the
+  swipe's divider and labels.
 - **Opacity** (0 to 100 %, the Atlas's own opacity control), **order** (under the Atlas's layers, the default, or over
   them; place boundaries and labels stay on top) and **compare**: Off, **Swipe** (a divider the pointer drags and the
   arrow keys, Page Up/Down, Home and End move) or **Side by side** (a second map, synced, the Atlas's layers on the left and
-  the data layer on the right, each with its legend; offered from 900 px wide, the swipe below that).
+  the environmental layer on the right, one legend; offered from 900 px wide, the swipe below that).
 
 Link keys (query): `layer=<grid|cmems>:<dataset>:<variable>`, `src=` (the server of a layer added from a URL), `lvl=`
 (metres down), `lt=` (the period: `t` is the report title's), `lpal=` (the palette: `pal` is the Atlas's own), `lop=`
