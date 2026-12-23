@@ -302,6 +302,8 @@ def check_staging(out: Path = STAGING) -> list[str]:
     h = l.get("href", "")
     if l.get("rel") == "child" and (h.endswith("/stac/v7/collection.json") or "am_0.05" in h or "/stac/v8/am/" in h):
       bad.append(f"catalog links {h}: AquaMaps is the aquamaps_native collection (list the v7 children one by one)")
+    if l.get("rel") == "child" and any(f"/{k}/collection.json" in h for k in stac.MST_UNLISTED):
+      bad.append(f"catalog links {h}: its licence does not allow offering it as a collection (stac.MST_UNLISTED)")
   for coll_dir in sorted(p for p in out.iterdir() if p.is_dir()):
     cj = coll_dir / "collection.json"
     if not cj.exists():

@@ -1100,9 +1100,11 @@ MST_STAC = "https://file.marinesensitivity.org/stac"
 # the v7 collections are linked one by one (ids msens-v7-<key>, titles as the MST STAC states them), not through the v7
 # parent: the parent also lists `am_0.05`, the USA-clipped AquaMaps downscale that `aquamaps_native` replaces with the
 # global v8 one. Checked against https://file.marinesensitivity.org/stac/v7/collection.json on 2026-10-15.
+# `rng_iucn` is left out on purpose (Ben, 2026-12-23): the IUCN Red List terms (v3, section 4) do not allow the ranges to
+# be reposted, so the catalog does not offer them as a collection. A species' card may still show its range.
+MST_UNLISTED = ("rng_iucn",)
 MST_V7_CHILDREN = [
   ("ms_merge", "Merged Model"),
-  ("rng_iucn", "IUCN Range"),
   ("rng_fws", "FWS Range"),
   ("bl", "BirdLife Range"),
   ("ch_nmfs", "NMFS Critical Habitat"),

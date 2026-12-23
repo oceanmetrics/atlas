@@ -71,9 +71,10 @@ exceeds 1 MB (`INDEX_MIN_BYTES`).
 ## Root catalog
 
 The MST v7 parent is no longer a child of `catalog.json`: it lists `am_0.05` (the US-clipped downscale this collection
-replaces). The eight other v7 collections are linked one by one (`stac.MST_V7_CHILDREN`), with `v8/gm` and `v8/nc`.
+replaces). Seven other v7 collections are linked one by one (`stac.MST_V7_CHILDREN`), with `v8/gm` and `v8/nc`;
+`rng_iucn` is left out because the IUCN Red List terms do not allow its ranges to be reposted (`stac.MST_UNLISTED`).
 `msens-v8-am` is not a child either: `aquamaps_native` is the AquaMaps entry. `build.py check` flags a catalog that links
-the v7 parent, `am_0.05` or `v8/am`.
+the v7 parent, `am_0.05`, `v8/am` or any release's `rng_iucn`.
 
 ## Publish
 
