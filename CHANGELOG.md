@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.1 (2026-12-24)
+
+- **The Data menu item stays in the top bar.** It was missing here while the site's other pages showed it
+  (`@oceanmetrics/nav` ^0.7.0, whose default items now include it).
+
 ## 0.23.0 (2026-12-23)
 
 - **One colour control in every app** (Ben: "We need consistency across apps"; he expected a click on the colour ramp to offer
