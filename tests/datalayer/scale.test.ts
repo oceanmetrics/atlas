@@ -18,14 +18,32 @@ import {
 // the reads, as `@oceanmetrics/map/scale/read` gives them (its own tests read real parquet footers)
 const asked: { place: string[][]; dataset: string[] } = { place: [], dataset: [] };
 const RECORDS: Record<string, PlaceRead> = {
-  "ONMS:FKNMS": { min: 14.47, max: 33.6, basis: "cell", first: "1985-04-01", last: "2026-12-20", name: "Florida Keys National Marine Sanctuary", placeId: "ONMS:FKNMS" },
-  "ONMS:FGBNMS": { min: 16.19, max: 32.49, basis: "cell", first: "1985-04-01", last: "2026-12-21", name: "Flower Garden Banks National Marine Sanctuary", placeId: "NMS:FGBNMS" },
+  "ONMS:FKNMS": {
+    min: 14.47,
+    max: 33.6,
+    basis: "cell",
+    first: "1985-04-01",
+    last: "2026-12-20",
+    name: "Florida Keys National Marine Sanctuary",
+    placeId: "ONMS:FKNMS",
+  },
+  "ONMS:FGBNMS": {
+    min: 16.19,
+    max: 32.49,
+    basis: "cell",
+    first: "1985-04-01",
+    last: "2026-12-21",
+    name: "Flower Garden Banks National Marine Sanctuary",
+    placeId: "NMS:FGBNMS",
+  },
 };
 vi.mock("@oceanmetrics/map/scale/read", () => ({
   scaleReads: () => ({
     place: async (u: { ids: string[] }) => {
       asked.place.push(u.ids);
-      return RECORDS[u.ids[0]] ?? { why: "no statistics are published for this layer at this place" };
+      return (
+        RECORDS[u.ids[0]] ?? { why: "no statistics are published for this layer at this place" }
+      );
     },
     dataset: async (d: { dataset: string }) => {
       asked.dataset.push(d.dataset);
@@ -36,12 +54,20 @@ vi.mock("@oceanmetrics/map/scale/read", () => ({
 
 const MUR = "grid:jplMURSST41:analysed_sst";
 const GLORYS = "cmems:cmems_mod_glo_phy_my_0.083deg_P1M-m:thetao";
-const name = (id: string) => ({ "ONMS:FKNMS": "Florida Keys", "ONMS:FGBNMS": "Flower Garden Banks" })[id] ?? id;
+const name = (id: string) =>
+  ({ "ONMS:FKNMS": "Florida Keys", "ONMS:FGBNMS": "Flower Garden Banks" })[id] ?? id;
 const settle = () => new Promise((r) => setTimeout(r, 0));
 function props(o: Partial<ScaleProps> = {}): ScaleProps {
   return {
     value: undefined,
-    grid: { dataset: "dhw_5km", variable: "CRW_SST", baseUrl: "https://erddap.example/erddap", unit: "Celsius", grain: "day", fromUrl: false },
+    grid: {
+      dataset: "dhw_5km",
+      variable: "CRW_SST",
+      baseUrl: "https://erddap.example/erddap",
+      unit: "Celsius",
+      grain: "day",
+      fromUrl: false,
+    },
     root: "https://storage.example/gazetteer/stats/",
     placeIds: ["ONMS:FKNMS"],
     placeName: name,
@@ -83,7 +109,11 @@ describe("the ids and the places as one range", () => {
     expect(statsIds("MRGID:8371")).toEqual(["MRGID:8371"]);
   });
   it("several places sliced: the union of their records, and how many have none", () => {
-    const u = placesRead([RECORDS["ONMS:FKNMS"], RECORDS["ONMS:FGBNMS"], { why: SCALE_WHY.noStats }], name, ["ONMS:FKNMS", "ONMS:FGBNMS", "MRGID:1"]);
+    const u = placesRead(
+      [RECORDS["ONMS:FKNMS"], RECORDS["ONMS:FGBNMS"], { why: SCALE_WHY.noStats }],
+      name,
+      ["ONMS:FKNMS", "ONMS:FGBNMS", "MRGID:1"],
+    );
     expect(u.range).toMatchObject({ min: 14.47, max: 33.6, count: 2, missing: 1 });
     expect(u.words).toBe("the 2 places drawn (1 more has no published statistics)");
   });
@@ -104,7 +134,9 @@ describe("an ERDDAP grid in the chooser", () => {
     await settle();
     expect(last().modes).toEqual(["day", "place", "dataset", "custom"]);
     expect(last().value).toBeNull();
-    expect(last().line).toBe("Colour scale: this day's own range (22.2 to 27.1 °C), so the colours change from day to day.");
+    expect(last().line).toBe(
+      "Colour scale: this day's own range (22.2 to 27.1 °C), so the colours change from day to day.",
+    );
     expect(asked.place.length).toBe(before);
   });
   it("opened: the place's record under its ids and the dataset's range; a held mode's domain goes back to the slot", async () => {
@@ -116,8 +148,13 @@ describe("an ERDDAP grid in the chooser", () => {
     expect(asked.place.at(-1)).toEqual(["ONMS:FKNMS", "NMS:FKNMS"]);
     expect(asked.dataset.at(-1)).toBe("dhw_5km");
     expect(held).toEqual([null, [14.47, 33.6]]);
-    expect(last().context).toMatchObject({ place: "Florida Keys National Marine Sanctuary", datasetRange: { min: -2, max: 34 } });
-    expect(last().line).toBe("Colour scale held at the lowest and highest daily cell value in Florida Keys National Marine Sanctuary, 1985\u20132026: 14.5 to 33.6 °C.");
+    expect(last().context).toMatchObject({
+      place: "Florida Keys National Marine Sanctuary",
+      datasetRange: { min: -2, max: 34 },
+    });
+    expect(last().line).toBe(
+      "Colour scale held at the lowest and highest daily cell value in Florida Keys National Marine Sanctuary, 1985\u20132026: 14.5 to 33.6 °C.",
+    );
   });
   it("the view sliced, no place: This place is disabled with the reason, and its link falls back to this day", async () => {
     const held: ([number, number] | null)[] = [];
@@ -135,24 +172,43 @@ describe("an ERDDAP grid in the chooser", () => {
   });
   it("a custom pair: its link value and its domain, the cells beyond it on the line", () => {
     const held: ([number, number] | null)[] = [];
-    const { last } = run(props({ value: "20:30", outside: { below: 0, above: 3 }, ondomain: (d) => held.push(d) }));
+    const { last } = run(
+      props({ value: "20:30", outside: { below: 0, above: 3 }, ondomain: (d) => held.push(d) }),
+    );
     expect(held).toEqual([[20, 30]]);
     expect(last().value).toBe("20:30");
-    expect(last().line).toMatch(/^Colour scale held at a custom range: 20\.0 to 30\.0 °C\. 3 cells/);
+    expect(last().line).toMatch(
+      /^Colour scale held at a custom range: 20\.0 to 30\.0 °C\. 3 cells/,
+    );
   });
 });
 
 describe("Copernicus Marine's tiles in the chooser", () => {
   it("their server's range (the default, said as Copernicus Marine's) and a custom pair; nothing read, no domain", () => {
     const held: ([number, number] | null)[] = [];
-    const { s, last } = run(props({ grid: null, tiles: { variable: "thetao", range: [-1.79, 29.44] }, ondomain: (d) => held.push(d) }));
+    const { s, last } = run(
+      props({
+        grid: null,
+        tiles: { variable: "thetao", range: [-1.79, 29.44] },
+        ondomain: (d) => held.push(d),
+      }),
+    );
     s.open();
     expect(last().modes).toEqual(["dataset", "custom"]);
     expect(last().value).toBe("dataset");
-    expect(last().context.datasetRange).toEqual({ min: -1.79, max: 29.44, source: "provider", converted: false, by: "Copernicus Marine" });
+    expect(last().context.datasetRange).toEqual({
+      min: -1.79,
+      max: 29.44,
+      source: "provider",
+      converted: false,
+      by: "Copernicus Marine",
+    });
     expect(held).toEqual([]);
   });
   it("without their server's range, Whole dataset is disabled with the reason", () => {
-    expect(tilesView({ value: undefined, tiles: { variable: "thetao", range: null }, units: null }).context.datasetRange).toEqual({ why: SCALE_WHY.noDatasetRange });
+    expect(
+      tilesView({ value: undefined, tiles: { variable: "thetao", range: null }, units: null })
+        .context.datasetRange,
+    ).toEqual({ why: SCALE_WHY.noDatasetRange });
   });
 });

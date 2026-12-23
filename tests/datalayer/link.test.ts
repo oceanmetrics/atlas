@@ -119,7 +119,9 @@ describe("lscale, the colour scale (0.23.0: Places' and the Dashboards' scale=, 
   });
   it("no layer, no scale; written after lpal", () => {
     expect(read("lscale=place")).toEqual({});
-    expect(write({ layer: MUR, lpal: "thermal", lscale: "place" })).toBe(`layer=${encodeURIComponent(MUR)}&lpal=thermal&lscale=place`);
+    expect(write({ layer: MUR, lpal: "thermal", lscale: "place" })).toBe(
+      `layer=${encodeURIComponent(MUR)}&lpal=thermal&lscale=place`,
+    );
     expect(write({ lscale: "place" })).toBe("");
   });
 });

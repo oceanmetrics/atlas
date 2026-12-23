@@ -35,7 +35,16 @@ export interface DataLayerKeys {
 }
 
 /** the query keys, in the order they are written */
-export const DATA_LAYER_KEYS = ["layer", "src", "lvl", "lt", "lpal", "lscale", "lcmp", "swipe"] as const;
+export const DATA_LAYER_KEYS = [
+  "layer",
+  "src",
+  "lvl",
+  "lt",
+  "lpal",
+  "lscale",
+  "lcmp",
+  "swipe",
+] as const;
 
 /** `lscale=` as the codec carries it (0.23.0): a short token of a mode's letters or two numbers, else nothing; its meaning is
  * the data layer's (scale.ts `scaleOf`, the package's `parseScale`) */

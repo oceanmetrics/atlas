@@ -100,8 +100,7 @@ export interface ScaleState {
 // ---- the reads: one set a page, each answer kept, a failure forgotten ----
 
 let readsP: Promise<ScaleReads> | null = null;
-const reads = () =>
-  (readsP ??= import("@oceanmetrics/map/scale/read").then((m) => m.scaleReads()));
+const reads = () => (readsP ??= import("@oceanmetrics/map/scale/read").then((m) => m.scaleReads()));
 
 /** the ids a place's statistics may be published under: its canonical id, the id as drawn, then each earlier one */
 export function statsIds(id: string): string[] {
@@ -123,7 +122,9 @@ export function placesRead(
         ? name(ids[0])
         : null;
   const words =
-    range && !isUnavailable(range) ? placesWords(range, one) : (one ?? `the ${ids.length} places drawn`);
+    range && !isUnavailable(range)
+      ? placesWords(range, one)
+      : (one ?? `the ${ids.length} places drawn`);
   return { range, words };
 }
 
@@ -185,7 +186,9 @@ export function scaleState(first: ScaleProps, onview: (v: ScaleView) => void): S
         root = p.root;
       // more places came into view: the range of those before stays drawn until theirs is read with them
       const before =
-        placeR && placeR.key.startsWith(`${gk}|`) && placeR.v && !isUnavailable(placeR.v) ? placeR : null;
+        placeR && placeR.key.startsWith(`${gk}|`) && placeR.v && !isUnavailable(placeR.v)
+          ? placeR
+          : null;
       const why = g.fromUrl ? SCALE_WHY.url : !ids.length ? SCALE_WHY.noPlace : null;
       placeR = { key: pk, v: why ? { why } : (before?.v ?? null), words: before?.words ?? "" };
       if (!why) {
@@ -217,7 +220,13 @@ export function scaleState(first: ScaleProps, onview: (v: ScaleView) => void): S
       datasetR = { key: gk, v: null };
       void reads()
         .then((r) =>
-          r.dataset({ baseUrl: g.baseUrl, dataset: g.dataset, variable: g.variable, unit: g.unit, fetch: g.fetch }),
+          r.dataset({
+            baseUrl: g.baseUrl,
+            dataset: g.dataset,
+            variable: g.variable,
+            unit: g.unit,
+            fetch: g.fetch,
+          }),
         )
         .then(
           (v) => {
@@ -240,12 +249,16 @@ export function scaleState(first: ScaleProps, onview: (v: ScaleView) => void): S
     const pr = placeR?.key === placesKey() ? placeR : null;
     const n = p.placeIds.length;
     return {
-      place: pr?.words || (n === 1 ? p.placeName(p.placeIds[0]) : n ? `the ${n} places drawn` : "this place"),
+      place:
+        pr?.words ||
+        (n === 1 ? p.placeName(p.placeIds[0]) : n ? `the ${n} places drawn` : "this place"),
       variable: p.grid?.variable ?? "",
       grain: p.grid?.grain,
       units: p.units,
       slice: p.slice,
-      placeRange: pr?.v ?? (p.grid?.fromUrl ? { why: SCALE_WHY.url } : !n ? { why: SCALE_WHY.noPlace } : null),
+      placeRange:
+        pr?.v ??
+        (p.grid?.fromUrl ? { why: SCALE_WHY.url } : !n ? { why: SCALE_WHY.noPlace } : null),
       datasetRange: datasetR?.key === gridKey() ? datasetR.v : null,
       custom: choice().custom,
     };

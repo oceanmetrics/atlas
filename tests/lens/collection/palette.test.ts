@@ -63,10 +63,23 @@ describe("the hexagons of a values collection", () => {
   it("draw the style's own colours until a palette is chosen; the legend gets them to name (nearestPalette)", () => {
     const out = collectionMapInputs({ entry, item: richness(), style, values: null, marker: null });
     expect(out.hex?.colors).toEqual(["#112233", "#445566", "#778899"]);
-    expect(out.legend?.palette).toEqual({ palette: "", defaultPalette: "", palettes: null, noReverse: false, ownColors: ["#112233", "#445566", "#778899"] });
+    expect(out.legend?.palette).toEqual({
+      palette: "",
+      defaultPalette: "",
+      palettes: null,
+      noReverse: false,
+      ownColors: ["#112233", "#445566", "#778899"],
+    });
   });
   it("a palette chosen colours the hexagons and the legend alike", () => {
-    const out = collectionMapInputs({ entry, item: richness(), style, values: null, marker: null, palette: "thermal_r" });
+    const out = collectionMapInputs({
+      entry,
+      item: richness(),
+      style,
+      values: null,
+      marker: null,
+      palette: "thermal_r",
+    });
     expect(out.hex?.colors).toEqual(rampHex("thermal_r"));
     expect(out.legend?.stops.map((s) => s.color)).toEqual(rampHex("thermal_r"));
     expect(out.legend?.palette?.palette).toBe("thermal_r");
@@ -79,26 +92,59 @@ describe("a raster titiler draws", () => {
     id: "Fis-1",
     properties: { title: "A fish", "atlas:value_range": [1, 100] },
     links: [],
-    assets: { cog: { href: "https://x.test/Fis-1.tif", type: "image/tiff; application=geotiff; profile=cloud-optimized", roles: ["data"] } },
+    assets: {
+      cog: {
+        href: "https://x.test/Fis-1.tif",
+        type: "image/tiff; application=geotiff; profile=cloud-optimized",
+        roles: ["data"],
+      },
+    },
   } as unknown as StacItem;
-  const cogEntry = () => ({ ...entry, id: "am", title: "AquaMaps", collection: { type: "Collection", id: "am", links: [] } }) as unknown as CollectionEntry;
+  const cogEntry = () =>
+    ({
+      ...entry,
+      id: "am",
+      title: "AquaMaps",
+      collection: { type: "Collection", id: "am", links: [] },
+    }) as unknown as CollectionEntry;
   const tile = (palette?: string) =>
-    collectionMapInputs({ entry: cogEntry(), item: cogItem, style: null, values: null, marker: null, palette }).raster?.tiles[0];
+    collectionMapInputs({
+      entry: cogEntry(),
+      item: cogItem,
+      style: null,
+      values: null,
+      marker: null,
+      palette,
+    }).raster?.tiles[0];
   it("asks titiler for the palette chosen when it is one of the four, else the asset's own", () => {
     expect(tile()).toContain("colormap_name=spectral_r");
     expect(tile("magma")).toContain("colormap_name=magma");
     expect(tile("thermal")).toContain("colormap_name=spectral_r");
   });
   it("its chooser offers the four, without Reversed", () => {
-    const out = collectionMapInputs({ entry: cogEntry(), item: cogItem, style: null, values: null, marker: null, palette: "cividis" });
-    expect(out.legend?.palette).toEqual({ palette: "cividis", defaultPalette: "spectral_r", palettes: TITILER_PALETTES, noReverse: true });
+    const out = collectionMapInputs({
+      entry: cogEntry(),
+      item: cogItem,
+      style: null,
+      values: null,
+      marker: null,
+      palette: "cividis",
+    });
+    expect(out.legend?.palette).toEqual({
+      palette: "cividis",
+      defaultPalette: "spectral_r",
+      palettes: TITILER_PALETTES,
+      noReverse: true,
+    });
   });
 });
 
 describe("an H3 release (paint.ts)", () => {
   it("the fill and the legend take the palette chosen; the release's own is viridis", () => {
     const fill = rampOn("es", [0, 1], "magma") as unknown[];
-    expect(fill.filter((x) => typeof x === "string" && x.startsWith("#"))[0]).toBe(rampHex("magma")[0]);
+    expect(fill.filter((x) => typeof x === "string" && x.startsWith("#"))[0]).toBe(
+      rampHex("magma")[0],
+    );
     expect(legendStops([0, 1], "es", "magma")[0].color).toBe(rampHex("magma")[0]);
     expect(legendStops([0, 1], "es")[0].color).toBe(rampHex("viridis")[0]);
   });
@@ -106,7 +152,10 @@ describe("an H3 release (paint.ts)", () => {
 
 describe("the link: apal=", () => {
   it("round trips a palette id (the package's parsePal, as lpal); a malformed one is dropped; pal stays the Scores lens's", () => {
-    const sel = { ...DEFAULT_SEL, ...parseSel({ search: "?c=biotrack_indicators&apal=thermal_r", hash: "" }) };
+    const sel = {
+      ...DEFAULT_SEL,
+      ...parseSel({ search: "?c=biotrack_indicators&apal=thermal_r", hash: "" }),
+    };
     expect(sel.apal).toBe("thermal_r");
     expect(sel.pal).toBe(DEFAULT_SEL.pal);
     expect(formatSel(sel).search).toContain("apal=thermal_r");

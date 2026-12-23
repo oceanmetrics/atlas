@@ -1538,7 +1538,9 @@ export function createH3Layer(deps: H3LayerDeps): H3Layer {
         domain:
           domain === "view" && loadedDomain ? "view" : t.kind === "subtree" ? "subtree" : "release",
       }),
-      stops: d ? legendStops(d, v.indicator, chosenPalette("browser", selStore.sel.apal) ?? H3_RAMP) : [],
+      stops: d
+        ? legendStops(d, v.indicator, chosenPalette("browser", selStore.sel.apal) ?? H3_RAMP)
+        : [],
       unit: v.indicator === "n" ? "records" : v.indicator === "sp" ? "species" : "",
       histogram: null,
       marker: null,

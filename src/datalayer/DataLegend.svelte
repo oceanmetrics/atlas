@@ -71,7 +71,9 @@
         onscalechange={chooseScale}
         onchooseropen={() => store.openScale()}
       ></om-ramp>
-      {#if sv?.line}<p class="dl-line" aria-live="polite" data-testid="data-layer-scale">{sv.line}</p>{/if}
+      {#if sv?.line}<p class="dl-line" aria-live="polite" data-testid="data-layer-scale">
+          {sv.line}
+        </p>{/if}
     {/if}
     <p class="dl-line" aria-live="polite">{line}</p>
     {#if store.sliced && !tiles}<p class="dl-line" data-testid="data-layer-sliced">

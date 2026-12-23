@@ -287,13 +287,21 @@ export class DataLayer {
     if (!s || !lg?.ramp || lg.problem) return null;
     const value = scaleOf(k.layer, k.lscale);
     const units = lg.units ?? null;
-    const base = { value, root: `${gazetteerDataBase().replace(/\/+$/, "")}/stats/`, units, ondomain: () => {} };
+    const base = {
+      value,
+      root: `${gazetteerDataBase().replace(/\/+$/, "")}/stats/`,
+      units,
+      ondomain: () => {},
+    };
     const cm = s as LayerSlot & Partial<CmemsSlot>;
     if (cm.serverDrawn) {
       return {
         ...base,
         grid: null,
-        tiles: { variable: parseLayerKey(k.layer ?? null)?.variable ?? "", range: cm.ownRange?.() ?? null },
+        tiles: {
+          variable: parseLayerKey(k.layer ?? null)?.variable ?? "",
+          range: cm.ownRange?.() ?? null,
+        },
         placeIds: [],
         placeName: (id) => id,
         slice: null,
@@ -307,6 +315,7 @@ export class DataLayer {
     if (!g || !name || !v) return null;
     const gs = s as LayerSlot & Partial<Pick<GridSlot, "cellRange" | "outside" | "repaint">>;
     const places = this.placesSliced;
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a plain lookup of the names handed to the scale, never read reactively
     const names = new Map(places.map((p) => [p.id, p.name]));
     return {
       ...base,

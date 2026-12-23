@@ -1516,7 +1516,14 @@ export const FAULTS = [
     describe:
       "scaleOf() keeps any colour scale mode for a Copernicus Marine layer -- lscale=place on tiles, whose server " +
       "draws its own range or a custom pair only",
-    gate: ["npx", "vitest", "run", "tests/datalayer/scale.test.ts", "-t", "tiles keep only a custom pair"],
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/datalayer/scale.test.ts",
+      "-t",
+      "tiles keep only a custom pair",
+    ],
   },
   {
     id: "atlas-palette-titiler-any",
@@ -1524,7 +1531,14 @@ export const FAULTS = [
     describe:
       "chosenPalette() lets titiler draw any palette chosen -- apal=thermal asks titiler for a colormap the Atlas " +
       "never asks it for",
-    gate: ["npx", "vitest", "run", "tests/lens/collection/palette.test.ts", "-t", "titiler only its four"],
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/lens/collection/palette.test.ts",
+      "-t",
+      "titiler only its four",
+    ],
   },
 ];
 

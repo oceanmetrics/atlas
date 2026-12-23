@@ -261,7 +261,9 @@ export function collectionMapInputs(args: {
     // the asset's own colormap, or the palette chosen (`apal=`): cogSlot colours by `atlas:colormap`
     const ownMap = choice.draw.asset["atlas:colormap"] ?? "viridis";
     const chosenMap = chosenPalette("browser", apal);
-    const asset = chosenMap ? { ...choice.draw.asset, "atlas:colormap": chosenMap } : choice.draw.asset;
+    const asset = chosenMap
+      ? { ...choice.draw.asset, "atlas:colormap": chosenMap }
+      : choice.draw.asset;
     const src = cogRasterSource(item, asset, {
       domain: rasterDomainOf(item, collection),
       opacity: COLLECTION_RASTER_OPACITY,
