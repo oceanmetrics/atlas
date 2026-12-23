@@ -52,8 +52,11 @@ export interface CollectionLegend {
   histogram: Histogram | null;
   /** the clicked cell's value (a vertical line on the histogram + ramp); `null` for none. */
   marker: number | null;
-  /** how many stops get a label under the ramp (`Legend`'s `ticks`); default the two ends. */
+  /** how many ticks get a value under the ramp (`Legend`'s `ticks`); absent: the element's own, three on a phone, five on a
+   * larger screen (0.23.1) */
   ticks?: number;
+  /** the values run on a log scale: the middle ticks are the geometric steps (0.23.1) */
+  log?: boolean;
   /** the palette chooser of the bar (0.23.0, `apal=`): absent for a layer whose palette cannot change */
   palette?: LayerPalette;
 }
