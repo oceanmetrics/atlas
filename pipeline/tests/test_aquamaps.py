@@ -323,12 +323,22 @@ def test_catalog_lists_the_v7_collections_one_by_one_without_aquamaps_005():
   kids = [l["href"] for l in cat["links"] if l["rel"] == "child"]
   v7 = [h for h in kids if "/stac/v7/" in h]
   assert v7 == [f"https://file.marinesensitivity.org/stac/v7/{k}/collection.json" for k in
-                ("ms_merge", "rng_iucn", "rng_fws", "bl", "ch_nmfs", "ch_fws", "ca_nmfs", "rng_turtle_swot_dps")]
+                ("ms_merge", "rng_fws", "bl", "ch_nmfs", "ch_fws", "ca_nmfs", "rng_turtle_swot_dps")]
   assert "https://file.marinesensitivity.org/stac/v7/collection.json" not in kids   # the parent also lists am_0.05
   assert not any("am_0.05" in h or "/v8/am/" in h for h in kids)   # aquamaps_native is the AquaMaps entry
   assert "https://file.marinesensitivity.org/stac/v8/gm/collection.json" in kids
   assert "https://file.marinesensitivity.org/stac/v8/nc/collection.json" in kids
   assert all(l["title"] for l in cat["links"] if l["rel"] == "child")
+
+
+def test_catalog_does_not_offer_the_iucn_ranges(tmp_path):
+  # IUCN Red List terms v3, section 4: no reposting. any release's rng_iucn collection counts, not only v7's
+  cat = stac.root_catalog(stac.EXTERNAL_CHILDREN)
+  assert "iucn" not in json.dumps(cat).lower()
+  aq.build(tmp_path, tables=tables(), use_thumbnail=False, log=lambda m: None)
+  cat["links"].append({"rel": "child", "href": "https://file.marinesensitivity.org/stac/v11/rng_iucn/collection.json", "title": "IUCN Range"})
+  stac.write_json(tmp_path / "catalog.json", cat)
+  assert sum("licence does not allow" in m for m in cli.check_staging(tmp_path)) == 1
 
 
 def test_check_staging_flags_a_catalog_that_exposes_am_005_or_the_v7_parent(tmp_path):

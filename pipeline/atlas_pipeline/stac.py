@@ -1090,8 +1090,9 @@ def root_catalog(external_children: list[dict]) -> dict:
   }
 
 
-# the obis-h3 STAC collection (h3 profile 1.1): one stable url, rewritten by each obis-h3 refresh after latest.json
-OBIS_H3_COLLECTION = "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/obis-h3/collection.json"
+# the obis-h3 STAC collection (h3 profile 1.1): one stable url, rewritten by each obis-h3 refresh after latest.json.
+# the storage host, as the collection's own `self` link says; the S3 url here lagged the live catalog after the R2 migration
+OBIS_H3_COLLECTION = "https://storage.oceanmetrics.io/obis-h3/collection.json"
 OBIS_CHILDREN = [
   {"href": OBIS_H3_COLLECTION, "title": "OBIS biodiversity indicators on H3", "group": "obis"},
 ]
@@ -1100,9 +1101,11 @@ MST_STAC = "https://file.marinesensitivity.org/stac"
 # the v7 collections are linked one by one (ids msens-v7-<key>, titles as the MST STAC states them), not through the v7
 # parent: the parent also lists `am_0.05`, the USA-clipped AquaMaps downscale that `aquamaps_native` replaces with the
 # global v8 one. Checked against https://file.marinesensitivity.org/stac/v7/collection.json on 2026-10-15.
+# `rng_iucn` is left out on purpose (Ben, 2026-12-23): the IUCN Red List terms (v3, section 4) do not allow the ranges to
+# be reposted, so the catalog does not offer them as a collection. A species' card may still show its range.
+MST_UNLISTED = ("rng_iucn",)
 MST_V7_CHILDREN = [
   ("ms_merge", "Merged Model"),
-  ("rng_iucn", "IUCN Range"),
   ("rng_fws", "FWS Range"),
   ("bl", "BirdLife Range"),
   ("ch_nmfs", "NMFS Critical Habitat"),
