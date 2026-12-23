@@ -1090,8 +1090,9 @@ def root_catalog(external_children: list[dict]) -> dict:
   }
 
 
-# the obis-h3 STAC collection (h3 profile 1.1): one stable url, rewritten by each obis-h3 refresh after latest.json
-OBIS_H3_COLLECTION = "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/obis-h3/collection.json"
+# the obis-h3 STAC collection (h3 profile 1.1): one stable url, rewritten by each obis-h3 refresh after latest.json.
+# the storage host, as the collection's own `self` link says; the S3 url here lagged the live catalog after the R2 migration
+OBIS_H3_COLLECTION = "https://storage.oceanmetrics.io/obis-h3/collection.json"
 OBIS_CHILDREN = [
   {"href": OBIS_H3_COLLECTION, "title": "OBIS biodiversity indicators on H3", "group": "obis"},
 ]

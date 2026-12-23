@@ -121,7 +121,7 @@ def test_root_catalog_links_the_obis_h3_collection_in_its_own_group():
   obis = [l for l in cat["links"] if l["rel"] == "child" and "obis-h3" in l["href"]]
   assert obis == [{"rel": "child", "href": stac.OBIS_H3_COLLECTION, "type": stac.JSON_T,
                    "title": "OBIS biodiversity indicators on H3", "atlas:group": "obis"}]
-  assert obis[0]["href"].startswith("https://") and obis[0]["href"].endswith("/obis-h3/collection.json")
+  assert obis[0]["href"] == "https://storage.oceanmetrics.io/obis-h3/collection.json"
   # after the atlas' own collections (the app opens on the first child), before the MarineSensitivity ones
   children = [l["href"] for l in cat["links"] if l["rel"] == "child"]
   assert children.index(stac.OBIS_H3_COLLECTION) == 3
