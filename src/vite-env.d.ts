@@ -71,6 +71,8 @@ declare namespace svelteHTML {
       max?: number;
       units?: string;
       ticks?: string | number;
+      /** the values run on a log scale: the middle ticks are the geometric steps (map 0.10.3; 0.23.1) */
+      log?: string;
       palette?: string;
       "default-palette"?: string;
       palettes?: string;
