@@ -8,6 +8,7 @@ import {
   NO_DATA_LAYER,
   parseDataLayerKeys,
   parseSwipe,
+  scaleToken,
   writeDataLayerKeys,
   type DataLayerKeys,
 } from "../../src/lib/datalayer/link";
@@ -78,6 +79,7 @@ describe("writeDataLayerKeys", () => {
       lt: "2020-07",
       lvl: 47,
       lpal: "haline",
+      lscale: "5:25",
       lcmp: "side",
       swipe: 0.6,
     });
@@ -98,10 +100,27 @@ describe("writeDataLayerKeys", () => {
       src: "https://coastwatch.pfeg.noaa.gov/erddap",
       lt: "2024-07-01",
       lpal: "thermal",
+      lscale: "14:34",
       lcmp: "swipe",
       swipe: 0.25,
     };
     expect(read(write(k))).toEqual(k);
+  });
+});
+
+describe("lscale, the colour scale (0.23.0: Places' and the Dashboards' scale=, the same values)", () => {
+  it("carried as written, a short token (its meaning is the data layer's: scale.test.ts); nothing else", () => {
+    expect(read(`layer=${MUR}&lscale=place`).lscale).toBe("place");
+    expect(read(`layer=${MUR}&lscale=20:31`).lscale).toBe("20:31");
+    expect(read(`layer=${MUR}&lscale=%E2%88%922:30`).lscale).toBe("\u22122:30");
+    expect(read(`layer=${MUR}&lscale=a%20b`).lscale).toBeUndefined();
+    expect(read(`layer=${MUR}&lscale=${"9".repeat(49)}`).lscale).toBeUndefined();
+    expect(scaleToken(" dataset ")).toBe("dataset");
+  });
+  it("no layer, no scale; written after lpal", () => {
+    expect(read("lscale=place")).toEqual({});
+    expect(write({ layer: MUR, lpal: "thermal", lscale: "place" })).toBe(`layer=${encodeURIComponent(MUR)}&lpal=thermal&lscale=place`);
+    expect(write({ lscale: "place" })).toBe("");
   });
 });
 

@@ -7,6 +7,7 @@
   import { uid } from "../../lib/ui/uid";
   import { formatCollectionValue, type CollectionLegend } from "./mapInputs";
   import OverlaySwatch from "./OverlaySwatch.svelte";
+  import { nearestPalette } from "../../lib/map/nearestPalette";
   import type { CollectionOverlayView } from "./state.svelte";
 
   interface Props {
@@ -21,6 +22,8 @@
     zoomDisabled?: boolean;
     /** the collection's own overlays (`atlas:overlays`): the ones on get a chip under the ramp. */
     overlays?: readonly CollectionOverlayView[];
+    /** a palette chosen in the bar (0.23.0, `apal=`; '' = the layer's own); omitted = the bar opens nothing */
+    onPalette?: (id: string) => void;
   }
   let {
     legend,
@@ -29,8 +32,15 @@
     onZoom,
     zoomDisabled = false,
     overlays = [],
+    onPalette,
   }: Props = $props();
   const titleId = uid("collection-legend-down");
+  // the bar's chooser (0.23.0): a style's own colours named by the nearest palette ("the layer's own" entry)
+  const palette = $derived(
+    legend.palette && !legend.palette.defaultPalette && legend.palette.ownColors
+      ? { ...legend.palette, defaultPalette: nearestPalette(legend.palette.ownColors) }
+      : (legend.palette ?? null),
+  );
   const shownOverlays = $derived(overlays.filter((o) => o.on));
 </script>
 
@@ -97,6 +107,8 @@
       histogram={legend.histogram}
       marker={legend.marker}
       ticks={legend.ticks ?? 2}
+      {palette}
+      onpalette={onPalette}
     />
     {@render overlayChips()}
   </div>

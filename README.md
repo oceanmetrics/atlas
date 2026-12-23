@@ -119,7 +119,11 @@ The budget column is the static path "before first interaction" and the runtime 
 from 450 to 452 (oceanmetrics) and from 476 to 477 (marinesensitivity). The data layer and nav's stale-chunk reload added
 3.2 KB to the oceanmetrics static path (446.3 to 449.5 KB on a laptop, about 451.4 in CI, whose gzip reads about 0.4 %
 higher). The reload added 0.3 KB to marinesensitivity (474.1 to 474.7, about 476.1 in CI), which has no data layer.
-`scripts/size-budget-core.mjs` itemises the bytes.
+`scripts/size-budget-core.mjs` itemises the bytes. 0.23.0 (the colour chooser) added 0.4 KB to the oceanmetrics static path
+(449.6 to 450.0 KB on a laptop, about 451.8 in CI) and raised no budget: `apal` in the codec, `lscale` carried as a token
+(read with the package's `parseScale` in the data layer's lazy chunk), the palette rules of the collection lens's inputs. The
+palette rules keep their own copy of the four titiler colormaps (pinned equal to `PALETTES` by a test): importing
+`state/types.ts` split it into a first-load chunk of its own (+0.1 KB).
 
 - `scripts/check-instance-dist.mjs` (every CI build) checks a dist carries exactly its instance's
   pages, no chunk from a source an unselected entry owns, and each selected entry's marker string but
@@ -229,9 +233,21 @@ on a fresh page), its ↑ ↓ order buttons (just under the Atlas layer by defau
   arrow keys, Page Up/Down, Home and End move) or **Side by side** (a second map, synced, the Atlas's layers on the left and
   the environmental layer on the right, one legend; offered from 900 px wide, the swipe below that).
 
+- **The colour bar** (0.23.0): a click, or a tap on a phone, opens `<om-ramp>`'s own chooser (`@oceanmetrics/map` 0.10), the
+  same control as on the places pages and the Dashboards Map: the palettes and Reversed, then the **colour scale**. An ERDDAP
+  grid offers This day (or month; the default), This place over its whole record (the union of the published records of the
+  places sliced; disabled with the reason when the view is sliced, or for a layer added from a URL), Whole dataset (its
+  ERDDAP's range) and Custom; Copernicus Marine's tiles their server's range or a custom pair, which their server draws. Each
+  choice shows its numbers and where they come from; the line under the bar says what the colours are held at
+  (`src/lib/datalayer/scale.ts`, the rules and words `@oceanmetrics/map/scale`'s). The Atlas layer's own bar opens the same
+  chooser with the palettes (`apal=`; `src/lib/map/atlasPalette.ts`): any palette where the browser draws the layer (values
+  hexagons, an H3 release, a browser COG), titiler's four colormaps without Reversed where titiler draws it.
+
 Link keys (query): `layer=<grid|cmems>:<dataset>:<variable>`, `src=` (the server of a layer added from a URL), `lvl=`
 (metres down), `lt=` (the period: `t` is the report title's), `lpal=` (the palette: `pal` is the Atlas's own),
-`lcmp=swipe|side`, `swipe=` (the divider, 0 to 1). Every key is read only with a layer, and written only when it reads back
+`lscale=` (the colour scale, Places' `scale=` values: `place`, `dataset`, `<min>:<max>`; absent, this day's; a `cmems:` layer
+keeps only a custom pair), `lcmp=swipe|side`, `swipe=` (the divider, 0 to 1). The Atlas layer's palette is `apal=` (a palette
+id; absent, the layer's own). Every key is read only with a layer, and written only when it reads back
 the same (`src/lib/datalayer/link.ts`). Its place, visibility and opacity are its row in `layers=` (`data-env`, e.g.
 `data-env:o40`). A 0.20 or 0.21 link's `lop=` (0 to 100) and `lpos=over|under` are read into that row (just over or just
 under the Atlas layer; `layerStack.ts` `legacyEnvStack`) and the next change writes `layers=` instead.

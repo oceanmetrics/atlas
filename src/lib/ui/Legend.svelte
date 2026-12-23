@@ -8,8 +8,11 @@
   // since 0.19.0 the bar, its ticks and the marker are @oceanmetrics/map's <om-ramp> (map 0.5.2), the scale of the places
   // pages and the Dashboards Map too: one look for a colour scale across the platform. the histogram rides in its `above`
   // slot. the element is defined by a chunk of its own (`@oceanmetrics/map/ramp/define`), loaded with the first legend.
-  // the palette is chosen in the Layers panel (the release's palettes, boot.json), so the scale offers no menu here.
+  // since 0.23.0 a layer whose palette can change hands `palette` (src/lib/map/atlasPalette.ts) and `onpalette`: a click or a tap
+  // on the bar opens the element's own chooser (map 0.10: the palettes and Reversed), the same control as under the
+  // environmental layer, on the places pages and on the Dashboards Map. without them the bar opens nothing.
   import { colorForValue, type LegendStop } from "../raster/ramps";
+  import type { LayerPalette } from "../map/atlasPalette";
   import { formatMarkerValue, histogramBars, markerX, type Histogram } from "../map/density";
   import { tickCount, tickUnit } from "./legendScale";
   import { uid } from "./uid";
@@ -39,6 +42,11 @@
     /** the last clicked element's value: a vertical line through histogram + ramp with its value
      * as a label (and as text for screen readers). `null`/omitted draws no marker. */
     marker?: number | null;
+    /** the bar's palette chooser (0.23.0): the palette drawn, the layer's own and the choices; with `onpalette`, a click or a
+     * tap on the bar opens it */
+    palette?: LayerPalette | null;
+    /** a palette chosen in the bar ('' = the layer's own) */
+    onpalette?: (id: string) => void;
   }
 
   let {
@@ -50,7 +58,10 @@
     ticks = 2,
     histogram = null,
     marker = null,
+    palette = null,
+    onpalette,
   }: Props = $props();
+  const choosePal = (e: CustomEvent<{ palette: string }>) => onpalette?.(e.detail.palette);
   // the element: defined once, lazily; its number format is a property (a function), set on the element itself
   let scale = $state<HTMLElement | undefined>();
   $effect(() => {
@@ -121,6 +132,12 @@
       ticks={tickCount(ticks)}
       marker={markerFrac !== null && marker != null ? marker : undefined}
       marker-label={markerFrac !== null ? markerLabel : undefined}
+      choose={palette && onpalette ? "" : undefined}
+      palette={palette?.palette ?? ""}
+      default-palette={palette?.defaultPalette ?? ""}
+      palettes={palette?.palettes?.join(",") ?? ""}
+      no-reverse={palette?.noReverse ? "" : undefined}
+      onpalettechange={choosePal}
     >
       {#if bars.length}
         <div slot="above">

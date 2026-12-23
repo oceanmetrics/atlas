@@ -2639,6 +2639,7 @@
         onZoom={() => collectionLens.zoomToLayer()}
         zoomDisabled={!collectionLens.canZoomToLayer}
         overlays={collectionLens.overlays}
+        onPalette={(id: string) => selStore.set({ apal: id || undefined })}
       />
     {:else if __LENS_SCORES__ && sel.lens === "scores" && ScoresLegendComp}
       {@const Comp = ScoresLegendComp}

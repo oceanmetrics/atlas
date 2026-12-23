@@ -31,6 +31,8 @@ import { wrapLon } from "../../lib/raster/pointRead";
 import { PALETTES } from "../../lib/state/types";
 import type { Palette } from "../../lib/state/types";
 import { paletteStopsWithFallback, type LegendStop } from "../../lib/raster/ramps";
+import { rampHex } from "@oceanmetrics/map";
+import { chosenPalette, layerPalette, type LayerPalette } from "../../lib/map/atlasPalette";
 import { unitLabel } from "../../lib/raster/pointRead";
 
 export interface CollectionLegend {
@@ -52,6 +54,8 @@ export interface CollectionLegend {
   marker: number | null;
   /** how many stops get a label under the ramp (`Legend`'s `ticks`); default the two ends. */
   ticks?: number;
+  /** the palette chooser of the bar (0.23.0, `apal=`): absent for a layer whose palette cannot change */
+  palette?: LayerPalette;
 }
 
 export interface CollectionMapInputs {
@@ -192,8 +196,11 @@ export function collectionMapInputs(args: {
   cogBounds?: [number, number, number, number] | null;
   /** the clicked raster position of THIS item, with the cell grid when the layer has one; absent = none. */
   point?: { lngLat: [number, number]; grid: CellGrid | null } | null;
+  /** the palette chosen in the legend (`apal=`, 0.23.0); absent = the layer's own */
+  palette?: string | null;
 }): CollectionMapInputs {
   const { entry, item, style, values, marker, cogBounds, histogram, point } = args;
+  const apal = args.palette ?? null;
   if (!entry?.collection || !item) return EMPTY_COLLECTION_INPUTS;
   const highlight = point ? highlightOf(point.lngLat, point.grid) : null;
   const collection = entry.collection;
@@ -210,7 +217,10 @@ export function collectionMapInputs(args: {
   const hasValues = valuesAssetOf(item) !== null;
 
   if (hasValues && hexAsset) {
-    const colors = collectionRamp(style);
+    // the style's own ramp, or the palette chosen (`apal=`); the legend names the style's by the nearest palette
+    const own = collectionRamp(style);
+    const chosen = chosenPalette("browser", apal);
+    const colors = chosen ? rampHex(chosen) : own;
     const finite = (values?.values ?? []).filter((v): v is number => typeof v === "number");
     return {
       h3: null,
@@ -235,6 +245,7 @@ export function collectionMapInputs(args: {
         unit: unitOf(item, entry),
         histogram: finite.length > 0 ? binValues(finite) : null,
         marker: marker !== null && Number.isFinite(marker) ? marker : null,
+        palette: { ...layerPalette("browser", apal, ""), ownColors: own },
       },
     };
   }
@@ -247,7 +258,11 @@ export function collectionMapInputs(args: {
     // drawn in the browser: the 3857 asset through cogSlot, coloured by its `atlas:colormap` over the lens's
     // domain (the item's value range, else the asset's rescale, else the band's STAC statistics), the legend
     // and its histogram from STAC
-    const src = cogRasterSource(item, choice.draw.asset, {
+    // the asset's own colormap, or the palette chosen (`apal=`): cogSlot colours by `atlas:colormap`
+    const ownMap = choice.draw.asset["atlas:colormap"] ?? "viridis";
+    const chosenMap = chosenPalette("browser", apal);
+    const asset = chosenMap ? { ...choice.draw.asset, "atlas:colormap": chosenMap } : choice.draw.asset;
+    const src = cogRasterSource(item, asset, {
       domain: rasterDomainOf(item, collection),
       opacity: COLLECTION_RASTER_OPACITY,
       title: lt.title,
@@ -277,6 +292,7 @@ export function collectionMapInputs(args: {
         unit: unitOf(item, entry),
         histogram: stacHistogram(lg),
         marker: marker !== null && Number.isFinite(marker) ? marker : null,
+        palette: layerPalette("browser", apal, ownMap),
       },
     };
   }
@@ -289,9 +305,11 @@ export function collectionMapInputs(args: {
     // titiler colours by a NAMED colormap, so a raster item uses the asset's own (when it is one of
     // the app's four ramps) else the default; a collection style is a MapLibre expression titiler
     // cannot take
-    const colormap: Palette = PALETTES.includes(cog.colormap as Palette)
+    // the palette chosen (`apal=`) when it is one of the four, else the asset's own
+    const ownMap: Palette = PALETTES.includes(cog.colormap as Palette)
       ? (cog.colormap as Palette)
       : "spectral_r";
+    const colormap = (chosenPalette("titiler", apal) as Palette | null) ?? ownMap;
     const colors = [...(paletteStopsWithFallback(null, colormap) ?? [])];
     return {
       h3: null,
@@ -323,6 +341,7 @@ export function collectionMapInputs(args: {
         unit: unitOf(item, entry),
         histogram: histogram ?? null,
         marker: marker !== null && Number.isFinite(marker) ? marker : null,
+        palette: layerPalette("titiler", apal, ownMap),
       },
     };
   }

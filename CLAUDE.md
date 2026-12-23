@@ -23,7 +23,10 @@ Brand: "OceanMetrics Atlas", supported by MMA and MBON (Neil's BioTrack collecti
   provider, the h3 release slot with its tile costs (`stats()`) and `speciesForCell`, and since 0.19.0 the legend's colour
   scale: `src/lib/ui/Legend.svelte` draws `<om-ramp>` from `@oceanmetrics/map/ramp/define`, a lazy import, the scale of the
   places pages and the Dashboards Map too; the histogram goes in its `above` slot, the click in its `marker`, and the Atlas's
-  own rules (`legendScale.ts`: no "score"/"value" on the tick) stay here; the palette is still chosen in the Layers panel), `@oceanmetrics/places` (^0.7.0, the gazetteer client and
+  own rules (`legendScale.ts`: no "score"/"value" on the tick) stay here; since 0.23.0 a click or a tap on the bar opens the
+  element's own chooser with the palettes (`apal=`, `src/lib/map/atlasPalette.ts`: any palette where the browser draws the
+  layer, titiler's four without Reversed; a style's own colours named in the legend's lazy chunk by `nearestPalette.ts`), map
+  ^0.10.2), `@oceanmetrics/places` (^0.8.5, the gazetteer client and
   the one place search of every app: one typo forgiven, `searchWithTotal`; called only from
   `src/lib/gazetteer/resolve.ts`, a dynamic import, elsewhere `import type` only, except its `alias` subpath (no imports), read by
   the URL parse through `src/lib/gazetteer/alias.ts`) and `@oceanmetrics/catalog` (^0.6.0: the
@@ -62,8 +65,13 @@ Brand: "OceanMetrics Atlas", supported by MMA and MBON (Neil's BioTrack collecti
     the Legend chip, up or down only). With no room it goes above the legend panel on a wide screen (`dl-over`, z-index
     6, still under the panel region, sheets and dialogs) and scrolls inside on a phone.
   - The plain parts are `src/lib/datalayer/`, which imports no svelte:
-    - `link.ts`: the link keys `layer src lvl lt lpal lcmp swipe` (0.20's `lop lpos` are the stack's now). They are
-      static, read by the codec.
+    - `link.ts`: the link keys `layer src lvl lt lpal lscale lcmp swipe` (0.20's `lop lpos` are the stack's now). They are
+      static, read by the codec; `lscale` is carried as a token there (`scaleToken`) and read with the package's rule by
+      `scale.ts` `scaleOf`, so `parseScale` stays off the first load.
+    - `scale.ts` (0.23.0): the colour scale `<om-ramp>`'s chooser is handed (`scaleState`: the modes, the link value, the
+      context with the place's and the dataset's ranges read through `@oceanmetrics/map/scale/read`, the line under the bar),
+      the domain a grid is held to (the store's `held`, the slot's `domain`), Copernicus Marine's server range or custom pair
+      (`setRange`). Lazy (the store's chunk). The rules and words are `@oceanmetrics/map/scale`'s; nothing is copied here.
     - `rules.ts`: the places a grid is sliced for, the view's box and stride, the sliced line, the host note, the compare
       by width, the swipe's range.
     - `split.ts`: the side-by-side split and paddings, static.
