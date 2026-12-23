@@ -12,6 +12,9 @@
 //   sliced again when the view settles somewhere the last slice does not cover (`viewNeedsSlice`).
 // - the menu (the gazetteer's ERDDAP grids, Copernicus Marine's products, a dataset added from a URL), the period, the
 //   depth and the palette are the package's rules (`@oceanmetrics/map/layers`, `/cmems`), as on the places site.
+// - the colour scale (0.23.0, `lscale=`), chosen in the legend's `<om-ramp>` with the palettes (map 0.10.0's one chooser):
+//   scale.ts hands it its state and reads the ranges; a grid's held range is the slot's `domain` (`held`, `repaint()`),
+//   a custom pair on Copernicus Marine's tiles is drawn by their server (`CmemsSlot.setRange`).
 import { untrack } from "svelte";
 import {
   defaultRampFor,
@@ -67,6 +70,8 @@ import {
   type ValueLines,
 } from "../lib/datalayer/together";
 import type { LayerStackEntry } from "../lib/map/layerStack";
+import { scaleOf, scaleState, type ScaleState, type ScaleView } from "../lib/datalayer/scale";
+import { parseScale } from "@oceanmetrics/map/scale";
 
 /** the pause before a dropped request is asked again (grows with each try: `withRetries`) */
 const RETRY_MS = 1500;
@@ -93,6 +98,8 @@ export type DataLegend = LegendSpec & {
   palette?: string;
   defaultPalette?: string;
   palettes?: readonly string[] | null;
+  /** the slot can draw another palette (`setRamp`): the bar opens the palettes (0.23.0) */
+  choosable?: boolean;
   line?: string;
   level?: string;
 };
@@ -126,6 +133,13 @@ export class DataLayer {
   name = $state<string | null>(null);
   /** the depth an ERDDAP grid read from a URL is drawn at (metres down), null for one without a depth axis (0.21.0) */
   depth = $state<number | null>(null);
+  /** the colour scale as the legend's chooser shows it (scale.ts; null: no scale for the layer drawn) (0.23.0) */
+  scaleView = $state.raw<ScaleView | null>(null);
+  /** the range a fixed colour scale holds a grid to (the slot's `domain`; null: each slice's own range) */
+  private held: [number, number] | null = null;
+  private scaleSt: ScaleState | null = null;
+  /** the route a grid read from a URL answered on (its dataset range is asked on it too) */
+  private gridFetch: typeof fetch | undefined = undefined;
   /** each change of the recorder, so the fragment is read again */
   private version = $state(0);
   readonly recorder = createRecorder(() => this.version++);
@@ -168,6 +182,27 @@ export class DataLayer {
             (this.mounted as Partial<Pick<GridSlot, "setRamp">> | null)?.setRamp?.(knownPal(p)),
           );
         lastPal = p;
+      });
+      // the colour scale (0.23.0): the state of the chooser for the layer drawn, told of every change; a custom pair on tiles
+      // is drawn by their server
+      $effect(() => {
+        const props = this.scaleProps();
+        untrack(() => {
+          if (!props) {
+            this.scaleSt?.destroy();
+            this.scaleSt = null;
+            this.scaleView = null;
+            return;
+          }
+          if (this.scaleSt) this.scaleSt.update(props);
+          else this.scaleSt = scaleState(props, (v) => (this.scaleView = v));
+        });
+      });
+      $effect(() => {
+        const k = deps.sel();
+        const c = parseScale(scaleOf(k.layer, k.lscale) ?? null).custom;
+        const s = this.slot as Partial<CmemsSlot> | null;
+        if (s?.serverDrawn) untrack(() => s.setRange?.(c));
       });
       // the depth of a Copernicus Marine layer: the same slot at the listed level nearest it
       let lastDepth: number | null | undefined;
@@ -228,7 +263,80 @@ export class DataLayer {
   destroy(): void {
     this.seq++;
     this.unmount();
+    this.scaleSt?.destroy();
     this.stop();
+  }
+
+  /** the scale chooser opened: the places' and the dataset's ranges are read (0.23.0) */
+  openScale(): void {
+    this.scaleSt?.open();
+  }
+
+  /** the places the grid is sliced over (none: the view), as the colour scale names them */
+  get placesSliced(): { id: string; name: string }[] {
+    void this.sliced;
+    const r = this.region?.region;
+    return r?.kind === "places" ? r.places.map((p) => ({ id: p.id, name: p.name })) : [];
+  }
+
+  /** what the colour scale's state is handed (null: no scale, no layer drawn or no range yet) */
+  private scaleProps(): import("../lib/datalayer/scale").ScaleProps | null {
+    const k = this.deps.sel();
+    const lg = this.legend;
+    const s = this.slot;
+    if (!s || !lg?.ramp || lg.problem) return null;
+    const value = scaleOf(k.layer, k.lscale);
+    const units = lg.units ?? null;
+    const base = {
+      value,
+      root: `${gazetteerDataBase().replace(/\/+$/, "")}/stats/`,
+      units,
+      ondomain: () => {},
+    };
+    const cm = s as LayerSlot & Partial<CmemsSlot>;
+    if (cm.serverDrawn) {
+      return {
+        ...base,
+        grid: null,
+        tiles: {
+          variable: parseLayerKey(k.layer ?? null)?.variable ?? "",
+          range: cm.ownRange?.() ?? null,
+        },
+        placeIds: [],
+        placeName: (id) => id,
+        slice: null,
+        outside: null,
+      };
+    }
+    const g = this.grid;
+    const spec = parseLayerKey(k.layer ?? null);
+    const name = spec?.variable ?? g?.variables[0]?.name;
+    const v = g?.variables.find((x) => x.name === name);
+    if (!g || !name || !v) return null;
+    const gs = s as LayerSlot & Partial<Pick<GridSlot, "cellRange" | "outside" | "repaint">>;
+    const places = this.placesSliced;
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a plain lookup of the names handed to the scale, never read reactively
+    const names = new Map(places.map((p) => [p.id, p.name]));
+    return {
+      ...base,
+      grid: {
+        dataset: spec?.id ?? g.id,
+        variable: name,
+        baseUrl: g.baseUrl,
+        unit: v.unit ?? null,
+        grain: stepKind(g.step),
+        fromUrl: !!serverOf(k),
+        fetch: this.gridFetch,
+      },
+      placeIds: places.map((p) => p.id),
+      placeName: (id) => names.get(id) ?? id,
+      slice: gs.cellRange?.() ?? null,
+      outside: gs.outside?.() ?? null,
+      ondomain: (d) => {
+        this.held = d;
+        gs.repaint?.();
+      },
+    };
   }
 
   /** the view settled (or the places drawn changed): a grid is sliced again when its region is another */
@@ -328,6 +436,8 @@ export class DataLayer {
     this.region = null;
     this.lastView = null;
     this.forced = null;
+    this.held = null;
+    this.gridFetch = undefined;
     const spec = parseLayerKey(key);
     if (!spec || (spec.kind !== "grid" && spec.kind !== "cmems")) return;
     const k = untrack(() => this.deps.sel());
@@ -365,13 +475,14 @@ export class DataLayer {
     const lg = s?.legend() ?? null;
     if (!s || !lg) return void (this.legend = lg);
     const r = s as LayerSlot &
-      Partial<Pick<GridSlot, "ramp">> &
+      Partial<Pick<GridSlot, "ramp" | "setRamp">> &
       Partial<Pick<CmemsSlot, "palettes">>;
     const pal = r.ramp
       ? {
           palette: r.ramp(),
           defaultPalette: this.ownPalette ?? r.ramp(),
           palettes: r.palettes ?? null,
+          choosable: typeof r.setRamp === "function",
         }
       : {};
     const cm = s as Partial<CmemsSlot>;
@@ -401,6 +512,7 @@ export class DataLayer {
     return cm.cmemsSlot(spec, {
       fetch: cm.pageCapsFetch,
       depth: k.lvl ?? null,
+      range: parseScale(scaleOf(k.layer, k.lscale) ?? null).custom,
       onchange: () => {
         if (seq === this.seq) this.speak();
       },
@@ -435,6 +547,7 @@ export class DataLayer {
     this.depth = z ? levelDepth(z, levelAt(z, lvl)) : null;
     const raw = url ? url.raw : layer.raw;
     const fetchFn = url?.u.fetch;
+    this.gridFetch = fetchFn;
     const kind = stepKind(layer.step);
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a plain cache of the slot's prepared regions, never read reactively
     const prepared = new Map<string, Promise<GridSource>>();
@@ -524,6 +637,8 @@ export class DataLayer {
         units: unitLabel(v.unit),
         via: gridVia(layer.host),
         ramp: defaultRampFor(name, { units: v.unit ?? undefined }),
+        // the colour scale's held range (0.23.0, `lscale=`): null is each slice's own
+        domain: () => this.held,
         onchange: () => {
           if (seq === this.seq) this.speak();
         },

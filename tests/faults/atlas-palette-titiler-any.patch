@@ -1,0 +1,12 @@
+diff --git a/src/lib/map/atlasPalette.ts b/src/lib/map/atlasPalette.ts
+index f63e6de8..0c4dcd83 100644
+--- a/src/lib/map/atlasPalette.ts
++++ b/src/lib/map/atlasPalette.ts
+@@ -30,7 +30,6 @@ export interface LayerPalette {
+ /** the palette chosen, if the drawer can draw it, else null (the layer's own) */
+ export function chosenPalette(draw: PaletteDraw, apal: string | null | undefined): string | null {
+   if (!apal) return null;
+-  if (draw === "titiler") return TITILER_PALETTES.includes(apal) ? apal : null;
+   return apal;
+ }
+ 

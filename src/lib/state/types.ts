@@ -57,7 +57,7 @@ export interface MapView {
   pitch?: number;
 }
 
-/** 0.20.0: the environmental layer's keys (`layer`, `src`, `lvl`, `lt`, `lpal`, `lcmp`, `swipe`; src/lib/datalayer/link.ts) */
+/** 0.20.0: the environmental layer's keys (`layer`, `src`, `lvl`, `lt`, `lpal`, `lscale` (0.23.0), `lcmp`, `swipe`; src/lib/datalayer/link.ts) */
 export interface Sel extends DataLayerKeys {
   /** release version (`ver=`), read only by an instance with a release registry (`instance.release`);
    * public-host-only (see the module header). `undefined` = "unset here". */
@@ -66,6 +66,9 @@ export interface Sel extends DataLayerKeys {
   /** score layer `metric_key` (the Scores lens' `lyr=`); opaque string, no default written. */
   lyr?: string;
   pal: Palette;
+  /** the Atlas layer's palette (0.23.0, `apal=`, chosen in its legend's `<om-ramp>`): one of the package's ids (`thermal`,
+   * `viridis_r`); absent = the layer's own (src/lib/map/atlasPalette.ts). `pal` stays the Scores lens's. */
+  apal?: string;
   /** the Scores lens' spatial unit (`unit=`): `"cell"` or a drawable unit key from `boot.units`. */
   unit: string;
   /** study-area camera preset key (`area=`, a release's `boot.study_areas`), applied only when `map`
@@ -168,6 +171,7 @@ export const QUERY_KEYS = [
   "lens",
   "lyr",
   "pal",
+  "apal",
   "unit",
   "area",
   "map",
@@ -205,6 +209,7 @@ export const QUERY_KEYS = [
   "lvl",
   "lt",
   "lpal",
+  "lscale",
   "lcmp",
   "swipe",
 ] as const;

@@ -50,14 +50,18 @@ function valueExpr(indicator: string): ExpressionSpecification {
 const toScale = (indicator: string, d: [number, number]): [number, number] =>
   scaleOf(indicator) === "log" ? [Math.log(d[0]), Math.log(d[1])] : d;
 
-/** the ramp over one domain (a log indicator on ln) */
-export function rampOn(indicator: string, d: [number, number]): ExpressionSpecification {
+/** the ramp over one domain (a log indicator on ln); `ramp` the palette chosen in the legend (0.23.0, `apal=`) */
+export function rampOn(
+  indicator: string,
+  d: [number, number],
+  ramp: string = H3_RAMP,
+): ExpressionSpecification {
   const [lo, hi] = toScale(indicator, d);
   return [
     "interpolate",
     ["linear"],
     valueExpr(indicator),
-    ...(rampStops(lo, hi > lo ? hi : lo + 1e-9, H3_RAMP, RAMP_STOPS) as (number | string)[]),
+    ...(rampStops(lo, hi > lo ? hi : lo + 1e-9, ramp, RAMP_STOPS) as (number | string)[]),
   ] as ExpressionSpecification;
 }
 
@@ -71,6 +75,7 @@ export function h3FillColor(
   l: H3ReleaseLayer,
   indicator: string,
   rows: readonly StatsRow[] | null,
+  ramp: string = H3_RAMP,
 ): ExpressionSpecification {
   const fallback: [number, number] = scaleOf(indicator) === "log" ? [1, 10] : [0, 1];
   const all = new Map<number, [number, number]>();
@@ -89,9 +94,9 @@ export function h3FillColor(
     const r = pickRes(z, l.ladder, l.pin);
     if (!steps.length || steps[steps.length - 1][1] !== r) steps.push([z, r]);
   }
-  if (steps.length === 1) return rampOn(indicator, domainOf(steps[0][1]));
-  const out: unknown[] = ["step", ["zoom"], rampOn(indicator, domainOf(steps[0][1]))];
-  for (const [z, r] of steps.slice(1)) out.push(z, rampOn(indicator, domainOf(r)));
+  if (steps.length === 1) return rampOn(indicator, domainOf(steps[0][1]), ramp);
+  const out: unknown[] = ["step", ["zoom"], rampOn(indicator, domainOf(steps[0][1]), ramp)];
+  for (const [z, r] of steps.slice(1)) out.push(z, rampOn(indicator, domainOf(r), ramp));
   return out as ExpressionSpecification;
 }
 
@@ -102,8 +107,12 @@ export const resAtZoom = (l: H3ReleaseLayer, zoom: number) =>
 
 /** the legend's stops at one resolution: `RAMP_STOPS` values evenly spaced on the drawn scale (geometric for a
  * log indicator), coloured as the map is. */
-export function legendStops(domain: [number, number], indicator: string): LegendStop[] {
-  const colors = interpolateColors(RAMP_STOPS, H3_RAMP);
+export function legendStops(
+  domain: [number, number],
+  indicator: string,
+  ramp: string = H3_RAMP,
+): LegendStop[] {
+  const colors = interpolateColors(RAMP_STOPS, ramp);
   const [lo, hi] = toScale(indicator, domain);
   return colors.map((color, i) => {
     const t = lo + ((hi - lo) * i) / (colors.length - 1);

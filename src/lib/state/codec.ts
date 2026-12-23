@@ -17,6 +17,7 @@ import {
 } from "../gazetteer/alias";
 import { linkPlaces } from "../gazetteer/placeLink";
 import { parseDataLayerKeys, writeDataLayerKeys } from "../datalayer/link";
+import { parsePal } from "@oceanmetrics/map/layers";
 import {
   formatCff,
   formatCov,
@@ -244,6 +245,7 @@ function parseSelUnsafe(loc: UrlLike, alias: AliasLookup): Sel {
     lens,
     lyr: cleanString(scores("lyr")),
     pal: parseEnum(params.get("pal"), PALETTES, DEFAULT_SEL.pal),
+    apal: parsePal(params.get("apal")) ?? undefined,
     unit: cleanString(scores("unit")) ?? DEFAULT_SEL.unit,
     area: cleanString(release("area")) ?? DEFAULT_SEL.area,
     map: parseMapView(params.get("map")),
@@ -333,6 +335,7 @@ export function formatSel(input: Sel): { search: string; hash: string } {
   if (sel.lens !== lensDefault) params.set("lens", sel.lens);
   if (SCORES_KEYS && sel.lyr) params.set("lyr", sel.lyr);
   if (sel.pal !== DEFAULT_SEL.pal) params.set("pal", sel.pal);
+  if (sel.apal && parsePal(sel.apal) === sel.apal) params.set("apal", sel.apal);
   if (SCORES_KEYS && sel.unit !== DEFAULT_SEL.unit) params.set("unit", sel.unit);
   if (RELEASE_KEYS && sel.area !== DEFAULT_SEL.area) params.set("area", sel.area);
   if (sel.map) params.set("map", formatMapView(sel.map));

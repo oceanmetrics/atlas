@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.23.0 (2026-12-23)
+
+- **One colour control in every app** (Ben: "We need consistency across apps"; he expected a click on the colour ramp to offer
+  palettes and Reversed). A click on a colour bar, or a tap on a phone, opens `@oceanmetrics/map`'s `<om-ramp>` chooser, the
+  same as on the places pages and the Dashboards Map:
+  - **The environmental layer's bar**: the palettes and Reversed (`lpal=`), then the **colour scale**, each choice with its
+    numbers and where they come from, in the link as `lscale=` beside `lpal=` (the values of Places' and the Dashboards'
+    `scale=`):
+    - an ERDDAP grid: **This day** (or month; the default, no key), **This place, whole record** (`lscale=place`: the lowest
+      and highest daily cell value over the published records of the places sliced, their union for several; read when the
+      chooser opens), **Whole dataset** (`lscale=dataset`: its ERDDAP's range) and **Custom** (`lscale=<min>:<max>`). A fixed
+      choice holds the colours across periods and pans, and the line under the bar says what they are held at and how many
+      cells lie beyond. Sliced for the view (no place), This place is disabled with the reason; a layer added from a URL says
+      it has no published statistics.
+    - Copernicus Marine's tiles: their server's range (the default) or **Custom**, which their server then draws over
+      (`CmemsSlot.setRange`); the link keeps only a custom pair.
+  - **The Atlas layer's bar**: the palettes and Reversed, in the link as `apal=` (`pal=` stays the Scores lens's, whose
+    default is written as no key). The hexagons of a values collection, an H3 release (OBIS) and a COG drawn in the browser
+    take any palette; a raster titiler draws takes its four colormaps (`spectral_r`, `viridis`, `cividis`, `magma`), without
+    Reversed. "The layer's own" is the style's ramp (named by its nearest palette), the asset's colormap or the release's.
+- Fixed: the environmental layer's bar never opened its palettes. Svelte set the element's property from `choose=""`, which
+  `<om-ramp>` read as false once the Atlas layer's legend had defined it (map 0.10.2 reads `''` as on).
+- `@oceanmetrics/map` ^0.10.2, `@oceanmetrics/places` ^0.8.5, `@oceanmetrics/places-ui` ^0.3.3 (one places copy).
+- Sizes: the oceanmetrics static path 449.6 -> 450.0 KB on a laptop (about 451.8 in CI; budget 452, not raised). The scale's
+  state, its reads and the chooser's scale section are the data layer's lazy chunks; the link carries `lscale=` as a token,
+  read with the package's rule in the lazy chunk; naming a style's own colours is the legend's lazy chunk's.
+
 ## 0.22.0 (2026-12-22)
 
 - **The environmental layer is a row of "Layers on the map".** It was a section of its own below "Sphere" and "Reset

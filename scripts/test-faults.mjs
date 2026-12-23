@@ -1509,6 +1509,37 @@ export const FAULTS = [
       "composeStyle draws the environmental layer",
     ],
   },
+  // --- 0.23.0: one colour chooser (the environmental layer's scale, the Atlas layer's palette) ----------
+  {
+    id: "envlayer-lscale-cmems-keeps-place",
+    patch: "tests/faults/envlayer-lscale-cmems-keeps-place.patch",
+    describe:
+      "scaleOf() keeps any colour scale mode for a Copernicus Marine layer -- lscale=place on tiles, whose server " +
+      "draws its own range or a custom pair only",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/datalayer/scale.test.ts",
+      "-t",
+      "tiles keep only a custom pair",
+    ],
+  },
+  {
+    id: "atlas-palette-titiler-any",
+    patch: "tests/faults/atlas-palette-titiler-any.patch",
+    describe:
+      "chosenPalette() lets titiler draw any palette chosen -- apal=thermal asks titiler for a colormap the Atlas " +
+      "never asks it for",
+    gate: [
+      "npx",
+      "vitest",
+      "run",
+      "tests/lens/collection/palette.test.ts",
+      "-t",
+      "titiler only its four",
+    ],
+  },
 ];
 
 /** usability B1: a fault whose gate boots a real DuckDB-WASM needs the gitignored extension mirror

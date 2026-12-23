@@ -53,7 +53,9 @@ import {
   type LookupRow,
 } from "./cellSpecies";
 import { loadLookup } from "./lookup";
+import { chosenPalette, layerPalette } from "../../../lib/map/atlasPalette";
 import {
+  H3_RAMP,
   coverageText,
   domainAt,
   placePart,
@@ -1450,6 +1452,7 @@ export function createH3Layer(deps: H3LayerDeps): H3Layer {
     void statsTick;
     const l = s.layer();
     const cell = selStore.sel.cell ?? null;
+    const ramp = chosenPalette("browser", selStore.sel.apal) ?? H3_RAMP;
     const base = releaseFilter(v.indicator);
     // the place filter draws only the places' hexagons, and nothing while their membership loads
     const filter = filterOn ? placeFilterExpr(base, filterTooMany ? [] : filterList) : base;
@@ -1465,10 +1468,10 @@ export function createH3Layer(deps: H3LayerDeps): H3Layer {
         paint: {
           "fill-color":
             domain === "view" && loadedDomain
-              ? rampOn(v.indicator, loadedDomain)
+              ? rampOn(v.indicator, loadedDomain, ramp)
               : subtreeDomain
-                ? rampOn(v.indicator, subtreeDomain)
-                : h3FillColor(l, v.indicator, statsRows),
+                ? rampOn(v.indicator, subtreeDomain, ramp)
+                : h3FillColor(l, v.indicator, statsRows, ramp),
           "fill-opacity": H3_FILL_OPACITY,
         },
       },
@@ -1535,10 +1538,14 @@ export function createH3Layer(deps: H3LayerDeps): H3Layer {
         domain:
           domain === "view" && loadedDomain ? "view" : t.kind === "subtree" ? "subtree" : "release",
       }),
-      stops: d ? legendStops(d, v.indicator) : [],
+      stops: d
+        ? legendStops(d, v.indicator, chosenPalette("browser", selStore.sel.apal) ?? H3_RAMP)
+        : [],
       unit: v.indicator === "n" ? "records" : v.indicator === "sp" ? "species" : "",
       histogram: null,
       marker: null,
+      // the bar's palette chooser (0.23.0, `apal=`): the release's own is viridis
+      palette: layerPalette("browser", selStore.sel.apal, H3_RAMP),
       ...(scaleOf(v.indicator) === "log" ? { ticks: 3 } : {}),
     };
   });

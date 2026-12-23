@@ -82,6 +82,13 @@ declare namespace svelteHTML {
       label?: string;
       "data-testid"?: string;
       onpalettechange?: (e: CustomEvent<{ palette: string }>) => void;
+      /** the colour scale in the bar's chooser (map 0.10.0; the environmental layer, 0.23.0) */
+      "scale-modes"?: string;
+      scale?: string;
+      "scale-context"?: string;
+      "scale-note"?: string;
+      onscalechange?: (e: CustomEvent<{ scale: string | null }>) => void;
+      onchooseropen?: (e: Event) => void;
     };
   }
 }

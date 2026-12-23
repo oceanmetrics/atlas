@@ -1,0 +1,13 @@
+diff --git a/src/lib/datalayer/scale.ts b/src/lib/datalayer/scale.ts
+index c5649902..67bdc7cd 100644
+--- a/src/lib/datalayer/scale.ts
++++ b/src/lib/datalayer/scale.ts
+@@ -44,7 +44,7 @@ export function scaleOf(
+ ): string | undefined {
+   if (layer?.startsWith("grid:")) return formatScale(parseScale(raw ?? null)) ?? undefined;
+   const c = layer?.startsWith("cmems:") ? parseScale(raw ?? null) : null;
+-  return c?.custom ? (formatScale(c) ?? undefined) : undefined;
++  return c ? (formatScale(c) ?? undefined) : undefined;
+ }
+ 
+ /** the ERDDAP grid drawn, as the scale reads it */

@@ -1168,6 +1168,8 @@ export function createCollectionLens(deps: CollectionLensDeps): CollectionLens {
       histogram: rasterHistogram,
       cogBounds: bboxBounds ?? (extent && extent.url === extentUrl ? extent.bounds : null),
       point,
+      // the palette chosen in the legend's bar (0.23.0, `apal=`)
+      palette: selStore.sel.apal ?? null,
     });
     const overlays = overlayStyle;
     // an h3 collection is drawn by the H3 layer (its slot's source and fill, its legend from stats.parquet)
