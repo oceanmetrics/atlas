@@ -1,0 +1,1 @@
+function e(e){if(!Number.isFinite(e))return String(e);let t=Math.abs(e),n=t>=100?e.toFixed(0):t>=10?e.toFixed(1):t>=.01||t===0?e.toFixed(2):e.toPrecision(2);return/^-0(\.0+)?$/.test(n)?n.slice(1):n}export{e as t};

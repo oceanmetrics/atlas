@@ -1,0 +1,1 @@
+import{At as e}from"./index-CQIgMyIx.js";function t(t,n,r){return e(t,n,r,`horizontal`)}export{t};
