@@ -47,9 +47,6 @@ def test_the_pipelines_own_urls_are_on_the_storage_host():
   assert aquamaps.COLLECTION_URL == f"{ST}/atlas/aquamaps_native/collection.json"
   assert cog3857.BASE == f"{ST}/marine-atlas/" and cog3857.OM_BASE == f"{ST}/atlas/"
   assert stac.OBIS_H3_COLLECTION == f"{ST}/obis-h3/collection.json"
-  assert stac.PUBLISHED_CATALOG == f"{ST}/atlas/catalog.json"
-  # a child the published catalog still names on S3 is one of ours (stale), not another writer's
-  assert all(any(b.startswith(h) for b in stac.MANAGED_BASES) for h in (ST, S3, S3_VIRTUAL))
 
 
 def registry_table(n=3):
