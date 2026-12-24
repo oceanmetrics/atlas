@@ -31,7 +31,7 @@ Brand: "OceanMetrics Atlas", supported by MMA and MBON (Neil's BioTrack collecti
   `src/lib/gazetteer/resolve.ts`, a dynamic import, elsewhere `import type` only, except its `alias` subpath (no imports), read by
   the URL parse through `src/lib/gazetteer/alias.ts`) and `@oceanmetrics/catalog` (^0.6.0: the
   `storage` subpath, the one rule for the storage host, `src/lib/catalog/storage.ts`; the `schemas/*.schema.json` the pipeline's profiles read). No vendored client.
-  `@oceanmetrics/engine` (^0.4.0: the data layer's ERDDAP slice, a lazy chunk) and `@oceanmetrics/nav` (^0.6.0: the bar, and
+  `@oceanmetrics/engine` (^0.4.0: the data layer's ERDDAP slice, a lazy chunk) and `@oceanmetrics/nav` (^0.7.0: the bar, and
   `/fresh` `reloadOnStaleChunks()`, a static import first in every HTML entry: `main.ts`, `catalog-main.ts`, `report-main.ts`).
 - **The data layer** (0.20.0; the oceanmetrics instance, the `dataLayer` capability, `__DATA_LAYER__`): Layers ->
   Environmental layer, a layer from another server drawn with the Atlas's own (README "The data layer"). The visible

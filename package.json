@@ -1,7 +1,7 @@
 {
   "name": "oceanmetrics-atlas",
   "private": true,
-  "version": "0.23.1",
+  "version": "0.23.2",
   "description": "OceanMetrics Atlas: catalog-driven maps of species distribution model products, with places from the Ocean Metrics gazetteer.",
   "license": "MIT",
   "repository": {
@@ -45,7 +45,7 @@
     "@oceanmetrics/catalog": "^0.6.0",
     "@oceanmetrics/engine": "^0.4.0",
     "@oceanmetrics/map": "^0.10.3",
-    "@oceanmetrics/nav": "^0.6.0",
+    "@oceanmetrics/nav": "^0.7.0",
     "@oceanmetrics/places": "^0.8.5",
     "@oceanmetrics/places-ui": "^0.3.3",
     "@tmcw/togeojson": "7.1.2",
@@ -71,7 +71,7 @@
     "html-to-image": "^1.11.13 (U3, round 2). The feedback screenshot capture (src/lib/feedback/capture.ts) -- the SAME package + range CalCOFI explore pins (src/capture.ts), chosen there over html2canvas because html2canvas rejects on `color-mix()` (tokens.css's light-theme palette). No dedicated spike (not S1/S2/S4, so tests/pins.test.ts's spike-verdict gate does not cover this pair) -- pinned anyway for the same reason driver.js/terra-draw are: a version bump changing the DOM-to-canvas serialization should be a reviewed diff, not a silent `npm install`. Reached ONLY through FeedbackDialog.svelte's dynamic import() -- it must never enter index.html's static graph (scripts/size-budget-core.mjs's FORBIDDEN_LAZY_MARKERS now lists \"html-to-image\"; tests/feedback/lazy.test.ts is the source-level wiring gate).",
     "@duckdb/duckdb-wasm": "EXACT 1.32.0, no caret (S1). npm 'latest' (1.33.1-dev57.0) creates OPFS files and never writes to them: the reopen after a reload throws 'Catalog Error: Table with name t does not exist!' on chromium AND firefox. 1.33.1-dev64.0 ('next') also passes but is a moving dist-tag on a dev build. A caret would admit a future stable 1.33.x, which is the line the write bug lives in and which nobody has tested. Bumping this means re-running spikes/1/e2e/persistence.spec.js; dev57 must stay red.",
     "@oceanmetrics/engine": "^0.4.0 (0.20.0: the data layer's ERDDAP slice in the browser, `sliceSource` over DuckDB-WASM, the per-place lobes and masks, the time axis and the patient fetch; reached only through src/lib/datalayer/gridSource.ts, a lazy chunk, and `duckdb` stays a forbidden marker of the static path).",
-    "@oceanmetrics/nav": "^0.6.0 (0.20.0: `@oceanmetrics/nav/fresh` `reloadOnStaleChunks()`, a static import first in every HTML entry (main.ts, catalog-main.ts, report-main.ts) so a page of an older build reloads once when a lazy chunk 404s after a deploy; 0.3 KB gzip on the static path. The bar itself, `/define`, stays a lazy chunk of the instances with `nav`).",
+    "@oceanmetrics/nav": "^0.7.0 (0.23.2: the Data door is a default item; 0.20.0: `@oceanmetrics/nav/fresh` `reloadOnStaleChunks()`, a static import first in every HTML entry (main.ts, catalog-main.ts, report-main.ts) so a page of an older build reloads once when a lazy chunk 404s after a deploy; 0.3 KB gzip on the static path. The bar itself, `/define`, stays a lazy chunk of the instances with `nav`).",
     "maplibre-gl": "^6.13.0 (S2; raised from ^6.10.0 on 2026-10-23, build week 2 step 3: the peer range of @oceanmetrics/map 0.2.x, whose consumer check (platform spikes/map-consumer, results/checklist.md) ran 6.13.0 under Vite 8 with the worker as below, 48 of 48 checks; 6.13 keeps every S2 rule). NOT the subplan's '^5.24' fallback: GHSA-jrc7-96c5-q579 is critical (CVSS 10.0, XSS sanitizer bypass), vulnerable range <=6.4.0, first patched 6.4.1 — all 35 published 5.x releases are inside it and none is or will be patched. 6.10.0 starts under Vite 8 and renders 10 zones-line vector features with zero worker/shared 404s in all four dev/build x optimizeDeps.exclude cells (spikes/2's committed VECTOR GATE); first paint clears the 2.5s budget on 6.10 in 18 of 18 cold standalone runs (firstDataFrame medians 740.3ms and 662.2ms over two N=9 samples), though the same gate is flaky inside the parallel suite (2 of 6 runs over budget: titiler latency + contention) and has never run on CI — atlas-8 runs it alone. Works ONLY with named imports (6.x has no default export: a default import is a hard Rolldown [MISSING_EXPORT] build failure) and the worker wired as `maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url` + setWorkerUrl(). Plain '?url' emits the worker without its 514 KB shared chunk, which then 404s: rasters still paint, vector tiles silently never parse.",
     "shpjs": "EXACT 6.2.0 (S4), the version measured. Correctness here is the bundled proj4 reprojection from a shapefile's .prj: 0.000000 m from the GDAL/PROJ ground truth on the UTM fixture. It is also the one parser that silently returns raw metres when the .prj is missing (no warning, no error), so atlas-6's CRS gate is written against this exact behaviour. 46.7 KB gzip — must stay a dynamic import. Bumping means re-running spikes/4/e2e/correctness.spec.ts.",
     "@tmcw/togeojson": "EXACT 7.1.2 (S4), the version measured for KML (3.8 KB gzip lazy). GPX shares the package but was NOT exercised by any fixture — add one before advertising GPX.",

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.2 (2026-12-24)
+
+- **The Data menu item stays in the top bar.** It was missing here while the site's other pages showed it
+  (`@oceanmetrics/nav` ^0.7.0, whose default items now include it).
+
 ## 0.23.1 (2026-12-24)
 
 - **More numbers on the colour bars** (asked for by Frank Muller-Karger): every legend bar, the Atlas layer's and the
