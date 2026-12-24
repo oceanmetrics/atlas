@@ -1,1 +1,0 @@
-import{At as e}from"./index-x0hgKrfx.js";function t(t,n,r){return e(t,n,r,`horizontal`)}export{t};
