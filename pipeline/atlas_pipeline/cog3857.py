@@ -36,12 +36,15 @@ from typing import Callable
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from . import cog
+from . import cog, storage
 from .stac import projection_code
 
-BASE = "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/marine-atlas/"
 ROOT = "marine-atlas/"
-OM_BASE = "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/atlas/"
+# both roots on the storage host (storage.py, the pipeline's one storage rule). A URL read out of a published table
+# (a release table, a registry, a side table) may still name the S3 bucket: each is moved onto the storage host as
+# it is read (`storage.on_storage`), and `fetch` / `read_bytes` move whatever they are handed, so no read reaches S3
+BASE = storage.store(ROOT)
+OM_BASE = storage.store("atlas/")
 REGISTRY_COPY_COLS = {"cog_url": "cog_3857_url", "cog_url_005": "cog_3857_url_005"}   # D8's new registry columns
 COPY_DIR = "cog_3857"
 TABLE = "tables/cog_3857.parquet"
@@ -57,7 +60,7 @@ HIST = pa.struct([("count", pa.int32()), ("min", pa.float64()), ("max", pa.float
                   ("buckets", pa.list_(pa.int64()))])
 SCHEMA = pa.schema([
   pa.field("content_hash", pa.string(), nullable=False),   # the ORIGINAL's store key (its file stem), the join key
-  pa.field("url", pa.string(), nullable=False),            # the original as the release tables name it
+  pa.field("url", pa.string(), nullable=False),            # the original, on the storage host (storage.on_storage)
   pa.field("cog_3857_key", pa.string(), nullable=False),   # marine-atlas/<ver>/cog_3857/<rel>_3857.tif
   pa.field("proj:code", pa.string(), nullable=False),      # the copy's: EPSG:3857
   pa.field("src_proj:code", pa.string(), nullable=False),  # the original's (EPSG:4326)
@@ -113,6 +116,7 @@ def md5_of(path: Path) -> str:
 def _fetch_http(url: str, dest: Path, session=None, tries: int = 4) -> Path:
   import requests
   s = session or requests
+  url = storage.on_storage(url)   # a row written before the freeze names S3: read it on the storage host
   dest.parent.mkdir(parents=True, exist_ok=True)
   tmp = dest.with_name(dest.name + ".part")
   for k in range(tries):
@@ -136,7 +140,8 @@ def _fetch_http(url: str, dest: Path, session=None, tries: int = 4) -> Path:
 
 
 def fetch(src: str, dest: Path, session=None) -> Path:
-  """`src` (an http(s) URL, or a local path for tests and local mirrors) copied to `dest`."""
+  """`src` (an http(s) URL, read on the storage host when it names the S3 bucket; or a local path for tests and
+  local mirrors) copied to `dest`."""
   if src.startswith(("http://", "https://")):
     return _fetch_http(src, dest, session)
   p = Path(src[len("file://"):] if src.startswith("file://") else src)
@@ -169,6 +174,7 @@ def release_cogs(ver: str, base: str = BASE, cache: Path | None = None, fetcher=
     for url, h in zip(t[col].to_pylist(), hashes):
       if not url or not url.split("?", 1)[0].endswith(".tif"):
         continue
+      url = storage.on_storage(url)   # one file is one url, whichever host its row was written with
       stem = content_hash_of(url)
       if h is not None and h != stem:
         raise ValueError(f"{ver}/{name}: content_hash {h} is not the file stem of {url}")
@@ -300,7 +306,8 @@ PAGE_ROWS = 128
 
 def write_table(rows: dict[str, dict] | list[dict], path: Path, row_group_rows: int = ROW_GROUP_ROWS,
                 page_rows: int = PAGE_ROWS) -> Path:
-  """the side table: `SCHEMA`, sorted by content_hash, zstd, written atomically.
+  """the side table: `SCHEMA`, sorted by content_hash, zstd, written atomically. `url` is written on the storage host
+  (`storage.on_storage`: a row journaled or published before the freeze names S3, the table written from it does not).
 
   Layout for a one-hash lookup by range reads (the atlas reader, `src/lib/release/cog3857.ts`): big row groups
   (`row_group_rows`, so the footer, which every reader pulls whole, stays small: its size is the chunk metadata of
@@ -309,7 +316,8 @@ def write_table(rows: dict[str, dict] | list[dict], path: Path, row_group_rows: 
   group's content_hash column index that exclude it, and reads one page of each column it uses. No dictionary
   pages (a dictionary page is read whole with its chunk; plain pages compress as well here and the file is smaller)."""
   rs = sorted(rows.values() if isinstance(rows, dict) else rows, key=lambda r: r["content_hash"])
-  t = pa.Table.from_pylist([{f.name: r.get(f.name) for f in SCHEMA} for r in rs], schema=SCHEMA)
+  t = pa.Table.from_pylist([{f.name: storage.on_storage(r.get(f.name)) if f.name == "url" else r.get(f.name)
+                             for f in SCHEMA} for r in rs], schema=SCHEMA)
   path.parent.mkdir(parents=True, exist_ok=True)
   tmp = path.with_name(path.name + ".part")
   pq.write_table(t, tmp, compression="zstd", row_group_size=row_group_rows, write_statistics=["content_hash"],
@@ -319,7 +327,7 @@ def write_table(rows: dict[str, dict] | list[dict], path: Path, row_group_rows: 
 
 
 def _http_fetcher(workers: int):
-  """one pooled HTTP session, at most `workers` connections (polite to S3)."""
+  """one pooled HTTP session, at most `workers` connections (polite to the storage host)."""
   import requests
   session = requests.Session()
   session.mount("https://", requests.adapters.HTTPAdapter(pool_connections=workers, pool_maxsize=workers))
@@ -411,8 +419,7 @@ def shared_key(content_hash: str) -> str:
 
 
 def key_url(key: str, base: str = BASE) -> str:
-  """a `marine-atlas/...` key as a URL on the same root as `base` (path-style, as the release tables name
-  originals)."""
+  """a `marine-atlas/...` key as a URL on the same root as `base` (the storage host by default)."""
   if not key.startswith(ROOT) or not base.endswith(ROOT):
     raise ValueError(f"{key} under {base}: not both on {ROOT}")
   return base + key[len(ROOT):]
@@ -438,6 +445,7 @@ def registry_cogs(name: str, om_base: str = OM_BASE, cache: Path | None = None,
       continue
     for url in t[col].to_pylist():
       if url and url.split("?", 1)[0].endswith(".tif"):
+        url = storage.on_storage(url)
         seen.setdefault(url, content_hash_of(url))
   return [{"content_hash": h, "url": u} for u, h in sorted(seen.items())], path
 
@@ -471,11 +479,48 @@ def pool_sources(releases: list[str], registries: list[str], base: str = BASE, o
   return [{"content_hash": h, "url": u} for h, u in sorted(seen.items())], regs
 
 
+def rebase_urls(t: pa.Table) -> tuple[pa.Table, int]:
+  """`t` with every string column's S3 URLs moved onto the storage host (`storage.on_storage`), the other columns,
+  the column order and the schema as they are; and the number of values moved."""
+  moved = 0
+  for i, f in enumerate(t.schema):
+    if not (pa.types.is_string(f.type) or pa.types.is_large_string(f.type)):
+      continue
+    old = t.column(i).to_pylist()
+    new = [storage.on_storage(v) for v in old]
+    n = sum(a != b for a, b in zip(old, new))
+    if n:
+      t = t.set_column(i, f, pa.array(new, f.type))
+      moved += n
+  return t, moved
+
+
+def rebase_table(src: Path, dest: Path) -> dict:
+  """the published Parquet `src` written to `dest` with no S3 URL in it (`rebase_urls`): the repair of a table
+  written before the freeze (a 3857 side table's `url`, a registry's `cog_url*` and `cog_3857_url*`, a release's
+  `score_cog.cog_url`). A side table (`SCHEMA`'s columns) keeps its lookup layout (`write_table`); any other table is
+  written zstd with its first row group's size and its schema metadata. Returns {rows, moved, kind}."""
+  t, moved = rebase_urls(pq.read_table(src))
+  dest = Path(dest)
+  if t.schema.names == SCHEMA.names:
+    write_table(t.to_pylist(), dest)
+    kind = "side table"
+  else:
+    md = pq.read_metadata(src)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(dest.name + ".part")
+    pq.write_table(t, tmp, compression="zstd", row_group_size=md.row_group(0).num_rows if md.num_row_groups else None)
+    tmp.replace(dest)
+    kind = "table"
+  return {"rows": t.num_rows, "moved": moved, "kind": kind}
+
+
 def write_registry_version(current: Path, rows: dict[str, dict], dest: Path, base: str = BASE) -> dict:
   """the registry's next version: the current file's rows and columns as they are, plus `cog_3857_url` and
-  `cog_3857_url_005` (the copy of `cog_url` / `cog_url_005` by content hash, a path-style URL like theirs; null
-  when the pool has no copy). Returns {rows, <copy col>: non-null count}."""
-  t = pq.read_table(current)
+  `cog_3857_url_005` (the copy of `cog_url` / `cog_url_005` by content hash, under `base`; null when the pool has no
+  copy). Every URL column is written on the storage host (`rebase_urls`: the current file's `cog_url` and
+  `cog_url_005` name S3 when it was written before the freeze). Returns {rows, <copy col>: non-null count}."""
+  t = rebase_urls(pq.read_table(current))[0]
   counts = {"rows": t.num_rows}
   for col, copy_col in REGISTRY_COPY_COLS.items():
     if copy_col in t.column_names:
@@ -544,10 +589,11 @@ SWEEP_RELEASES = ["v7", "v7b", "v7c"]   # the public catalogs' MST releases (the
 
 
 def read_bytes(src: str) -> bytes | None:
-  """an http(s) URL or a local path; None when it is not there (404, no file)."""
+  """an http(s) URL (read on the storage host when it names the S3 bucket) or a local path; None when it is not
+  there (404, no file)."""
   if src.startswith(("http://", "https://")):
     import requests
-    r = requests.get(src, timeout=60)
+    r = requests.get(storage.on_storage(src), timeout=60)
     if r.status_code in (403, 404):
       return None
     r.raise_for_status()
@@ -577,7 +623,7 @@ def item_cog_refs(item: dict, item_url: str) -> list[tuple[str, bool]]:
       continue
     if a.get("proj:code") == cog.WEB_MERCATOR:
       continue   # an original already in 3857 draws as it is
-    out.append((_join(item_url, h), cog.copy_href(h) in copies))
+    out.append((storage.on_storage(_join(item_url, h)), cog.copy_href(h) in copies))
   return out
 
 
@@ -608,7 +654,7 @@ def registry_refs(table: pa.Table) -> list[tuple[str, bool]]:
       continue
     urls = table[col].to_pylist()
     copies = table[copy_col].to_pylist() if copy_col in table.column_names else [None] * len(urls)
-    out += [(u, c is not None) for u, c in zip(urls, copies) if u]
+    out += [(storage.on_storage(u), c is not None) for u, c in zip(urls, copies) if u]
   return out
 
 

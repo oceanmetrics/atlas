@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { STORAGE_HOST, storageUrl } from "@oceanmetrics/catalog/storage";
 
 export const SEASON_ORDER = ["spring", "summer", "fall", "winter"];
 export const VARIABLES = {
@@ -27,8 +28,8 @@ export const VARIABLES = {
   cv_n_per_km2: { label: "Coefficient of variation", unit: "unitless" },
   ci90_n_per_km2: { label: "90% confidence interval (n per km²)", unit: "n_per_km2" },
 };
-const GM_COG_BASE =
-  "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public/marine-atlas/v8/native/gm/";
+// on the storage host, like every bucket url (the app moves any storage-host url onto its build's host at read)
+const GM_COG_BASE = storageUrl("marine-atlas/v8/native/gm/", { host: STORAGE_HOST });
 
 // --- csv (RFC 4180: quoted fields, doubled quotes, CRLF) -------------------------------------------
 
