@@ -106,7 +106,8 @@
       formatValue={formatCollectionValue}
       histogram={legend.histogram}
       marker={legend.marker}
-      ticks={legend.ticks ?? 2}
+      ticks={legend.ticks}
+      log={legend.log}
       {palette}
       onpalette={onPalette}
     />

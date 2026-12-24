@@ -13,7 +13,12 @@ export function tickUnit(unit: string | null | undefined): string {
   return u === "score" || u === "value" ? "" : u;
 }
 
-/** the element draws two ticks (the ends) or three (and the middle); a caller asking for more gets three */
-export function tickCount(ticks: number | null | undefined): 2 | 3 {
-  return (ticks ?? 2) >= 3 ? 3 : 2;
+/**
+ * the ticks the element draws (0.23.1, map 0.10.3; Frank Muller-Karger asked for more numbers on the bar): by itself
+ * (`"auto"`, no count asked) three on a phone (the ends and the middle) and five on a larger screen, fewer when their labels
+ * would touch; a caller that asks for a count gets 2, 3 or 5, the nearest the element draws at or under it
+ */
+export function tickCount(ticks: number | null | undefined): "auto" | 2 | 3 | 5 {
+  if (ticks == null) return "auto";
+  return ticks >= 5 ? 5 : ticks >= 3 ? 3 : 2;
 }

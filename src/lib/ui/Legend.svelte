@@ -28,12 +28,13 @@
     /** the unit the values are in (e.g. "score", "%"); passed by the caller, never hard-coded
      * here -- see the ramp's aria-label below (SC 1.1.1: the ramp's only text equivalent). */
     unit: string;
-    /** how many of `stops` get a rendered label under the gradient -- spec.md's continuous-ramp
-     * rule: the two ENDPOINTS (default) and optionally a midpoint (3), never one label per stop
-     * (the atlas-4/5 fix: a species legend used to print all 11 stops at 2 dp). The GRADIENT still
-     * paints every color in `stops` regardless -- only the labels are reduced (`ramps.ts`'s
-     * `legendTicks`). A caller that genuinely wants more can raise this. */
+    /** how many ticks get a value under the gradient: absent (the default since 0.23.1), the element's own count,
+     * three on a phone and five on a larger screen (`legendScale.ts` `tickCount`); never one label per stop (the
+     * atlas-4/5 fix: a species legend used to print all 11 stops at 2 dp). The GRADIENT still paints every color in
+     * `stops` regardless. */
     ticks?: number;
+    /** the values run on a log scale (the OBIS record counts): the middle ticks are the geometric steps (0.23.1) */
+    log?: boolean;
     /** R4-A (Ben, 2026-09-30): the density of values across the WHOLE layer, drawn above the ramp
      * on the ramp's own x-axis (first..last stop value) with bars coloured by the ramp at their x.
      * It is layer-level, so it never changes with a click. `null`/omitted draws today's legend
@@ -55,7 +56,8 @@
     stops,
     formatValue = (v: number) => v.toFixed(2),
     unit,
-    ticks = 2,
+    ticks,
+    log = false,
     histogram = null,
     marker = null,
     palette = null,
@@ -130,6 +132,7 @@
       max={stops[stops.length - 1].value}
       units={tickUnit(unit)}
       ticks={tickCount(ticks)}
+      log={log ? "" : undefined}
       marker={markerFrac !== null && marker != null ? marker : undefined}
       marker-label={markerFrac !== null ? markerLabel : undefined}
       choose={palette && onpalette ? "" : undefined}

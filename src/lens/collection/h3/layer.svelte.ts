@@ -1546,7 +1546,8 @@ export function createH3Layer(deps: H3LayerDeps): H3Layer {
       marker: null,
       // the bar's palette chooser (0.23.0, `apal=`): the release's own is viridis
       palette: layerPalette("browser", selStore.sel.apal, H3_RAMP),
-      ...(scaleOf(v.indicator) === "log" ? { ticks: 3 } : {}),
+      // a log bar's middle ticks are the geometric steps (0.23.1; it asked for three ticks before)
+      log: scaleOf(v.indicator) === "log",
     };
   });
 

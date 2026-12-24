@@ -1,9 +1,17 @@
 # Changelog
 
-## 0.23.1 (2026-12-24)
+## 0.23.2 (2026-12-24)
 
 - **The Data menu item stays in the top bar.** It was missing here while the site's other pages showed it
   (`@oceanmetrics/nav` ^0.7.0, whose default items now include it).
+
+## 0.23.1 (2026-12-24)
+
+- **More numbers on the colour bars** (asked for by Frank Muller-Karger): every legend bar, the Atlas layer's and the
+  environmental layer's, labels its ends and its middle on a phone, and the quarters too on a larger screen, five values in
+  all, fewer only when they would not fit (`@oceanmetrics/map` ^0.10.3). Before, the Atlas layer's bar showed its two ends.
+- The OBIS record counts, drawn on a log scale, label their middle ticks at the geometric steps (1, 10, 100, ...), where
+  their colours are; before, the one middle tick showed the arithmetic mean of the ends at the bar's middle.
 
 ## 0.23.0 (2026-12-23)
 
