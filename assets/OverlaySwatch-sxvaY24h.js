@@ -1,1 +1,0 @@
-import{jt as e,ot as t,st as n,xt as r,yt as i}from"./licenses-CfuaZA1S.js";var a=r(`<span aria-hidden="true"></span>`);function o(r,o){var s=a();let c;e(()=>{n(s,1,`ov-swatch ov-swatch--${o.geometry??``}`,`svelte-e8777l`),c=t(s,``,c,{"--ov-color":o.color})}),i(r,s)}export{o as t};
