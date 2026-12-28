@@ -36,12 +36,6 @@ export const STORAGE = readHost(
 /** the url of a bucket key (or prefix) on {@link STORAGE}. */
 export const store = (key: string): string => storageUrl(key, { host: STORAGE });
 
-/** `url` moved onto {@link STORAGE} when it names any storage host (S3 path-style or virtual-hosted,
- * storage.oceanmetrics.io, the workers.dev preview); any other url unchanged (decision D7: MST release
- * tables are rebased at read, never rewritten). */
-export const onStorage = (url: string): string =>
-  rewriteStorageUrls(url, { from: Object.values(STORAGE_HOSTS), to: STORAGE });
-
 /** a parsed JSON document (a STAC Catalog, Collection, Item or item index) with every string that names a
  * storage host moved onto {@link STORAGE}, as {@link onStorage} moves one url; a new value, the input is
  * left alone. The loader passes every document it reads through here (`catalog/load.ts`), so an absolute
@@ -49,3 +43,8 @@ export const onStorage = (url: string): string =>
  * point read fetch by that url) is requested from the storage host. */
 export const docOnStorage = <T>(doc: T): T =>
   rewriteStorageUrls(doc, { from: Object.values(STORAGE_HOSTS), to: STORAGE });
+
+/** `url` moved onto {@link STORAGE} when it names any storage host (S3 path-style or virtual-hosted,
+ * storage.oceanmetrics.io, the workers.dev preview); any other url unchanged (decision D7: MST release
+ * tables are rebased at read, never rewritten). */
+export const onStorage: (url: string) => string = docOnStorage;

@@ -413,27 +413,19 @@ export function searchWithCollection(
   collection: string | undefined,
 ): string | null {
   if (!collection) return null;
-  const body = search.startsWith("?") ? search.slice(1) : search;
+  const body = search.replace(/^\?/, "");
   let seen = false;
-  let changed = false;
-  const pairs: string[] = [];
-  for (const pair of body.split("&")) {
-    const value = new URLSearchParams(pair).get("collection");
-    if (value === null) {
-      pairs.push(pair);
-    } else if (seen) {
-      changed = true; // a repeat: dropped
-    } else {
+  const moved = body
+    .split("&")
+    .flatMap((pair) => {
+      const value = new URLSearchParams(pair).get("collection");
+      if (value === null) return pair;
+      if (seen) return []; // a repeat: dropped
       seen = true;
-      if (value === collection) {
-        pairs.push(pair);
-      } else {
-        changed = true;
-        pairs.push(prettyEncode(new URLSearchParams({ collection })));
-      }
-    }
-  }
-  return seen && changed ? `?${pairs.join("&")}` : null;
+      return value === collection ? pair : prettyEncode(new URLSearchParams({ collection }));
+    })
+    .join("&");
+  return moved === body ? null : `?${moved}`;
 }
 
 /**
