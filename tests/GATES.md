@@ -30,7 +30,7 @@ measured, 11 to 17 minutes while the machine was busy; every spec builds a softw
 minutes that would justify adding it to `pages.yml`. Playwright-gated seeded faults are still not kept; re-add them with their specs as needed.
 The upstream inventory is in the upstream repository's history.
 
-## Seeded faults wired into `npm run test:faults` (`91` listed here)
+## Seeded faults wired into `npm run test:faults` (`90` listed here)
 
 | id                                          | the fault                                                                                                                                                                                                | gate                                                                                                         |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -126,4 +126,3 @@ The upstream inventory is in the upstream repository's history.
 | `atlas-palette-titiler-any`                 | chosenPalette() lets titiler draw any palette chosen -- `apal=thermal` asks titiler for a colormap the Atlas never asks it for (0.23.0)                                                                  | `tests/lens/collection/palette.test.ts -t "titiler only its four"`                                           |
 | `share-link-s3-not-moved`                   | validateCollectionUrl() returns a ?collection= link on the host it names: a share link emailed before the S3 freeze asks the retired bucket, and dies with it                                            | `tests/catalog/shareLinkStorage.test.ts`                                                                     |
 | `share-link-doc-hrefs-not-moved`            | the loader returns a document as published: the absolute S3 COG href of a restricted collection's Item is what titiler and the point read are sent to                                                    | `tests/catalog/shareLinkStorage.test.ts`                                                                     |
-| `share-link-address-bar-not-rewritten`      | the sel store never writes the storage-host form of an old share link at start: Share copies the S3 link from the address bar until some state change rewrites it                                        | `tests/state/selStoreShareLink.svelte.test.ts`                                                               |

@@ -793,14 +793,6 @@ export const FAULTS = [
     gate: ["npx", "vitest", "run", "tests/catalog/shareLinkStorage.test.ts"],
   },
   {
-    id: "share-link-address-bar-not-rewritten",
-    patch: "tests/faults/share-link-address-bar-not-rewritten.patch",
-    describe:
-      "the sel store never writes the storage-host form of an old share link at start -- Share copies " +
-      "the S3 link from the address bar until some state change rewrites it",
-    gate: ["npx", "vitest", "run", "tests/state/selStoreShareLink.svelte.test.ts"],
-  },
-  {
     id: "markdown-html-passthrough",
     patch: "tests/faults/markdown-html-passthrough.patch",
     describe:

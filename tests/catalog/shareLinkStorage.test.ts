@@ -6,8 +6,7 @@
 //       loader again for a caller that did not validate);
 //   (b) every url a loaded document names on the S3 host is moved the same way (`docOnStorage` in the loader):
 //       the COG href titiler and the point read fetch, an absolute item link, the item index;
-//   (c) the address bar, and so Share and every link built from the page url, carries the storage-host form
-//       (`formatSel`, and `searchWithCollection` once at start);
+//   (c) the url the app writes from the first change of the view on carries the storage-host form (`formatSel`);
 //   (d) the view is restricted exactly as before: nothing of the link reaches analytics, a feedback issue or
 //       the zero-backend issue link (also tests/feedback/restrictedCollection.test.ts).
 // The folder ids below are made up (26 characters of Crockford base32, like a ULID); no real link is here.
@@ -28,7 +27,7 @@ import { buildFeedbackPayload } from "../../src/lib/feedback/payload";
 import { githubIssueUrl } from "../../src/lib/feedback/githubIssue";
 import { cogItemOf } from "../../src/lib/raster/cog";
 import { titilerTileUrl } from "../../src/lib/raster/tiles";
-import { formatSel, parseSel, searchWithCollection } from "../../src/lib/state/codec";
+import { formatSel, parseSel } from "../../src/lib/state/codec";
 import { FIXTURE_BASE, fakeFetch, jsonResponse } from "./support";
 
 const S3 = "https://s3.us-east-1.amazonaws.com/oceanmetrics.io-public";
@@ -257,7 +256,7 @@ describe("(b) hrefs inside an unlisted collection that name the S3 host are move
   });
 });
 
-describe("(c) the address bar, Share and every page link carry the storage-host form", () => {
+describe("(c) the url the app writes carries the storage-host form", () => {
   it("formatSel writes the storage-host link for a view opened from an old one, and it round-trips", () => {
     const sel = parseSel(loc(`?collection=${encodeURIComponent(OLD)}&c=demo_raster`));
     const { search } = formatSel(sel);
@@ -265,41 +264,6 @@ describe("(c) the address bar, Share and every page link carry the storage-host 
     expect(names(search)).toBe(false);
     expect(parseSel(loc(search)).collection).toBe(NEW);
     expect(formatSel(parseSel(loc(search))).search).toBe(search);
-  });
-
-  it("searchWithCollection: the page's own query with the old link replaced, every other pair byte for byte", () => {
-    const ui = "ui=t.layers~d.r~s.360";
-    const search = `?lens=collection&collection=${encodeURIComponent(OLD)}&map=3/-120/35&${ui}&tool=report`;
-    const sel = parseSel(loc(search));
-    expect(searchWithCollection(search, sel.collection)).toBe(
-      `?lens=collection&collection=${NEW}&map=3/-120/35&${ui}&tool=report`,
-    );
-    // the unescaped and the virtual-hosted forms too
-    expect(searchWithCollection(`?collection=${OLD_VIRTUAL}&c=x`, NEW)).toBe(
-      `?collection=${NEW}&c=x`,
-    );
-    // a repeated key keeps only the one that was read
-    expect(searchWithCollection(`?collection=${OLD}&collection=${OLD_VIRTUAL}&c=x`, NEW)).toBe(
-      `?collection=${NEW}&c=x`,
-    );
-  });
-
-  it("searchWithCollection: nothing to write for a link already in the storage-host form, however it is escaped, or without a link", () => {
-    expect(searchWithCollection(`?collection=${NEW}&c=x`, NEW)).toBeNull();
-    expect(searchWithCollection(`?collection=${encodeURIComponent(NEW)}&c=x`, NEW)).toBeNull();
-    expect(searchWithCollection("?c=x&map=3/-120/35", undefined)).toBeNull();
-    expect(searchWithCollection("", undefined)).toBeNull();
-    // an invalid link was dropped by parseSel: nothing is written for it
-    const bad = "?collection=http%3A%2F%2Fx.example%2Fc.json";
-    expect(searchWithCollection(bad, parseSel(loc(bad)).collection)).toBeNull();
-    // the key is absent from the query although a link is in the state: left alone
-    expect(searchWithCollection("?c=x", NEW)).toBeNull();
-  });
-
-  it("what the address bar gets at start is what formatSel writes for the collection", () => {
-    const search = `?collection=${encodeURIComponent(OLD)}`;
-    const sel = parseSel(loc(search));
-    expect(searchWithCollection(search, sel.collection)).toBe(formatSel(sel).search);
   });
 });
 

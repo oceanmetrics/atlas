@@ -396,39 +396,6 @@ export function formatSel(input: Sel): { search: string; hash: string } {
 }
 
 /**
- * `search` with its `collection=` rewritten to `collection` (the validated share link `parseSel` read from
- * it), or `null` when there is nothing to rewrite: no such key, no valid link, or the link is already
- * written that way. A share link emailed before the S3 freeze names the S3 bucket; `validateCollectionUrl`
- * moves it onto the build's storage host, and `sel.svelte.ts` writes this back once at start, so the
- * address bar, and with it Share and every link built from the page url, carries the storage-host form
- * from the first moment (`formatSel` writes the same form on the first state change anyway).
- *
- * Only that one value changes, and only when it reads differently from `collection` (a link already in
- * the storage-host form keeps its bytes, however it is escaped): every other pair, known or not (`ui=`,
- * `tool=`, which `Sel` does not hold), keeps its bytes and its place. A repeated `collection=` keeps only
- * its first, the one read.
- */
-export function searchWithCollection(
-  search: string,
-  collection: string | undefined,
-): string | null {
-  if (!collection) return null;
-  const body = search.replace(/^\?/, "");
-  let seen = false;
-  const moved = body
-    .split("&")
-    .flatMap((pair) => {
-      const value = new URLSearchParams(pair).get("collection");
-      if (value === null) return pair;
-      if (seen) return []; // a repeat: dropped
-      seen = true;
-      return value === collection ? pair : prettyEncode(new URLSearchParams({ collection }));
-    })
-    .join("&");
-  return moved === body ? null : `?${moved}`;
-}
-
-/**
  * Whether `loc` carries any view state at all — i.e., a round trip through `parseSel`/`formatSel`
  * would write at least one field back, meaning `loc` differs from the app's own default view. This
  * is "is this a deep link" in exactly this module's own vocabulary (`formatSel`'s header: "writing

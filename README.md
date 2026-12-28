@@ -27,7 +27,7 @@ npm run test:faults        # seeded-fault suite (tests/GATES.md)
   `pipeline/tests/test_no_s3.py`). Built by the Python pipeline in `pipeline/`. The one place the origin
   is formed is `src/lib/catalog/base.ts`; override it with `?catalog=<https url>` or `VITE_CATALOG_BASE`. `?collection=<https url of a
 collection.json>` adds one unlisted collection to the picker (a private preview link; a link that names the retired
-  S3 bucket is read from the storage host, and the address bar is rewritten to that form).
+  S3 bucket is read from the storage host).
 - **MarineSensitivity collections** are read by reference from `https://file.marinesensitivity.org/stac/`;
   the Species lens still reads one pinned MST release (`src/lib/release/mst.ts`).
 - **Gazetteer places**: `https://storage.oceanmetrics.io/gazetteer/` (`docs/gazetteer-places.md`). The Layers
