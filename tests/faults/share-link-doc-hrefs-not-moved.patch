@@ -1,0 +1,15 @@
+diff --git a/src/lib/catalog/load.ts b/src/lib/catalog/load.ts
+index d3f3b522..a4bb2899 100644
+--- a/src/lib/catalog/load.ts
++++ b/src/lib/catalog/load.ts
+@@ -159,7 +159,9 @@ async function fetchJson(url: string, opts: LoadOptions): Promise<Loaded<unknown
+   // every url a document names on a storage host (an absolute asset href written before the S3 freeze:
+   // the COG of a restricted collection's Item) is moved onto the build's storage host before anything
+   // reads it, so no href of a loaded document sends a request to the retired S3 bucket
+-  return { ok: true, value: docOnStorage(raw) };
++  // SEEDED FAULT (tests/faults/share-link-doc-hrefs-not-moved.patch): the document is returned as
++  // published, so an Item's absolute COG href on the S3 host is what titiler and the point read fetch.
++  return { ok: true, value: raw };
+ }
+ 
+ /** one cached request: the SAME promise for the same key, so two callers never fetch twice. */

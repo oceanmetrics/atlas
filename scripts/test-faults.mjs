@@ -775,6 +775,23 @@ export const FAULTS = [
       "unencrypted origin",
     gate: ["npx", "vitest", "run", "tests/catalog/unlisted.test.ts"],
   },
+  // --- the share links of the unlisted collections after the S3 freeze -------------------------------
+  {
+    id: "share-link-s3-not-moved",
+    patch: "tests/faults/share-link-s3-not-moved.patch",
+    describe:
+      "validateCollectionUrl() returns a ?collection= link on the host it names -- a share link emailed " +
+      "before the S3 freeze asks the retired bucket, and dies with it",
+    gate: ["npx", "vitest", "run", "tests/catalog/shareLinkStorage.test.ts"],
+  },
+  {
+    id: "share-link-doc-hrefs-not-moved",
+    patch: "tests/faults/share-link-doc-hrefs-not-moved.patch",
+    describe:
+      "the loader returns a document as published -- the absolute S3 COG href of a restricted " +
+      "collection's Item is what titiler and the point read are sent to",
+    gate: ["npx", "vitest", "run", "tests/catalog/shareLinkStorage.test.ts"],
+  },
   {
     id: "markdown-html-passthrough",
     patch: "tests/faults/markdown-html-passthrough.patch",

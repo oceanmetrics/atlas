@@ -76,6 +76,12 @@ export function validateCatalogBase(
  * before it is public. Strict like {@link validateCatalogBase}: `https:` only (no loopback http, a link
  * can never be one), no embedded credentials, no fragment, and the path must end in `.json`. A QUERY is
  * allowed (a signed link carries its signature there). Returns the normalised absolute URL or `null`.
+ *
+ * A link that names a storage host is moved onto the build's storage host (`onStorage`), path and query
+ * kept: the share links emailed before the S3 freeze name the S3 bucket (path-style, or virtual-hosted),
+ * and the same collection is read at the same key on the storage host. So no request of an old link
+ * reaches S3, and what the codec writes back to the address bar (and so Share and every page link) is the
+ * storage-host form. Any other host is returned as given.
  */
 export function validateCollectionUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -91,7 +97,7 @@ export function validateCollectionUrl(value: unknown): string | null {
   if (url.username || url.password) return null;
   if (url.hash) return null;
   if (!url.pathname.toLowerCase().endsWith(".json")) return null;
-  return url.href;
+  return onStorage(url.href);
 }
 
 /** the effective catalog base: `?catalog=` (`override`) > `VITE_CATALOG_BASE` (`env`) > the default. */
